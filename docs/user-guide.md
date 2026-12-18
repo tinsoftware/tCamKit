@@ -111,6 +111,14 @@ tScan is **read-only**: it never tries passwords or changes device settings.
 
 ## 5. tRec – Recordings
 
+**Timeline (since 0.4)** – at the top: one row per camera, 24 hours of the selected day; **blue bars** = recorded video, **orange ticks** = snapshots.
+- Pick the day in the day box (only days with recordings) or with **‹ ›**. **Scroll** over the timeline to zoom in to 1 hour / back to 24 hours.
+- **Click** a point = pick a time (red line); **double-click** or **Play from selected time** = play the 15-minute files **back to back** from that
+  exact second (gaps jump to the next recording). **Speed** ×2 / ×4 / ×8 / ×16 to fast-forward (sound off from ×4).
+- In the player: **Space** pause · **S** **frame by frame** · **← / →** seek 10 seconds · **↑ / ↓** seek 1 minute · **Esc** close.
+- **Export a clip:** hold **Shift** and drag on a camera's row to select a range → **Export selected range** → `clip_<date>_<start>_<end>.mp4`
+  in the camera folder (joins several files, stream copy without re-encoding – very fast; the start snaps back to the nearest keyframe).
+
 - **Recordings** and **snapshots** of every camera, newest first (folder `Videos\tCamKit\<camera name>\`).
 - **View** (Enter / double-click) plays a video with ffplay; images open in your image viewer.
 - **Trim**: enter the start and length (min:sec) → a new MP4 next to it (stream copy, no re-encoding – very fast).
@@ -155,6 +163,8 @@ Estimates use an average bitrate – busy scenes and noisy nights need more.
 | `--probe <rtsp://… \| camera name> [--ch N]` | check a stream (channel N of an NVR) |
 | `--snapshot <rtsp://… \| camera name> <image.jpg>` | take a snapshot |
 | `--record <rtsp://… \| camera name> <folder> [--minutes N]` | record N minutes |
+| `--timeline <camera \| folder> [--date 2026-01-31] [--json]` | days with recordings / recordings of a day |
+| `--clip <camera \| folder> --from "2026-01-31 08:30" --to "2026-01-31 08:45" <clip.mp4> [--dir <recordings folder>]` | export a clip from recorded files |
 | `--storage [--res 1080p] [--codec h265] [--fps 15] [--cams 8] [--days 30] [--hdd 4]` | storage calculator |
 | `--capabilities` · `--find-app <key>` · `--detect <file…>` · `--version` | tKit Link, diagnostics |
 

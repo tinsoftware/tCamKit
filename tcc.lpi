@@ -25,8 +25,8 @@
     <VersionInfo>
       <UseVersionInfo Value="True"/>
       <MajorVersionNr Value="0"/>
-      <MinorVersionNr Value="3"/>
-      <StringTable CompanyName="tinsoftware" FileDescription="tCamKit – Xem camera mọi hãng trên một màn hình" InternalName="tcc" LegalCopyright="© tinsoftware – tinsoftware.net" OriginalFilename="tCamKit.exe" ProductName="tCamKit" ProductVersion="0.3.0"/>
+      <MinorVersionNr Value="4"/>
+      <StringTable CompanyName="tinsoftware" FileDescription="tCamKit – Xem camera mọi hãng trên một màn hình" InternalName="tcc" LegalCopyright="© tinsoftware – tinsoftware.net" OriginalFilename="tCamKit.exe" ProductName="tCamKit" ProductVersion="0.4.0"/>
     </VersionInfo>
     <BuildModes>
       <Item Name="Default" Default="True"/>

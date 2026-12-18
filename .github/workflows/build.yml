@@ -267,6 +267,21 @@ jobs:
           assert d['SADP']['brand'] == 'hikvision' and d['SADP']['activated'] is False and d['SADP']['serial'].startswith('DS-7608NI'), d
           assert d['DHIP']['brand'] == 'dahua' and d['DHIP']['mac'] == 'aa:bb:cc:33:44:55', d
           PY
+          # 0.4: thanh thời gian tRec – đoạn ghi giả 6 s đặt tên theo giờ, xuất đoạn qua 2 tệp (4 s + 4 s), chép nguyên hình
+          R="out/rec04/Cổng trước"; mkdir -p "$R"
+          for t in 08-00-00 08-15-00 08-30-00; do
+            ffmpeg -hide_banner -loglevel error -y -f lavfi -i testsrc2=s=320x180:r=10 -t 6 -c:v libx264 -g 10 \
+              -movflags +frag_keyframe+empty_moov+default_base_moof "$R/2026-01-31_$t.mp4"
+            touch -d "2026-01-31 ${t//-/:} 6 seconds" "$R/2026-01-31_$t.mp4"
+          done
+          : > "$R/snap_2026-01-31_08-10-00.jpg"
+          test "$(./bin/tCamKit-cli --timeline 'Cổng trước' --dir out/rec04)" = 2026-01-31
+          ./bin/tCamKit-cli --timeline 'Cổng trước' --dir out/rec04 --date 2026-01-31 --json | tee out/tl.json
+          python3 -c "import json; d=json.load(open('out/tl.json')); assert [x['type'] for x in d]==['video','image','video','video'] and d[0]['end']=='2026-01-31T08:00:06', d"
+          ./bin/tCamKit-cli --clip 'Cổng trước' --dir out/rec04 --from '2026-01-31 08:00:02' --to '2026-01-31 08:15:04' out/clip.mp4
+          d=$(ffprobe -v error -show_entries format=duration -of csv=p=0 out/clip.mp4); echo "clip $d s"
+          awk -v d="$d" 'BEGIN{exit !(d>6.5 && d<9.5)}'
+          set +e; ./bin/tCamKit-cli --clip 'Cổng trước' --dir out/rec04 --from '2026-01-31 09:00' --to '2026-01-31 09:10' out/x.mp4; rc=$?; set -e; test "$rc" = 1
           # tKit Link
           TKIT_APPS_INI=$PWD/out/apps.ini ./bin/tCamKit-cli --capabilities | grep -q '"key" : "tcc"'
       - name: Bản dịch

@@ -130,7 +130,12 @@ footer{margin-top:48px;padding-top:14px;border-top:1px solid var(--line);color:v
 </ol>
 <p>tScan is <strong>read-only</strong>: it never tries passwords or changes device settings.</p>
 <h2 id="5-trec--recordings">5. tRec – Recordings</h2>
+<p><strong>Timeline (since 0.4)</strong> – at the top: one row per camera, 24 hours of the selected day; <strong>blue bars</strong> = recorded video, <strong>orange ticks</strong> = snapshots.</p>
 <ul>
+<li>Pick the day in the day box (only days with recordings) or with <strong>‹ ›</strong>. <strong>Scroll</strong> over the timeline to zoom in to 1 hour / back to 24 hours.</li>
+<li><strong>Click</strong> a point = pick a time (red line); <strong>double-click</strong> or <strong>Play from selected time</strong> = play the 15-minute files <strong>back to back</strong> from that exact second (gaps jump to the next recording). <strong>Speed</strong> ×2 / ×4 / ×8 / ×16 to fast-forward (sound off from ×4).</li>
+<li>In the player: <strong>Space</strong> pause · <strong>S</strong> <strong>frame by frame</strong> · <strong>← / →</strong> seek 10 seconds · <strong>↑ / ↓</strong> seek 1 minute · <strong>Esc</strong> close.</li>
+<li><strong>Export a clip:</strong> hold <strong>Shift</strong> and drag on a camera's row to select a range → <strong>Export selected range</strong> → <code>clip_&lt;date&gt;_&lt;start&gt;_&lt;end&gt;.mp4</code> in the camera folder (joins several files, stream copy without re-encoding – very fast; the start snaps back to the nearest keyframe).</li>
 <li><strong>Recordings</strong> and <strong>snapshots</strong> of every camera, newest first (folder <code>Videos\tCamKit\&lt;camera name&gt;\</code>).</li>
 <li><strong>View</strong> (Enter / double-click) plays a video with ffplay; images open in your image viewer.</li>
 <li><strong>Trim</strong>: enter the start and length (min:sec) → a new MP4 next to it (stream copy, no re-encoding – very fast).</li>
@@ -165,6 +170,8 @@ footer{margin-top:48px;padding-top:14px;border-top:1px solid var(--line);color:v
 <tr><td><code>--probe &lt;rtsp://… \| camera name&gt; [--ch N]</code></td><td>check a stream (channel N of an NVR)</td></tr>
 <tr><td><code>--snapshot &lt;rtsp://… \| camera name&gt; &lt;image.jpg&gt;</code></td><td>take a snapshot</td></tr>
 <tr><td><code>--record &lt;rtsp://… \| camera name&gt; &lt;folder&gt; [--minutes N]</code></td><td>record N minutes</td></tr>
+<tr><td><code>--timeline &lt;camera \| folder&gt; [--date 2026-01-31] [--json]</code></td><td>days with recordings / recordings of a day</td></tr>
+<tr><td><code>--clip &lt;camera \| folder&gt; --from &quot;2026-01-31 08:30&quot; --to &quot;2026-01-31 08:45&quot; &lt;clip.mp4&gt; [--dir &lt;recordings folder&gt;]</code></td><td>export a clip from recorded files</td></tr>
 <tr><td><code>--storage [--res 1080p] [--codec h265] [--fps 15] [--cams 8] [--days 30] [--hdd 4]</code></td><td>storage calculator</td></tr>
 <tr><td><code>--capabilities</code> · <code>--find-app &lt;key&gt;</code> · <code>--detect &lt;file…&gt;</code> · <code>--version</code></td><td>tKit Link, diagnostics</td></tr>
 </tbody></table></div>

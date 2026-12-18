@@ -109,6 +109,14 @@ tScan **chỉ đọc**: không thử mật khẩu, không đổi cấu hình thi
 
 ## 5. tRec – Ghi hình & xem lại
 
+**Thanh thời gian (từ 0.4)** – ở trên cùng: mỗi camera một hàng, 24 giờ của ngày đã chọn; **thanh xanh** = có hình đã ghi, **vạch cam** = ảnh chụp.
+- Chọn ngày ở ô ngày (chỉ liệt kê ngày có ghi) hoặc nút **‹ ›**. **Lăn chuột** trên thanh để phóng to tới 1 giờ / thu về 24 giờ.
+- **Bấm** một điểm = chọn thời điểm (vạch đỏ); **bấm đúp** hoặc **Phát từ thời điểm chọn** = phát **nối tiếp** các đoạn 15 phút từ đúng
+  giây đó (chỗ trống thì nhảy tới đoạn ghi kế tiếp). **Tốc độ** ×2 / ×4 / ×8 / ×16 để tua nhanh (từ ×4 tắt tiếng).
+- Trong cửa sổ phát: **Space** tạm dừng · **S** xem **từng khung hình** · **← / →** tua 10 giây · **↑ / ↓** tua 1 phút · **Esc** đóng.
+- **Xuất đoạn:** giữ **Shift** rồi kéo trên hàng của camera để chọn khoảng → **Xuất đoạn đã chọn** → tệp `clip_<ngày>_<giờ đầu>_<giờ cuối>.mp4`
+  trong thư mục camera (ghép nhiều đoạn, chép nguyên hình không nén lại – rất nhanh; điểm đầu lùi về khung hình khoá gần nhất).
+
 - Danh sách **video đã ghi** và **ảnh đã chụp** của mọi camera, mới nhất trước (thư mục `Video\tCamKit\<tên camera>\`).
 - **Xem** (Enter / bấm đúp) mở video bằng ffplay; ảnh mở bằng trình xem ảnh của máy.
 - **Cắt đoạn**: nhập thời điểm bắt đầu và độ dài (phút:giây) → tệp MP4 mới bên cạnh (chép nguyên hình, không nén lại – rất nhanh).
@@ -154,6 +162,8 @@ tScan **chỉ đọc**: không thử mật khẩu, không đổi cấu hình thi
 | `--probe <rtsp://… \| tên camera> [--ch N]` | kiểm tra luồng (kênh N của đầu ghi) |
 | `--snapshot <rtsp://… \| tên camera> <ảnh.jpg>` | chụp ảnh |
 | `--record <rtsp://… \| tên camera> <thư mục> [--minutes N]` | ghi hình N phút |
+| `--timeline <camera \| thư mục> [--date 2026-01-31] [--json]` | các ngày có ghi / các đoạn ghi trong ngày |
+| `--clip <camera \| thư mục> --from "2026-01-31 08:30" --to "2026-01-31 08:45" <đoạn.mp4> [--dir <thư mục ghi>]` | xuất đoạn từ các tệp đã ghi |
 | `--storage [--res 1080p] [--codec h265] [--fps 15] [--cams 8] [--days 30] [--hdd 4]` | tính dung lượng ổ ghi |
 | `--capabilities` · `--find-app <khoá>` · `--detect <file…>` · `--version` | tKit Link, chẩn đoán |
 

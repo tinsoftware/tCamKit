@@ -130,7 +130,12 @@ footer{margin-top:48px;padding-top:14px;border-top:1px solid var(--line);color:v
 </ol>
 <p>tScan <strong>chỉ đọc</strong>: không thử mật khẩu, không đổi cấu hình thiết bị.</p>
 <h2 id="5-trec--ghi-hình--xem-lại">5. tRec – Ghi hình &amp; xem lại</h2>
+<p><strong>Thanh thời gian (từ 0.4)</strong> – ở trên cùng: mỗi camera một hàng, 24 giờ của ngày đã chọn; <strong>thanh xanh</strong> = có hình đã ghi, <strong>vạch cam</strong> = ảnh chụp.</p>
 <ul>
+<li>Chọn ngày ở ô ngày (chỉ liệt kê ngày có ghi) hoặc nút <strong>‹ ›</strong>. <strong>Lăn chuột</strong> trên thanh để phóng to tới 1 giờ / thu về 24 giờ.</li>
+<li><strong>Bấm</strong> một điểm = chọn thời điểm (vạch đỏ); <strong>bấm đúp</strong> hoặc <strong>Phát từ thời điểm chọn</strong> = phát <strong>nối tiếp</strong> các đoạn 15 phút từ đúng giây đó (chỗ trống thì nhảy tới đoạn ghi kế tiếp). <strong>Tốc độ</strong> ×2 / ×4 / ×8 / ×16 để tua nhanh (từ ×4 tắt tiếng).</li>
+<li>Trong cửa sổ phát: <strong>Space</strong> tạm dừng · <strong>S</strong> xem <strong>từng khung hình</strong> · <strong>← / →</strong> tua 10 giây · <strong>↑ / ↓</strong> tua 1 phút · <strong>Esc</strong> đóng.</li>
+<li><strong>Xuất đoạn:</strong> giữ <strong>Shift</strong> rồi kéo trên hàng của camera để chọn khoảng → <strong>Xuất đoạn đã chọn</strong> → tệp <code>clip_&lt;ngày&gt;_&lt;giờ đầu&gt;_&lt;giờ cuối&gt;.mp4</code> trong thư mục camera (ghép nhiều đoạn, chép nguyên hình không nén lại – rất nhanh; điểm đầu lùi về khung hình khoá gần nhất).</li>
 <li>Danh sách <strong>video đã ghi</strong> và <strong>ảnh đã chụp</strong> của mọi camera, mới nhất trước (thư mục <code>Video\tCamKit\&lt;tên camera&gt;\</code>).</li>
 <li><strong>Xem</strong> (Enter / bấm đúp) mở video bằng ffplay; ảnh mở bằng trình xem ảnh của máy.</li>
 <li><strong>Cắt đoạn</strong>: nhập thời điểm bắt đầu và độ dài (phút:giây) → tệp MP4 mới bên cạnh (chép nguyên hình, không nén lại – rất nhanh).</li>
@@ -165,6 +170,8 @@ footer{margin-top:48px;padding-top:14px;border-top:1px solid var(--line);color:v
 <tr><td><code>--probe &lt;rtsp://… \| tên camera&gt; [--ch N]</code></td><td>kiểm tra luồng (kênh N của đầu ghi)</td></tr>
 <tr><td><code>--snapshot &lt;rtsp://… \| tên camera&gt; &lt;ảnh.jpg&gt;</code></td><td>chụp ảnh</td></tr>
 <tr><td><code>--record &lt;rtsp://… \| tên camera&gt; &lt;thư mục&gt; [--minutes N]</code></td><td>ghi hình N phút</td></tr>
+<tr><td><code>--timeline &lt;camera \| thư mục&gt; [--date 2026-01-31] [--json]</code></td><td>các ngày có ghi / các đoạn ghi trong ngày</td></tr>
+<tr><td><code>--clip &lt;camera \| thư mục&gt; --from &quot;2026-01-31 08:30&quot; --to &quot;2026-01-31 08:45&quot; &lt;đoạn.mp4&gt; [--dir &lt;thư mục ghi&gt;]</code></td><td>xuất đoạn từ các tệp đã ghi</td></tr>
 <tr><td><code>--storage [--res 1080p] [--codec h265] [--fps 15] [--cams 8] [--days 30] [--hdd 4]</code></td><td>tính dung lượng ổ ghi</td></tr>
 <tr><td><code>--capabilities</code> · <code>--find-app &lt;khoá&gt;</code> · <code>--detect &lt;file…&gt;</code> · <code>--version</code></td><td>tKit Link, chẩn đoán</td></tr>
 </tbody></table></div>

@@ -15,7 +15,7 @@ implementation
 
 uses
   Classes, SysUtils, fpjson, Math, StrUtils, DateUtils, tcc_brand, tcc_sys, tcc_i18n, tcc_modes, tcc_cams, tcc_onvif, tcc_stream,
-  tcc_tools, tkit_link, tcc_kitlink, tcc_crypto;
+  tcc_tools, tkit_link, tcc_kitlink, tcc_crypto, tcc_timeline;
 
 const
   CMDS: array[0..17] of string = ('--version', '--help', '-h', '--detect', '--capabilities', '--find-app', '--brands',
@@ -35,7 +35,7 @@ begin
     if a = CMDS[i] then
       Exit(True);
   Result := (a = '--record') or (a = '--channels') or (a = '--playback') or (a = '--backup') or (a = '--restore') or
-    (a = '--selftest-crypto') or (a = '--ptz');
+    (a = '--selftest-crypto') or (a = '--ptz') or (a = '--timeline') or (a = '--clip');
 end;
 
 { giá trị của --tên (tìm từ tham số thứ From) }
@@ -104,6 +104,7 @@ begin
   WriteLn('  tCamKit-cli --probe <rtsp://… | tên camera> [--ch N]');   {noi18n}
   WriteLn('  tCamKit-cli --snapshot <rtsp://… | tên camera> <ảnh.jpg>');   {noi18n}
   WriteLn('  tCamKit-cli --record <rtsp://… | tên camera> <thư mục> [--minutes N | --seconds N]');   {noi18n}
+  WriteLn('  tCamKit-cli --timeline <camera | thư mục> [--date 2026-01-31] [--json]  ·  --clip <camera> --from "…" --to "…" <đoạn.mp4> [--dir <thư mục ghi>]');   {noi18n}
   WriteLn('  tCamKit-cli --storage [--res 0..6] [--codec h264|h264+|h265|h265+] [--fps 25] [--cams 4] [--hours 24] [--days 30] [--motion 100] [--hdd TB]');   {noi18n}
   WriteLn('  tCamKit-cli --detect <file…>  ·  --capabilities  ·  --find-app <khoá>  ·  --version');   {noi18n}
   WriteLn;
@@ -568,6 +569,126 @@ begin
   Result := 0;
 end;
 
+function ParseWhen(const V: string; out T: TDateTime): Boolean;
+var
+  fs: TFormatSettings;
+begin
+  fs := DotFmt;
+  fs.DateSeparator := '-';
+  fs.ShortDateFormat := 'yyyy-mm-dd';
+  fs.TimeSeparator := ':';
+  fs.LongTimeFormat := 'hh:nn:ss';
+  Result := TryStrToDateTime(Trim(StringReplace(V, 'T', ' ', [])), T, fs);
+end;
+
+{ thư mục ghi của camera: đường dẫn thư mục, hoặc tên camera / tên thư mục trong thư mục ghi (--dir đổi thư mục gốc) }
+function RecDirOf(const Key: string): string;
+begin
+  if DirectoryExists(Key) then
+    Exit(Key);
+  Result := IncludeTrailingPathDelimiter(Opt('--dir', DefaultOutputDir)) + Key;
+  if not DirectoryExists(Result) then
+    Result := IncludeTrailingPathDelimiter(Opt('--dir', DefaultOutputDir)) + SafeFileName(Key, 60);
+end;
+
+{ --timeline <camera | thư mục> [--date yyyy-mm-dd] [--json]: đoạn đã ghi trong ngày (không --date: các ngày có đoạn ghi) }
+function CmdTimeline: Integer;
+var
+  dir: string;
+  segs: TSegs;
+  days: TStrArr;
+  day: TDateTime;
+  i: Integer;
+  tot: Double;
+begin
+  if Pos1(1) = '' then
+    Exit(2);
+  dir := RecDirOf(Pos1(1));
+  if not DirectoryExists(dir) then
+  begin
+    WriteLn(StdErr, _('Không thấy thư mục ghi của camera này.'));
+    Exit(1);
+  end;
+  if Opt('--date', '') = '' then
+  begin
+    days := SegDays(dir);
+    for i := 0 to High(days) do
+      WriteLn(days[i]);
+    if Length(days) > 0 then Result := 0 else Result := 1;
+    Exit;
+  end;
+  if not ParseWhen(Opt('--date', ''), day) then
+    Exit(2);
+  segs := ListSegs(dir, day);
+  tot := 0;
+  if Flag('--json') then
+    Write('[');
+  for i := 0 to High(segs) do
+  begin
+    if not segs[i].IsImage then
+      tot := tot + (segs[i].T1 - segs[i].T0) * SecsPerDay;
+    if Flag('--json') then
+      Write(IfThen(i > 0, ',', ''), Format('{"start":"%s","end":"%s","type":"%s","file":"%s"}',
+        [FormatDateTime('yyyy-mm-dd"T"hh:nn:ss', segs[i].T0), FormatDateTime('yyyy-mm-dd"T"hh:nn:ss', segs[i].T1),
+         IfThen(segs[i].IsImage, 'image', 'video'), StringToJSONString(ExtractFileName(segs[i].Path))]))   {noi18n}
+    else
+      WriteLn(FormatDateTime('hh:nn:ss', segs[i].T0), #9, IfThen(segs[i].IsImage, '·', FormatDateTime('hh:nn:ss', segs[i].T1)), #9,
+        ExtractFileName(segs[i].Path));
+  end;
+  if Flag('--json') then
+    WriteLn(']')
+  else
+    WriteLn(StdErr, Format(_('%d tệp · %d phút video'), [Length(segs), Round(tot / 60)]));
+  if Length(segs) > 0 then Result := 0 else Result := 1;
+end;
+
+{ --clip <camera | thư mục> --from "2026-01-31 08:30" --to "2026-01-31 08:45" <đoạn.mp4>: ghép các đoạn đã ghi, chép nguyên hình }
+function CmdClip: Integer;
+var
+  dir, lst, o: string;
+  t0, t1: TDateTime;
+  segs: TSegs;
+  ca, args: TStrArr;
+  i: Integer;
+begin
+  if (Pos1(2) = '') or not ParseWhen(Opt('--from', ''), t0) or not ParseWhen(Opt('--to', ''), t1) or (t1 <= t0) then
+  begin
+    WriteLn(StdErr, _('Cần --from và --to (VD: "2026-01-31 08:30"), --to sau --from.'));
+    Exit(2);
+  end;
+  dir := RecDirOf(Pos1(1));
+  segs := ListSegs(dir, 0);
+  lst := GetTempFileName(GetTempDir(False), 'tcc') + '.ffconcat';
+  try
+    if WriteConcat(segs, t0, t1, lst) = 0 then
+    begin
+      WriteLn(StdErr, _('Không có đoạn ghi nào trong khoảng thời gian này.'));
+      Exit(1);
+    end;
+    if FFmpegExe = '' then
+    begin
+      WriteLn(StdErr, _('Chưa có ffmpeg.'));
+      Exit(1);
+    end;
+    ca := ClipArgs(lst, Pos1(2));
+    SetLength(args, Length(ca) + 3);
+    args[0] := '-hide_banner';
+    args[1] := '-loglevel';
+    args[2] := 'error';
+    for i := 0 to High(ca) do
+      args[i + 3] := ca[i];
+    if RunCapture(FFmpegExe, args, o, 600000) <> 0 then
+    begin
+      WriteLn(StdErr, Trim(o));
+      Exit(1);
+    end;
+  finally
+    DeleteFile(lst);
+  end;
+  WriteLn(Pos1(2));
+  Result := 0;
+end;
+
 { mật khẩu sao lưu: --password, biến môi trường TCC_BACKUP_PASS, không thì đọc một dòng từ đầu vào chuẩn
   (nên dùng biến môi trường / nhập – tham số dòng lệnh hiện trong danh sách tiến trình) }
 function BackupPassword: string;
@@ -786,6 +907,8 @@ begin
   else if a = '--storage' then Result := CmdStorage
   else if a = '--channels' then Result := CmdChannels
   else if a = '--ptz' then Result := CmdPtz
+  else if a = '--timeline' then Result := CmdTimeline
+  else if a = '--clip' then Result := CmdClip
   else if a = '--backup' then Result := CmdBackup
   else if a = '--restore' then Result := CmdRestore
   else if a = '--selftest-crypto' then

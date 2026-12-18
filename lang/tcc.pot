@@ -150,7 +150,7 @@ msgstr ""
 msgid "Đang dò %d kênh… %d%%"
 msgstr ""
 
-#: src/tcc_camdlg.pas:493 src/tcc_cams.pas:445 src/tcc_cli.pas:465 src/tcc_cli.pas:474
+#: src/tcc_camdlg.pas:493 src/tcc_cams.pas:445 src/tcc_cli.pas:466 src/tcc_cli.pas:475
 msgid "Kênh %d"
 msgstr ""
 
@@ -158,7 +158,7 @@ msgstr ""
 msgid "Đầu ghi có %d kênh (đọc qua %s), đã lấy tên kênh."
 msgstr ""
 
-#: src/tcc_camdlg.pas:512 src/tcc_cli.pas:504 src/tcc_live.pas:2354
+#: src/tcc_camdlg.pas:512 src/tcc_cli.pas:505 src/tcc_live.pas:2354
 msgid "Không kênh nào trả về hình (kiểm tra tài khoản, mật khẩu, RTSP)."
 msgstr ""
 
@@ -258,119 +258,135 @@ msgstr ""
 msgid "Cách dùng:"
 msgstr ""
 
-#: src/tcc_cli.pas:110
+#: src/tcc_cli.pas:111
 msgid "Hãng:"
 msgstr ""
 
-#: src/tcc_cli.pas:111
+#: src/tcc_cli.pas:112
 msgid "Mật khẩu camera lưu mã hóa trong thư mục dữ liệu, chỉ đọc được trên máy này."
 msgstr ""
 
-#: src/tcc_cli.pas:119
+#: src/tcc_cli.pas:120
 msgid "Không mở được danh sách camera đã lưu (mã hóa trên máy khác hoặc mất cam.key). Tệp cũ sẽ được giữ lại khi lưu."
 msgstr ""
 
-#: src/tcc_cli.pas:174
+#: src/tcc_cli.pas:175
 msgid "Thiếu hãng hoặc địa chỉ IP."
 msgstr ""
 
-#: src/tcc_cli.pas:179
+#: src/tcc_cli.pas:180
 msgid "Hãng không có trong danh sách – xem --brands."
 msgstr ""
 
-#: src/tcc_cli.pas:186
+#: src/tcc_cli.pas:187
 msgid "Hãng này không có mẫu đường dẫn – dùng --onvif để lấy từ camera."
 msgstr ""
 
-#: src/tcc_cli.pas:211
+#: src/tcc_cli.pas:212
 msgid "%d kênh"
 msgstr ""
 
-#: src/tcc_cli.pas:239
+#: src/tcc_cli.pas:240
 msgid "Cần tên, --brand và --host (hoặc --url)."
 msgstr ""
 
-#: src/tcc_cli.pas:265
+#: src/tcc_cli.pas:266
 msgid "Đã xoá."
 msgstr ""
 
-#: src/tcc_cli.pas:268 src/tcc_cli.pas:368 src/tcc_cli.pas:458
+#: src/tcc_cli.pas:269 src/tcc_cli.pas:369 src/tcc_cli.pas:459
 msgid "Không có camera này."
 msgstr ""
 
-#: src/tcc_cli.pas:279
+#: src/tcc_cli.pas:280
 msgid "Không có tệp: "
 msgstr ""
 
-#: src/tcc_cli.pas:286 src/tcc_live.pas:1622
+#: src/tcc_cli.pas:287 src/tcc_live.pas:1622
 msgid "Không đọc được camera nào trong tệp."
 msgstr ""
 
-#: src/tcc_cli.pas:290 src/tcc_live.pas:1631
+#: src/tcc_cli.pas:291 src/tcc_live.pas:1631
 msgid "Đã thêm %d camera."
 msgstr ""
 
-#: src/tcc_cli.pas:292
+#: src/tcc_cli.pas:293
 msgid "%d camera cần nhập lại mật khẩu (tệp gốc không mang mật khẩu đọc được)."
 msgstr ""
 
-#: src/tcc_cli.pas:329 src/tcc_scan.pas:197
+#: src/tcc_cli.pas:330 src/tcc_scan.pas:197
 msgid "chưa kích hoạt"
 msgstr ""
 
-#: src/tcc_cli.pas:330
+#: src/tcc_cli.pas:331
 msgid "%d thiết bị."
 msgstr ""
 
-#: src/tcc_cli.pas:466
+#: src/tcc_cli.pas:467
 msgid "%d kênh (theo %s)."
 msgstr ""
 
-#: src/tcc_cli.pas:477 src/tcc_cli.pas:514
+#: src/tcc_cli.pas:478 src/tcc_cli.pas:515
 msgid "Đã lưu: %d kênh."
 msgstr ""
 
-#: src/tcc_cli.pas:532
+#: src/tcc_cli.pas:533
 msgid "Hãng / thiết bị này chưa hỗ trợ xem lại qua RTSP (Hikvision, Ezviz, Dahua, Imou, KBVision, Uniview)."
 msgstr ""
 
-#: src/tcc_cli.pas:543
+#: src/tcc_cli.pas:544
 msgid "Thiếu hoặc sai --from (VD: \"2026-01-31 08:30\")."
 msgstr ""
 
-#: src/tcc_cli.pas:558 src/tcc_media.pas:146 src/tcc_media.pas:487 src/tcc_stream.pas:614
+#: src/tcc_cli.pas:559 src/tcc_cli.pas:670 src/tcc_media.pas:149 src/tcc_media.pas:522
 msgid "Chưa có ffmpeg."
 msgstr ""
 
-#: src/tcc_cli.pas:578
+#: src/tcc_cli.pas:609
+msgid "Không thấy thư mục ghi của camera này."
+msgstr ""
+
+#: src/tcc_cli.pas:641
+msgid "%d tệp · %d phút video"
+msgstr ""
+
+#: src/tcc_cli.pas:656
+msgid "Cần --from và --to (VD: \"2026-01-31 08:30\"), --to sau --from."
+msgstr ""
+
+#: src/tcc_cli.pas:665
+msgid "Không có đoạn ghi nào trong khoảng thời gian này."
+msgstr ""
+
+#: src/tcc_cli.pas:699
 msgid "Mật khẩu sao lưu: "
 msgstr ""
 
-#: src/tcc_cli.pas:625
+#: src/tcc_cli.pas:746
 msgid "Đã khôi phục %d camera."
 msgstr ""
 
-#: src/tcc_cli.pas:718
+#: src/tcc_cli.pas:839
 msgid "Bitrate mỗi camera: %d kbps"
 msgstr ""
 
-#: src/tcc_cli.pas:720
+#: src/tcc_cli.pas:841
 msgid "Ổ %s TB lưu được khoảng %s ngày."
 msgstr ""
 
-#: src/tcc_cli.pas:725
+#: src/tcc_cli.pas:846
 msgid "Cần khoảng %s cho %d camera trong %s ngày → nên dùng ổ %s."
 msgstr ""
 
-#: src/tcc_cli.pas:751
+#: src/tcc_cli.pas:872
 msgid "Thiếu khoá app sau --find-app."
 msgstr ""
 
-#: src/tcc_cli.pas:762
+#: src/tcc_cli.pas:883
 msgid "Thiếu đường dẫn file sau --detect."
 msgstr ""
 
-#: src/tcc_cli.pas:804
+#: src/tcc_cli.pas:927
 msgid "Tham số không hợp lệ – xem --help."
 msgstr ""
 
@@ -622,7 +638,7 @@ msgstr ""
 msgid "Sửa"
 msgstr ""
 
-#: src/tcc_live.pas:513 src/tcc_rec.pas:62
+#: src/tcc_live.pas:513 src/tcc_rec.pas:366
 msgid "Xóa"
 msgstr ""
 
@@ -750,7 +766,7 @@ msgstr ""
 msgid "Danh sách camera"
 msgstr ""
 
-#: src/tcc_live.pas:1639 src/tcc_rec.pas:280
+#: src/tcc_live.pas:1639 src/tcc_rec.pas:864
 msgid "Mọi tệp"
 msgstr ""
 
@@ -830,7 +846,7 @@ msgstr ""
 msgid "Xem lại từ thời điểm (năm-tháng-ngày giờ:phút, theo giờ của đầu ghi):"
 msgstr ""
 
-#: src/tcc_live.pas:1903 src/tcc_rec.pas:229
+#: src/tcc_live.pas:1903 src/tcc_rec.pas:597
 msgid "Thời gian không hợp lệ."
 msgstr ""
 
@@ -846,7 +862,7 @@ msgstr ""
 msgid "Xem lại qua RTSP hiện hỗ trợ đầu ghi / camera Hikvision, Ezviz, Dahua, Imou, KBVision, Uniview có địa chỉ IP. Hãng khác: dùng phần mềm của hãng hoặc thẻ nhớ."
 msgstr ""
 
-#: src/tcc_live.pas:1956 src/tcc_rec.pas:236 src/tcc_tool.pas:279
+#: src/tcc_live.pas:1956 src/tcc_rec.pas:604 src/tcc_rec.pas:816 src/tcc_tool.pas:279
 msgid "Chưa có ffmpeg – mở tLive để tải tự động, hoặc cài ffmpeg."
 msgstr ""
 
@@ -1058,15 +1074,15 @@ msgstr ""
 msgid "Không cài được bản cập nhật: "
 msgstr ""
 
-#: src/tcc_media.pas:246
+#: src/tcc_media.pas:249
 msgid "Không lấy được khung hình."
 msgstr ""
 
-#: src/tcc_media.pas:320
+#: src/tcc_media.pas:323 src/tcc_media.pas:387
 msgid "Chưa có ffplay (đi kèm ffmpeg) để phát thử."
 msgstr ""
 
-#: src/tcc_media.pas:508
+#: src/tcc_media.pas:543
 msgid "Đã dừng."
 msgstr ""
 
@@ -1398,87 +1414,151 @@ msgstr ""
 msgid "Tên vị trí đặt trước (VD: Cổng, Bãi xe):"
 msgstr ""
 
-#: src/tcc_rec.pas:56 src/tcc_tool.pas:94
+#: src/tcc_rec.pas:215
+msgid "Chưa có đoạn ghi nào trong ngày này."
+msgstr ""
+
+#: src/tcc_rec.pas:360 src/tcc_tool.pas:94
 msgid "Xem"
 msgstr ""
 
-#: src/tcc_rec.pas:57
+#: src/tcc_rec.pas:361
 msgid "Cắt đoạn"
 msgstr ""
 
-#: src/tcc_rec.pas:58
+#: src/tcc_rec.pas:362
 msgid "Làm mới"
 msgstr ""
 
-#: src/tcc_rec.pas:60
+#: src/tcc_rec.pas:364
 msgid "Mở thư mục"
 msgstr ""
 
-#: src/tcc_rec.pas:61
+#: src/tcc_rec.pas:365
 msgid "Mở video khác…"
 msgstr ""
 
-#: src/tcc_rec.pas:74
+#: src/tcc_rec.pas:368
+msgid "Phát từ thời điểm chọn"
+msgstr ""
+
+#: src/tcc_rec.pas:369
+msgid "Xuất đoạn đã chọn"
+msgstr ""
+
+#: src/tcc_rec.pas:385
+msgid "Ngày trước"
+msgstr ""
+
+#: src/tcc_rec.pas:400
+msgid "Ngày sau"
+msgstr ""
+
+#: src/tcc_rec.pas:408
+msgid "Tốc độ ×1"
+msgstr ""
+
+#: src/tcc_rec.pas:418
+msgid "Bấm chọn thời điểm · bấm đúp để phát · Shift + kéo để chọn đoạn · lăn chuột để phóng to"
+msgstr ""
+
+#: src/tcc_rec.pas:440
 msgid "Camera"
 msgstr ""
 
-#: src/tcc_rec.pas:75
+#: src/tcc_rec.pas:441
 msgid "Thời gian"
 msgstr ""
 
-#: src/tcc_rec.pas:76
+#: src/tcc_rec.pas:442
 msgid "Loại"
 msgstr ""
 
-#: src/tcc_rec.pas:77
+#: src/tcc_rec.pas:443
 msgid "Dung lượng"
 msgstr ""
 
-#: src/tcc_rec.pas:78
+#: src/tcc_rec.pas:444
 msgid "Tệp"
 msgstr ""
 
-#: src/tcc_rec.pas:144
+#: src/tcc_rec.pas:512
 msgid "Ảnh"
 msgstr ""
 
-#: src/tcc_rec.pas:144 src/tcc_rec.pas:280
+#: src/tcc_rec.pas:512 src/tcc_rec.pas:864
 msgid "Video"
 msgstr ""
 
-#: src/tcc_rec.pas:152
+#: src/tcc_rec.pas:520
 msgid "%d tệp trong %s"
 msgstr ""
 
-#: src/tcc_rec.pas:184
+#: src/tcc_rec.pas:552
 msgid "Chọn một tệp trong danh sách trước."
 msgstr ""
 
-#: src/tcc_rec.pas:199
+#: src/tcc_rec.pas:567
 msgid "Đã cắt: "
 msgstr ""
 
-#: src/tcc_rec.pas:215
+#: src/tcc_rec.pas:583
 msgid "Chọn một video trong danh sách trước."
 msgstr ""
 
-#: src/tcc_rec.pas:220
+#: src/tcc_rec.pas:588
 msgid "Cắt từ (phút:giây) – video dài %s:"
 msgstr ""
 
-#: src/tcc_rec.pas:224
+#: src/tcc_rec.pas:592
 msgid "Độ dài đoạn cắt (phút:giây):"
 msgstr ""
 
-#: src/tcc_rec.pas:240
+#: src/tcc_rec.pas:608
 msgid "Đang cắt đoạn"
 msgstr ""
 
-#: src/tcc_rec.pas:269
+#: src/tcc_rec.pas:730
+msgid "%s · đã chọn %s – %s (%s) · bấm Xuất đoạn đã chọn"
+msgstr ""
+
+#: src/tcc_rec.pas:736
+msgid "%s · %s · %s (giây %d) · bấm đúp để phát"
+msgstr ""
+
+#: src/tcc_rec.pas:739
+msgid "%s · %s · không có hình lúc này – phát sẽ bắt đầu từ đoạn ghi kế tiếp"
+msgstr ""
+
+#: src/tcc_rec.pas:756
+msgid "Chọn một camera và thời điểm trên thanh thời gian trước."
+msgstr ""
+
+#: src/tcc_rec.pas:777
+msgid "Không có đoạn ghi nào từ thời điểm này."
+msgstr ""
+
+#: src/tcc_rec.pas:796
+msgid "Trong cửa sổ phát: Space tạm dừng · S từng khung hình · ← / → tua 10 giây · ↑ / ↓ tua 1 phút · Esc đóng"
+msgstr ""
+
+#: src/tcc_rec.pas:811
+msgid "Giữ Shift rồi kéo trên thanh thời gian để chọn đoạn cần xuất."
+msgstr ""
+
+#: src/tcc_rec.pas:823
+msgid "Không có đoạn ghi nào trong khoảng đã chọn."
+msgstr ""
+
+#: src/tcc_rec.pas:829
+msgid "Đang xuất đoạn"
+msgstr ""
+
+#: src/tcc_rec.pas:853
 msgid "Xóa hẳn tệp \"%s\"?"
 msgstr ""
 
-#: src/tcc_rec.pas:272
+#: src/tcc_rec.pas:856
 msgid "Không xóa được (tệp đang mở?)."
 msgstr ""
 

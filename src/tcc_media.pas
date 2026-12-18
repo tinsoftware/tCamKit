@@ -66,6 +66,9 @@ procedure CleanTemp;
 function PlayFile(const FN: string; T, Len: Double; NoVideo: Boolean; out Err: string): Boolean;
 { như PlayFile, thêm bộ lọc âm thanh (VD atempo=0.75 – nghe chậm) và phát lặp lại đoạn đó }
 function PlayFileEx(const FN: string; T, Len: Double; NoVideo: Boolean; const AF: string; Loop: Boolean; out Err: string): Boolean;
+{ ffplay với tham số tự chọn (sau phần chung: -autoexit -hide_banner, cửa sổ 960, tiêu đề) – tRec thanh thời gian:
+  danh sách ffconcat, -ss, tua nhanh bằng -vf setpts / -af atempo }
+function PlayArgs(const Args: array of string; const Title: string; out Err: string): Boolean;
 procedure StopPlay;
 function Playing: Boolean;
 { 75.5 → "1:15.5"; 3725 → "1:02:05.0" }
@@ -357,6 +360,38 @@ begin
     GPlay.Parameters.Add(FNum(Len));
   end;
   GPlay.Parameters.Add(FN);
+  GPlay.Options := [poNoConsole];
+  try
+    GPlay.Execute;
+    Result := True;
+  except
+    on E: Exception do
+    begin
+      Err := E.Message;
+      FreeAndNil(GPlay);
+      Result := False;
+    end;
+  end;
+end;
+
+function PlayArgs(const Args: array of string; const Title: string; out Err: string): Boolean;
+var
+  exe: string;
+  i: Integer;
+begin
+  Err := '';
+  StopPlay;
+  exe := FFplayExe;
+  if exe = '' then
+  begin
+    Err := _('Chưa có ffplay (đi kèm ffmpeg) để phát thử.');
+    Exit(False);
+  end;
+  GPlay := TProcess.Create(nil);
+  GPlay.Executable := exe;
+  GPlay.Parameters.AddStrings(['-autoexit', '-hide_banner', '-loglevel', 'error', '-x', '960', '-window_title', Title]);
+  for i := 0 to High(Args) do
+    GPlay.Parameters.Add(Args[i]);
   GPlay.Options := [poNoConsole];
   try
     GPlay.Execute;
