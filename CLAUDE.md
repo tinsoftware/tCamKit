@@ -1,0 +1,102 @@
+# tCamKit – quy ước khi phát triển
+
+> Gọi tắt khi trao đổi với AI: **tCC** (phân biệt **tCK** = tCleanKit). Giao diện, tài liệu, commit luôn ghi tên thật **tCamKit**.
+> Tiền tố mã: unit `tcc_*`, dự án `tcc.lpi`, khoá tKit Link `tcc`, mã bản quyền `TCC-…`, biến môi trường `TCC_*`.
+> Thương hiệu & quy tắc chung hệ sinh thái tinsoftware: skill **TS-SKILL** (`.claude/skills/ts-skill/SKILL.md`, bản gốc ở repo
+> `tinsoftware/tVietCalendar` – sửa bên đó trước rồi chép sang), tóm tắt `docs/BRAND.md`, `docs/DESIGN.md`.
+> **Giao diện app PC theo tGKIT** – `docs/tGKIT.md` (bản gốc ở tFolderAudit, sửa ở đó rồi chép y nguyên sang).
+> Liên kết giữa các app tKit: skill **tkit-link** (bản gốc ở tFolderAudit). Khuôn mã: **tMediaKit** (`tinsoftware/tMediaKit`) – unit
+> `tcc_ui`, `tcc_sys`, `tcc_i18n`, `tcc_assets`, `tcc_field`, `tcc_combo`, `tcc_menu`, `tcc_view`, `tcc_update`, `tcc_license`, `tcc_settings`
+> chép từ `tmk_*` tương ứng (chỉ đổi tên); sửa lỗi chung thì sửa cả hai bên.
+
+## Ghi nhớ – vai trò của Claude
+
+- Ý tưởng là của người dùng; Claude **tư vấn** để làm đúng chuẩn, đúng thuật ngữ, đề xuất cách tốt hơn khi thấy chưa ổn.
+  Tham chiếu tool cùng loại về quy trình: VLC, iVMS-4200 / SmartPSS (phần mềm hãng), Blue Iris, tinyCam, ONVIF Device Manager, go2rtc –
+  không ghi tên sản phẩm tham khảo trong giao diện, không chép giao diện / dữ liệu của họ.
+- Mục tiêu **ra thị trường quốc tế**: mọi chữ hiển thị dịch được (Tiếng Việt + English trước), thuật ngữ theo `docs/thuat-ngu.md` (mục Camera).
+- Trang giới thiệu: `https://tinsoftware.net/app/tcamkit` (`AppPageUrl`). Bản phát hành: kho `tinsoftware/tCamKit-releases`.
+- **Pháp lý & bảo mật (đã chốt):** chỉ chuẩn mở / đường dẫn công khai của hãng (RTSP, ONVIF, HTTP MJPEG). **Không** dịch ngược giao thức
+  P2P / cloud của hãng; **không** giải mã mật khẩu trong tệp xuất của phần mềm khác (SmartPSS / DSS `.xml` – chỉ lấy tên, địa chỉ, tài
+  khoản; người dùng gõ lại mật khẩu). tScan chỉ đọc – không thử mật khẩu, không đổi cấu hình thiết bị. Nhắc người dùng chỉ xem camera
+  mình sở hữu / được phép (`RightsNote`). **Không đưa dữ liệu thật** (tên thiết bị, IP, số sê-ri, tệp xuất của khách) vào repo, kiểm thử,
+  ảnh chụp – dùng dữ liệu giả (192.168.1.64, 1A2B3C4PAZ00000…).
+- **Mật khẩu camera:** chỉ ở `DataDir/cameras.json`, mã hóa `tc1:` (`tcc_cams.Protect`): khoá = SHA-256("tCamKit-cam-v1" | `DataDir/cam.key`
+  (32 byte ngẫu nhiên, quyền 600) | `KitRawMachineId`), dòng khoá SHA-256(khoá | nonce | khối) XOR, kiểm toàn vẹn 16 byte. Chép sang máy
+  khác / mất `cam.key` → giải không được → để trống, app nhắc nhập lại. Xuất danh sách (.tcc / .m3u / `--export`) **không kèm mật khẩu**;
+  hiển thị luôn qua `MaskUrl`.
+- **Giấy phép:** ffmpeg / ffprobe / ffplay chạy như **chương trình riêng**, app tự tải về `tools/` (Linux: gói hệ thống) – không đóng gói,
+  không liên kết vào exe.
+
+## Sản phẩm
+
+Một app, 4 chế độ (`tcc_modes`): **tLive** xem trực tiếp · **tScan** tìm camera · **tRec** ghi hình & xem lại · **tTool** công cụ camera.
+Kế hoạch và lộ trình: `docs/prd.md`.
+
+## Kiến trúc (src/)
+
+| Unit | Vai trò | LCL? |
+|---|---|---|
+| `tcc_brand` | tên, phiên bản, màu, link, `PrivacyNote`, `RightsNote` | không |
+| `tcc_modes` | 4 chế độ: tên, mô tả, biểu tượng (`cctv radar history wrench`), `ModeOfFile` (danh sách camera → tLive, video / ảnh → tRec, `rtsp://` → tTool) | không |
+| `tcc_cams` | **lõi camera**: `BRANDS` (mẫu đường dẫn theo hãng `{ch} {ch02} {hik} {hiksub} {user} {pass}` – dữ liệu chung với web `cam-core.js`), `TCamera`, `BuildUrl` / `StreamUrl` / `MaskUrl` / `SplitUrl` / `WithAuth`, `BrandNote`, `GuessBrandByPorts` / `ByText`, `LoadCams` / `SaveCams` (`cameras.json`, mật khẩu `tc1:`), `ImportCamsEx` (.tcc / .m3u / .csv / **.xml DeviceManager của SmartPSS-DSS**: `connect=0` + có dấu chấm → IP, còn lại → `Serial` P2P; cổng 37777 là cổng SDK, không phải RTSP), `ExportCams`, `EstimateKbps` / `StorageBytes` / `StorageDays` / `SuggestHdd` | không |
+| `tcc_onvif` | `LocalIPv4` (UDP connect, không gửi gói), `WsDiscover` (Probe 239.255.255.250:3702), `PortScan` (48 luồng, `CAM_PORTS`, bỏ qua máy không mở 554 / 80), `DiscoverAll`, ONVIF SOAP qua curl: `OnvifDeviceInfo`, `OnvifStreams` (GetCapabilities → GetProfiles → GetStreamUri; WS-Security UsernameToken digest SHA-1) – phân tích XML theo tên cục bộ (`TagValues`, tiền tố mỗi hãng khác) | không |
+| `tcc_stream` | `TCamStream` (ffmpeg → MJPEG qua stdout, tách FFD8…FFD9, giữ ảnh mới nhất; tự nối lại 2 → 30 s, sai mật khẩu 60 s; treo 20 s → nối lại), `TCamRecorder` (MP4 cắt 15 phút, `-c:v copy`, tiếng → AAC, dừng bằng phím `q`), `Snapshot`, `OpenFullView` (ffplay độ trễ thấp), `ProbeStream` (ffprobe JSON), `FriendlyErr` | không |
+| `tcc_cli` | bản dòng lệnh (`--brands --rtsp-url --list --add --remove --import --export --scan --onvif --probe --snapshot --record --storage --detect --capabilities --find-app`) – mã thoát 0 / 1 / 2 | không |
+| `tcc_sys`, `tcc_i18n`, `tcc_assets`, `tcc_tools` (tải ffmpeg), `tcc_media` (`Probe`, `TFFTask`, `PlayFile`), `tcc_recent`, `tcc_update`, `tcc_license`, `tkit_*` | khung chung (chép từ tMediaKit) | không |
+| `tkit_link`, `tkit_license`, `tkit_ed25519`, `tkit_sha256` | lõi chung tKit – **chép y nguyên** từ tFolderAudit (bản gốc), không sửa ở đây – phải giống hệt từng byte mọi app | không |
+| `tcc_kitlink` | tKit Link: `KitRegisterSelf('tcc', …, TCC_CAPS)`; **`tcc` chưa có trong `KIT_APPS`** (bản gốc tFolderAudit) → ghi danh / tìm app chưa chạy cho tới khi thêm dòng tCamKit ở bản gốc rồi chép `tkit_link.pas` + skill sang mọi app | không |
+| `tcc_view` | `TModeView` – khung chung mỗi chế độ: thanh nút (`FitButtonBar`), dòng trạng thái, một việc nền (`RunFF` / `RunWork`), `NeedFF` | có |
+| `tcc_live` | tLive – `TLiveGrid` (ô: ảnh giữ tỉ lệ, tên, trạng thái, REC, viền chọn), `TLiveView` (chỉ camera trang đang hiện mới kết nối; lưới > 1 ô dùng luồng phụ), chụp ảnh / ghi hình vào `DefaultOutputDir/<tên camera>` | có |
+| `tcc_camdlg` | hộp thoại Thêm / Sửa camera (Kiểm tra luồng, Lấy từ ONVIF – luồng nền + đồng hồ) | có |
+| `tcc_scan` | tScan – dò, bảng kết quả, `OnAddCamera` → tLive `AddPrepared` | có |
+| `tcc_rec` | tRec – tệp đã ghi / chụp, xem (ffplay), cắt đoạn (`-c copy`), xoá | có |
+| `tcc_tool` | tTool – tạo đường dẫn RTSP + kiểm tra luồng; tính dung lượng ổ ghi | có |
+| `tcc_main` | cửa sổ chính (khuôn tMediaKit): thanh đầu + `TModeSwitch` (Ctrl+1…4), 4 thẻ, Mở gần đây, kéo thả, `AddCamera` | có |
+| `tcc_ui`, `tcc_field`, `tcc_combo`, `tcc_menu`, `tcc_settings`, `tcc_guide`, `tcc_guideform`, `tcc_proform`, `tcc_upddlg` | bộ giao diện tGKIT, Cài đặt, Hướng dẫn (F1) | có |
+
+- Luồng nền (`TCamStream`, quét, kiểm tra luồng) **không gọi ngược** vào giao diện: giao diện hỏi trạng thái theo bộ đếm giờ (120 – 300 ms).
+- Không giữ khóa trong lúc chờ mạng / tiến trình con. Lõi không phụ thuộc LCL để `tCamKit-cli` build bằng `fpc` thường.
+
+## Bản web (`web/`)
+
+- Cloudflare Worker **`tcamkit`** (JS thuần, không bước build) – `tcamkit.tinsoftware.net`; Workers Builds nối repo, thư mục gốc `web/`,
+  lệnh `npx wrangler deploy` (đẩy lên main là tự lên). Tên Worker trong `wrangler.jsonc` phải trùng Worker trên Cloudflare.
+- Trình duyệt không mở được RTSP → web = **SEO + công cụ chuẩn bị**, dẫn về bản máy tính. `src/page.js`: `TOOLS` (slug, nội dung vi / en,
+  các bước, hỏi đáp – JSON-LD WebApplication, FAQPage, HowTo, BreadcrumbList; canonical + hreflang), chữ giao diện `UI` (gửi cho JS qua
+  `<script id="tcc-ui">`), `brandTable` (bảng đường dẫn RTSP mọi hãng – nội dung tĩnh cho SEO). `src/worker.js`: định tuyến, sitemap,
+  robots, ads.txt, `/privacy` `/terms` → tinsoftware.net, `Permissions-Policy: camera=(self)` (Kiểm tra webcam). `src/basic.js`: quản trị
+  từ tVietCalendar › Quản trị › tCamKit (`/api/site?id=tcc`).
+- Công cụ: `public/js/rtsp.js` (`/tao-link-rtsp`), `storage.js` (`/tinh-o-cung-camera`), `webcam.js` (`/kiem-tra-webcam`), `list.js`
+  (`/chuyen-danh-sach-camera`). **`cam-core.js` là bản JS của `tcc_cams.pas`** (mẫu hãng, `buildUrl`, `maskUrl`, công thức ổ cứng,
+  đọc tệp xuất SmartPSS / DSS – không đọc mật khẩu) – **sửa một bên thì sửa cả hai**; kiểm thử `web/test` dùng đúng giá trị của
+  `tCamKit-cli` và CI job linux so trực tiếp.
+- Thêm công cụ: một mục `TOOLS` + `toolBox()` + chữ trong `UI` + `public/js/<tên>.js` + slug vào `run_worker_first` trong `wrangler.jsonc`
+  + kiểm thử. Ảnh `og.png`, `icon-192.png`, `favicon.svg` do job CI `assets` sinh từ logo (`scripts/gen_web_assets.py`).
+- Chạy thử: `node web/scripts/serve.mjs` (cổng 8787). Kiểm thử: `cd web && node --test test/*.test.js` (CI job `web`).
+
+## Quy ước mã
+
+- Giao diện dựng bằng code (không .lfm); DPI: `S()`, cỡ chữ `FS()` – không viết số pixel trần.
+- Màu / phông / biểu tượng: `src/tcc_ui.pas`; hằng thương hiệu `src/tcc_brand.pas`. Không dùng màu logo cho chữ / nút.
+- Biểu tượng Lucide + logo (`assets/brand/tcc-logo.svg`, từ `tcamkit-light-ok.svg` đã bỏ lớp ẩn) + phông đóng gói trong
+  `assets/tcc_assets.res` – **dùng biểu tượng mới phải thêm tên vào `ICONS` trong `scripts/gen_assets.py`** (W / D / B). Job CI `assets`
+  chạy `scripts/build-assets.sh` và commit lại `.res` + `tcc.ico` vào main khi đổi.
+- **Phát hành:** Actions › Run workflow › tích *Phát hành bản mới* (số tự tăng `VERSION` + `.n`) hoặc đẩy thẻ `v<VERSION>.N` → Release ở kho này
+  + `tinsoftware/tCamKit-releases` (secret `RELEASES_TOKEN`), kèm `tCamKit-update.json`, README và hướng dẫn. Sửa tính năng thì sửa cả hai
+  file hướng dẫn (`docs/huong-dan-su-dung.md`, `docs/user-guide.md`, cùng số mục) rồi `bash scripts/build-guide.sh`.
+- **i18n:** chuỗi hiển thị viết tiếng Việt trong `_('…')` (≤ 255 byte); sửa xong chạy `python3 scripts/i18n.py` rồi **dịch mục mới trong
+  `lang/en.po`** theo `docs/thuat-ngu.md`. Chuỗi kỹ thuật: `{noi18n}` cuối dòng. CI chạy `scripts/i18n.py --check`.
+- **Tên trùng:** Pascal không phân biệt hoa thường – biến cục bộ không trùng thuộc tính / trường (`Top`, `Name`, `Text`, `SCh`… – đã gặp).
+- Việc mạng / ffmpeg luôn chạy nền; thủ tục nền chỉ ghi vào trường, kết quả xử lý ở hàm `…Done` trên luồng giao diện.
+
+## Kiểm tra
+
+- Linux: `lazbuild --ws=gtk2 tcc.lpi`; dòng lệnh `fpc -O2 -dTCC_CONSOLE -Fusrc -FUlib/cli -FEbin tcccli.lpr` (đổi tên `bin/tcccli` → `tCamKit-cli`).
+- Luồng giả để thử (không cần camera): `ffmpeg -re -f lavfi -i testsrc2=s=960x540:r=15 -c:v libx264 -preset ultrafast -f mpegts -listen 1 http://127.0.0.1:8201/live.ts`
+  (một kết nối mỗi lần chạy) rồi `tCamKit-cli --add Thu --url http://127.0.0.1:8201/live.ts`.
+- Ảnh giao diện: `TCC_DATA=<thư mục tạm> TCC_LANG=vi TCC_OPEN=tlive|tscan|trec|ttool xvfb-run ./bin/tCamKit` (mỗi lần một thư mục dữ liệu –
+  khoá một phiên). `TCC_DATA` cũng tắt tự kiểm tra cập nhật.
+- Giao diện: thử ở **1400×1000** và **1280×620**, cỡ 90–175% (tGKIT mục 1).
+- CI: `.github/workflows/build.yml` – assets, web, Linux (build + chạy thử CLI: URL theo hãng, so với web, nhập .xml giả, mã hóa mật khẩu,
+  dung lượng, chụp ảnh / ghi hình / kiểm tra luồng từ luồng ffmpeg giả), Windows (build, ảnh 4 chế độ, zip, Release).

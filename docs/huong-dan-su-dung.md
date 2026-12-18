@@ -1,0 +1,136 @@
+# Hướng dẫn sử dụng tCamKit
+
+tCamKit xem camera **mọi hãng trên một màn hình**: Hikvision, HiLook, Ezviz, Dahua, KBVision, Imou, Tapo, VIGI, Uniview,
+Reolink, XMeye / iCSee, Yoosee, Axis, Hanwha, Vivotek và mọi camera ONVIF / RTSP. Một cửa sổ, 4 chế độ: **tLive** xem trực tiếp,
+**tScan** tìm camera, **tRec** ghi hình & xem lại, **tTool** công cụ camera.
+tCamKit kết nối thẳng từ máy bạn tới camera – hình ảnh, video ghi, danh sách camera và mật khẩu không được gửi đi đâu.
+
+> Bản thử nghiệm. Gặp lỗi hoặc cần thêm hãng camera: tinsoftware89@gmail.com
+
+## 1. Cài đặt
+
+- **Windows 10 / 11 (64-bit):** tải `tCamKit-win64.zip` ở trang
+  [Releases](https://github.com/tinsoftware/tCamKit-releases/releases/latest), giải nén, chạy `tCamKit.exe`. Không cần cài.
+  SmartScreen có thể hỏi vì file chưa ký số: *More info* → *Run anyway*.
+- **Linux (x86_64):** tải `tCamKit-linux-x86_64.tar.gz`, giải nén, cài `libgtk2.0-0` và `ffmpeg`
+  (`sudo apt install libgtk2.0-0 ffmpeg`), chạy `./tCamKit`.
+- **Lần đầu xem camera** app hỏi tải **ffmpeg** (khoảng 130 MB, một lần) – công cụ mã nguồn mở đọc luồng camera, chụp ảnh, ghi hình.
+- **Mang theo USB:** tạo file trống `portable.txt` cạnh `tCamKit.exe` → dữ liệu lưu ở thư mục `data\` bên cạnh.
+- Máy tính phải **cùng mạng nội bộ** với camera / đầu ghi (cùng router, cùng VPN). tCamKit xem bằng **RTSP** – chuẩn mà gần như
+  mọi camera IP và đầu ghi đều có; camera chỉ xem qua cloud của hãng (P2P) cần địa chỉ IP trong mạng nội bộ.
+
+## 2. Màn hình chính
+
+Bấm một trong 4 thẻ, hoặc **kéo thả** vào cửa sổ – app tự mở đúng chế độ:
+- danh sách camera (`.tcc`, `.m3u`, `.csv`, tệp xuất thiết bị của SmartPSS / DSS / KBiVMS `.xml`) → tLive (nhập vào lưới);
+- video đã ghi, video xuất từ đầu ghi (`.mp4`, `.dav`, `.264`…), ảnh → tRec;
+- đường dẫn `rtsp://…` truyền vào app → tTool (kiểm tra luồng).
+
+Nút **Trang chính** (hoặc Esc) để quay lại; mỗi chế độ giữ nguyên việc đang làm (camera vẫn ghi hình) khi chuyển qua lại.
+Khi đang ở một chế độ, **thanh đầu** có nút chuyển thẳng sang tLive, tScan, tRec, tTool – hoặc **Ctrl+1 … Ctrl+4**.
+
+**Thanh đầu** (bên phải): **Ngôn ngữ** (VI / EN) · **Cỡ chữ** (90 – 175 %) · **Hướng dẫn** (F1) · **Giới thiệu** · **Cài đặt** (Ctrl+,).
+
+**Cài đặt** gồm: **Chung** (ngôn ngữ, cỡ chữ, thư mục dữ liệu) · **Công cụ** (tình trạng ffmpeg, ffprobe, ffplay) ·
+**Ứng dụng liên kết** (mở / cài app tinsoftware khác: tFolderAudit, tNetKit, tVideoAuto, tCleanKit, tMediaKit) ·
+**Bản quyền & cập nhật** (mã TCC-… hoặc mã trọn bộ tKit TKS-…, kiểm tra bản mới).
+
+## 3. tLive – Xem trực tiếp
+
+| Việc | Cách làm |
+|---|---|
+| Thêm camera | **Thêm camera** → chọn hãng, nhập IP, kênh, tài khoản, mật khẩu → **Kiểm tra luồng** → **Lưu** |
+| Đầu ghi nhiều kênh | Thêm mỗi kênh một camera (cùng IP, **Kênh** 1, 2, 3…) |
+| Camera ONVIF / hãng khác | Chọn hãng **ONVIF**, nhập IP, tài khoản → **Lấy từ ONVIF** (app hỏi camera đường dẫn luồng) |
+| Có sẵn đường dẫn | Chọn **Tự nhập đường dẫn**, dán `rtsp://…` (luồng phụ không bắt buộc) |
+| Đổi lưới | **Lưới** → 1, 4, 9, 16 ô; nhiều camera hơn thì **Trang trước / sau** (Page Up / Page Down) |
+| Xem nét toàn màn hình | Bấm đúp ô (hoặc chọn ô rồi Enter / **Toàn màn hình**) – mở cửa sổ ffplay độ trễ thấp |
+| Chụp ảnh | Chọn ô → **Chụp ảnh**: ảnh JPG độ phân giải gốc ở `Video\tCamKit\<tên camera>\` |
+| Ghi hình | Chọn ô → **Ghi hình**; bấm lại (**Dừng ghi**) để dừng. Mỗi 15 phút một tệp MP4, hình chép nguyên không nén lại |
+| Sửa / xóa | Chọn ô → **Sửa** / **Xóa** (xóa khỏi danh sách, video đã ghi vẫn giữ) |
+| Nhập / xuất danh sách | **Nhập danh sách** (.tcc, .m3u, .csv, .xml của SmartPSS / DSS) · **Xuất danh sách** (.tcc / .m3u, không kèm mật khẩu) |
+
+- Lưới nhiều ô dùng **luồng phụ** (nhẹ) cho đỡ tốn mạng và máy; lưới 1 ô dùng **luồng chính** (nét).
+- Mất kết nối: ô báo lý do (sai mật khẩu, sai đường dẫn, camera tắt…) và **tự nối lại**. Sai mật khẩu thì 60 giây mới thử lại –
+  tránh camera khoá tài khoản.
+- **Mật khẩu** lưu trong `cameras.json` ở thư mục dữ liệu, **mã hóa theo cách riêng của tCamKit** (khoá gắn với bản cài và máy này):
+  chép tệp sang máy khác thì không đọc được – nhập lại mật khẩu.
+- **Nhập từ SmartPSS / DSS / KBiVMS (Dahua, KBVision):** trong phần mềm đó chọn *Thiết bị › Xuất* ra tệp `.xml`, rồi kéo thả vào tCamKit.
+  App lấy tên, địa chỉ, tài khoản; **mật khẩu trong tệp đã bị phần mềm kia mã hóa nên để trống** – chọn từng ô, bấm **Sửa** và nhập
+  lại mật khẩu (app mã hóa lại bằng cách riêng). Thiết bị thêm bằng **số sê-ri (P2P)** cần nhập địa chỉ IP trong mạng nội bộ.
+
+## 4. tScan – Tìm camera
+
+1. Kiểm tra **Dải mạng** (3 số đầu địa chỉ IP, app tự điền theo máy này, VD `192.168.1`).
+2. Bấm **Dò camera**: app hỏi camera ONVIF trong mạng (WS-Discovery) và quét các cổng camera (554 RTSP, 80, 8000 Hikvision,
+   37777 Dahua, 34567 XMeye, 9000 Reolink…) trên 254 địa chỉ – khoảng 10 – 30 giây.
+3. Bảng hiện IP, **hãng đoán**, tên / model (ONVIF), cổng đang mở. Chọn một dòng → **Thêm vào lưới xem** (hoặc bấm đúp):
+   hộp thoại camera điền sẵn hãng, IP – nhập tài khoản, mật khẩu, bấm **Lấy từ ONVIF** hoặc **Kiểm tra luồng**, rồi **Lưu**.
+4. **Mở trang quản trị** mở trang web của thiết bị trong trình duyệt.
+
+tScan **chỉ đọc**: không thử mật khẩu, không đổi cấu hình thiết bị.
+
+## 5. tRec – Ghi hình & xem lại
+
+- Danh sách **video đã ghi** và **ảnh đã chụp** của mọi camera, mới nhất trước (thư mục `Video\tCamKit\<tên camera>\`).
+- **Xem** (Enter / bấm đúp) mở video bằng ffplay; ảnh mở bằng trình xem ảnh của máy.
+- **Cắt đoạn**: nhập thời điểm bắt đầu và độ dài (phút:giây) → tệp MP4 mới bên cạnh (chép nguyên hình, không nén lại – rất nhanh).
+- **Mở video khác…** / kéo thả: mở video xuất từ đầu ghi (`.mp4`, `.dav`, `.264`, `.h265`…).
+- **Mở thư mục**, **Xóa** (hỏi lại), **Làm mới** (F5).
+
+## 6. tTool – Công cụ camera
+
+**Tạo đường dẫn RTSP** – chọn hãng, nhập IP, cổng (0 = mặc định), kênh, tài khoản, mật khẩu, luồng chính / phụ → đường dẫn đầy đủ.
+**Sao chép đường dẫn** (dán vào VLC, đầu ghi khác…) · **Kiểm tra luồng** (mã hóa H.264 / H.265, độ phân giải, khung hình / giây, tiếng) ·
+**Xem** · **Thêm vào lưới xem**.
+
+| Hãng | Luồng chính (kênh 1) | Ghi chú |
+|---|---|---|
+| Hikvision / HiLook / Ezviz | `/Streaming/Channels/101` (phụ `102`) | Ezviz: mật khẩu là mã xác minh trên tem |
+| Dahua / KBVision / Imou | `/cam/realmonitor?channel=1&subtype=0` (phụ `subtype=1`) | Imou: mật khẩu là Safety Code |
+| Tapo / VIGI | `/stream1` (phụ `/stream2`) | Tapo: tạo *Tài khoản camera* trong app Tapo |
+| Uniview | `/unicast/c1/s0/live` (phụ `s1`) | |
+| Reolink | `/h264Preview_01_main` (phụ `_sub`) | bật RTSP trong cài đặt camera |
+| XMeye / iCSee | `/user=…&password=…&channel=1&stream=0.sdp` | tài khoản nằm trong đường dẫn |
+| Yoosee · CamHi | `/onvif1` · `/11` | |
+
+**Tính dung lượng ổ ghi** – độ phân giải, chuẩn nén (H.264, H.264+, H.265, H.265+), khung hình / giây, số camera, giờ ghi mỗi ngày,
+% thời gian có ghi (ghi theo chuyển động), số ngày lưu → dung lượng cần và cỡ ổ gợi ý; nhập **Ổ cứng có sẵn** để biết lưu được bao nhiêu ngày.
+Ước lượng theo bitrate trung bình – cảnh nhiều chuyển động, ban đêm nhiễu cần nhiều hơn.
+
+## 7. Dòng lệnh
+
+`tCamKit-cli` (cùng thư mục với `tCamKit.exe`) – dùng cho script, máy chủ, triển khai hàng loạt:
+
+| Lệnh | Việc |
+|---|---|
+| `--brands` | danh sách hãng và mẫu đường dẫn |
+| `--rtsp-url <hãng> <IP> [--user U] [--pass P] [--port N] [--ch N] [--sub]` | in đường dẫn RTSP |
+| `--list [--json]` · `--add <tên> --brand <hãng> --host <IP> …` · `--remove <tên>` | quản lý danh sách camera |
+| `--import <tệp>` · `--export <tệp.tcc\|m3u>` | nhập (.tcc, .m3u, .csv, .xml SmartPSS / DSS) / xuất (không mật khẩu) |
+| `--scan [--prefix 192.168.1] [--json]` | dò camera trong mạng |
+| `--onvif <IP> [--user U] [--pass P]` | hỏi camera ONVIF: hãng, model, đường dẫn luồng |
+| `--probe <rtsp://… \| tên camera>` | kiểm tra luồng |
+| `--snapshot <rtsp://… \| tên camera> <ảnh.jpg>` | chụp ảnh |
+| `--record <rtsp://… \| tên camera> <thư mục> [--minutes N]` | ghi hình N phút |
+| `--storage [--res 1080p] [--codec h265] [--fps 15] [--cams 8] [--days 30] [--hdd 4]` | tính dung lượng ổ ghi |
+| `--capabilities` · `--find-app <khoá>` · `--detect <file…>` · `--version` | tKit Link, chẩn đoán |
+
+Mã thoát: 0 được · 1 lỗi / không có · 2 sai tham số.
+
+## 8. Câu hỏi thường gặp
+
+**Camera hiện "Sai tài khoản hoặc mật khẩu"?** Kiểm tra lại trong app của hãng. Ezviz dùng mã xác minh trên tem, Imou dùng Safety Code,
+Tapo cần *Tài khoản camera* tạo trong app Tapo (không phải tài khoản TP-Link).
+
+**"Không kết nối được"?** Máy tính và camera phải cùng mạng; kiểm tra IP (tScan), cổng RTSP (thường 554) và đã bật RTSP (Reolink, Ezviz).
+
+**Camera P2P (chỉ thêm bằng số sê-ri) có xem được không?** Được nếu camera có RTSP và bạn biết IP trong mạng nội bộ – dùng tScan để tìm.
+tCamKit không dùng máy chủ cloud của hãng.
+
+**Xem từ xa (ngoài nhà / công ty)?** Dùng VPN về mạng có camera. Không nên mở cổng RTSP ra Internet – dễ bị dò mật khẩu.
+
+**Ghi hình tốn bao nhiêu?** Dùng tTool › Tính dung lượng ổ ghi. Camera 1080p H.265 khoảng 8 – 10 GB / ngày.
+
+**Pháp lý:** chỉ xem và ghi hình camera bạn sở hữu hoặc được phép truy cập; ghi hình nơi có người khác cần tuân thủ quy định về
+bảo vệ dữ liệu cá nhân.

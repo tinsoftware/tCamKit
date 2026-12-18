@@ -1,0 +1,504 @@
+{ tCamKit – bản dòng lệnh (tCamKit-cli, và tCamKit.exe khi có tham số dòng lệnh). Không phụ thuộc LCL.
+  Hướng dẫn: docs/huong-dan-su-dung.md mục Dòng lệnh. Mã thoát: 0 được · 1 lỗi / không có · 2 sai tham số. }
+unit tcc_cli;
+
+{$mode objfpc}{$H+}
+
+interface
+
+{ có tham số dòng lệnh cần chạy kiểu CLI (không mở cửa sổ)? Đường dẫn file trần → không (mở app vào đúng chế độ) }
+function IsCliMode: Boolean;
+{ chạy lệnh, trả về mã thoát }
+function RunCli: Integer;
+
+implementation
+
+uses
+  Classes, SysUtils, StrUtils, DateUtils, tcc_brand, tcc_sys, tcc_i18n, tcc_modes, tcc_cams, tcc_onvif, tcc_stream,
+  tcc_tools, tkit_link, tcc_kitlink;
+
+const
+  CMDS: array[0..17] of string = ('--version', '--help', '-h', '--detect', '--capabilities', '--find-app', '--brands',
+    '--rtsp-url', '--list', '--add', '--remove', '--import', '--export', '--scan', '--onvif', '--probe', '--snapshot',
+    '--storage');
+
+function IsCliMode: Boolean;
+var
+  a: string;
+  i: Integer;
+begin
+  Result := False;
+  if ArgCount < 1 then
+    Exit;
+  a := Arg(1);
+  for i := 0 to High(CMDS) do
+    if a = CMDS[i] then
+      Exit(True);
+  Result := a = '--record';
+end;
+
+{ giá trị của --tên (tìm từ tham số thứ From) }
+function Opt(const Name, Def: string; From: Integer = 2): string;
+var
+  i: Integer;
+begin
+  for i := From to ArgCount - 1 do
+    if Arg(i) = Name then
+      Exit(Arg(i + 1));
+  Result := Def;
+end;
+
+function Flag(const Name: string): Boolean;
+var
+  i: Integer;
+begin
+  for i := 2 to ArgCount do
+    if Arg(i) = Name then
+      Exit(True);
+  Result := False;
+end;
+
+{ tham số vị trí thứ N (bỏ qua --tên giá trị) }
+function Pos1(N: Integer): string;
+var
+  i, k: Integer;
+begin
+  k := 0;
+  i := 2;
+  while i <= ArgCount do
+  begin
+    if StartsStr('--', Arg(i)) then
+    begin
+      if (Arg(i) <> '--sub') and (Arg(i) <> '--json') and (Arg(i) <> '--main') then
+        Inc(i);
+    end
+    else
+    begin
+      Inc(k);
+      if k = N then
+        Exit(Arg(i));
+    end;
+    Inc(i);
+  end;
+  Result := '';
+end;
+
+procedure Usage;
+begin
+  WriteLn(AppName, ' ', AppVersion, ' – ', AppTagline);   {noi18n}
+  WriteLn;
+  WriteLn(_('Cách dùng:'));
+  WriteLn('  tCamKit-cli --brands');   {noi18n}
+  WriteLn('  tCamKit-cli --rtsp-url <hãng> <IP> [--user U] [--pass P] [--port N] [--ch N] [--sub]');   {noi18n}
+  WriteLn('  tCamKit-cli --list [--json]');   {noi18n}
+  WriteLn('  tCamKit-cli --add <tên> --brand <hãng> --host <IP> [--user U] [--pass P] [--ch N] | --url <rtsp://…>');   {noi18n}
+  WriteLn('  tCamKit-cli --remove <tên | mã>');   {noi18n}
+  WriteLn('  tCamKit-cli --import <tệp.tcc|m3u|csv|xml>  ·  --export <tệp.tcc|m3u>');   {noi18n}
+  WriteLn('  tCamKit-cli --scan [--prefix 192.168.1] [--json]');   {noi18n}
+  WriteLn('  tCamKit-cli --onvif <IP | http://…/onvif/device_service> [--user U] [--pass P]');   {noi18n}
+  WriteLn('  tCamKit-cli --probe <rtsp://… | tên camera>');   {noi18n}
+  WriteLn('  tCamKit-cli --snapshot <rtsp://… | tên camera> <ảnh.jpg>');   {noi18n}
+  WriteLn('  tCamKit-cli --record <rtsp://… | tên camera> <thư mục> [--minutes N | --seconds N]');   {noi18n}
+  WriteLn('  tCamKit-cli --storage [--res 0..6] [--codec h264|h264+|h265|h265+] [--fps 25] [--cams 4] [--hours 24] [--days 30] [--motion 100] [--hdd TB]');   {noi18n}
+  WriteLn('  tCamKit-cli --detect <file…>  ·  --capabilities  ·  --find-app <khoá>  ·  --version');   {noi18n}
+  WriteLn;
+  WriteLn(_('Hãng:'), ' ', 'hikvision ezviz dahua imou tapo vigi uniview reolink xmeye yoosee camhi axis hanwha vivotek phone onvif custom');   {noi18n}
+  WriteLn(_('Mật khẩu camera lưu mã hóa trong thư mục dữ liệu, chỉ đọc được trên máy này.'));
+end;
+
+{ camera theo tên / mã, hoặc tạo tạm từ URL }
+function FindCam(const Key: string; out C: TCamera): Boolean;
+var
+  a: TCameras;
+  i: Integer;
+begin
+  Result := False;
+  C := Default(TCamera);
+  if Pos('://', Key) > 0 then
+  begin
+    C.Name := 'url';
+    C.Brand := 'custom';
+    C.Url := Key;
+    C.Ch := 1;
+    Exit(True);
+  end;
+  a := LoadCams;
+  for i := 0 to High(a) do
+    if (a[i].Id = Key) or SameText(a[i].Name, Key) then
+    begin
+      C := a[i];
+      Exit(True);
+    end;
+end;
+
+function CmdBrands: Integer;
+var
+  i: Integer;
+begin
+  for i := 0 to High(BRANDS) do
+    WriteLn(BRANDS[i].Key, #9, BrandName(BRANDS[i].Key), #9, BRANDS[i].Scheme, ':', BRANDS[i].Port, #9,
+      BRANDS[i].Main, #9, BRANDS[i].Sub);
+  Result := 0;
+end;
+
+function CmdRtspUrl: Integer;
+var
+  u: string;
+begin
+  if (Pos1(1) = '') or (Pos1(2) = '') then
+  begin
+    WriteLn(StdErr, _('Thiếu hãng hoặc địa chỉ IP.'));
+    Exit(2);
+  end;
+  if BrandIndex(Pos1(1)) < 0 then
+  begin
+    WriteLn(StdErr, _('Hãng không có trong danh sách – xem --brands.'));
+    Exit(2);
+  end;
+  u := BuildUrl(Pos1(1), Pos1(2), StrToIntDef(Opt('--port', '0'), 0), Opt('--user', BRANDS[BrandIndex(Pos1(1))].User),
+    Opt('--pass', ''), StrToIntDef(Opt('--ch', '1'), 1), not Flag('--sub'));
+  if u = '' then
+  begin
+    WriteLn(StdErr, _('Hãng này không có mẫu đường dẫn – dùng --onvif để lấy từ camera.'));
+    Exit(1);
+  end;
+  WriteLn(u);
+  Result := 0;
+end;
+
+function CmdList: Integer;
+var
+  a: TCameras;
+  i: Integer;
+begin
+  a := LoadCams;
+  if Flag('--json') then
+  begin
+    Write('[');
+    for i := 0 to High(a) do
+      Write(IfThen(i > 0, ',', ''), Format('{"id":"%s","name":"%s","brand":"%s","host":"%s","url":"%s"}',
+        [a[i].Id, StringReplace(a[i].Name, '"', '\"', [rfReplaceAll]), a[i].Brand, a[i].Host,
+         StringReplace(MaskUrl(StreamUrl(a[i], True)), '"', '\"', [rfReplaceAll])]));
+    WriteLn(']');
+  end
+  else
+    for i := 0 to High(a) do
+      WriteLn(a[i].Id, #9, a[i].Name, #9, BrandName(a[i].Brand), #9, MaskUrl(StreamUrl(a[i], True)));
+  Result := 0;
+end;
+
+function CmdAdd: Integer;
+var
+  a: TCameras;
+  c: TCamera;
+begin
+  c := Default(TCamera);
+  c.Id := NewCamId;
+  c.Name := Pos1(1);
+  c.Url := Opt('--url', '');
+  c.Brand := LowerCase(Opt('--brand', IfThen(c.Url <> '', 'custom', '')));
+  c.Host := Opt('--host', '');
+  c.Port := StrToIntDef(Opt('--port', '0'), 0);
+  c.User := Opt('--user', '');
+  c.Pass := Opt('--pass', '');
+  c.Ch := StrToIntDef(Opt('--ch', '1'), 1);
+  if (c.Name = '') or (BrandIndex(c.Brand) < 0) or ((c.Url = '') and (c.Host = '')) then
+  begin
+    WriteLn(StdErr, _('Cần tên, --brand và --host (hoặc --url).'));
+    Exit(2);
+  end;
+  a := LoadCams;
+  SetLength(a, Length(a) + 1);
+  a[High(a)] := c;
+  SaveCams(a);
+  WriteLn(c.Id, #9, c.Name, #9, MaskUrl(StreamUrl(c, True)));
+  Result := 0;
+end;
+
+function CmdRemove: Integer;
+var
+  a: TCameras;
+  i, j: Integer;
+begin
+  a := LoadCams;
+  for i := 0 to High(a) do
+    if (a[i].Id = Pos1(1)) or SameText(a[i].Name, Pos1(1)) then
+    begin
+      for j := i to High(a) - 1 do
+        a[j] := a[j + 1];
+      SetLength(a, Length(a) - 1);
+      SaveCams(a);
+      WriteLn(_('Đã xoá.'));
+      Exit(0);
+    end;
+  WriteLn(StdErr, _('Không có camera này.'));
+  Result := 1;
+end;
+
+function CmdImport: Integer;
+var
+  a: TCameras;
+  n, np: Integer;
+begin
+  if not FileExists(Pos1(1)) then
+  begin
+    WriteLn(StdErr, _('Không có tệp: ') + Pos1(1));
+    Exit(2);
+  end;
+  a := LoadCams;
+  n := ImportCamsEx(Pos1(1), a, np);
+  if n = 0 then
+  begin
+    WriteLn(StdErr, _('Không đọc được camera nào trong tệp.'));
+    Exit(1);
+  end;
+  SaveCams(a);
+  WriteLn(Format(_('Đã thêm %d camera.'), [n]));
+  if np > 0 then
+    WriteLn(Format(_('%d camera cần nhập lại mật khẩu (tệp gốc không mang mật khẩu đọc được).'), [np]));
+  Result := 0;
+end;
+
+function CmdExport: Integer;
+begin
+  if Pos1(1) = '' then
+    Exit(2);
+  ExportCams(LoadCams, Pos1(1));
+  WriteLn(Pos1(1));
+  Result := 0;
+end;
+
+function CmdScan: Integer;
+var
+  d: TFoundDevices;
+  cancel: Boolean;
+  prog, i: Integer;
+begin
+  cancel := False;
+  prog := 0;
+  d := DiscoverAll(Opt('--prefix', ''), cancel, prog);
+  if Flag('--json') then
+  begin
+    Write('[');
+    for i := 0 to High(d) do
+      Write(IfThen(i > 0, ',', ''), Format('{"ip":"%s","brand":"%s","maker":"%s","model":"%s","onvif":"%s","ports":[%s]}',
+        [d[i].Ip, d[i].Brand, d[i].Maker, d[i].Model, d[i].Onvif, PortsText(d[i])]));
+    WriteLn(']');
+  end
+  else
+  begin
+    for i := 0 to High(d) do
+      WriteLn(d[i].Ip, #9, IfThen(d[i].Brand <> '', BrandName(d[i].Brand), '?'), #9, Trim(d[i].Maker + ' ' + d[i].Model), #9,
+        PortsText(d[i]), #9, d[i].Onvif);
+    WriteLn(StdErr, Format(_('%d thiết bị.'), [Length(d)]));
+  end;
+  if Length(d) > 0 then
+    Result := 0
+  else
+    Result := 1;
+end;
+
+function CmdOnvif: Integer;
+var
+  x, mk, md, err: string;
+  st: TOnvifStreams;
+  i: Integer;
+begin
+  x := Pos1(1);
+  if x = '' then
+    Exit(2);
+  if Pos('://', x) = 0 then
+    x := OnvifDefaultXAddr(x);
+  if OnvifDeviceInfo(x, Opt('--user', ''), Opt('--pass', ''), mk, md, err) then
+    WriteLn(mk, ' ', md);
+  if not OnvifStreams(x, Opt('--user', ''), Opt('--pass', ''), st, err) then
+  begin
+    WriteLn(StdErr, err);
+    Exit(1);
+  end;
+  for i := 0 to High(st) do
+    WriteLn(st[i].Token, #9, st[i].Width, 'x', st[i].Height, #9, st[i].Uri);
+  Result := 0;
+end;
+
+function CmdProbe: Integer;
+var
+  c: TCamera;
+  inf: TStreamInfo;
+begin
+  if not FindCam(Pos1(1), c) then
+  begin
+    WriteLn(StdErr, _('Không có camera này.'));
+    Exit(2);
+  end;
+  inf := ProbeStream(StreamUrl(c, not Flag('--sub')));
+  if not inf.Ok then
+  begin
+    WriteLn(StdErr, inf.Err);
+    Exit(1);
+  end;
+  WriteLn(Format('%s %dx%d %s fps%s', [inf.Codec, inf.Width, inf.Height, FormatFloat('0.##', inf.Fps, DotFmt),
+    IfThen(inf.Audio <> '', ' · ' + inf.Audio, '')]));   {noi18n}
+  Result := 0;
+end;
+
+function CmdSnapshot: Integer;
+var
+  c: TCamera;
+  err: string;
+begin
+  if (Pos1(2) = '') or not FindCam(Pos1(1), c) then
+    Exit(2);
+  if not Snapshot(StreamUrl(c, True), Pos1(2), err) then
+  begin
+    WriteLn(StdErr, err);
+    Exit(1);
+  end;
+  WriteLn(Pos1(2));
+  Result := 0;
+end;
+
+function CmdRecord: Integer;
+var
+  c: TCamera;
+  r: TCamRecorder;
+  err: string;
+  mins: Integer;
+  t: QWord;
+begin
+  if (Pos1(2) = '') or not FindCam(Pos1(1), c) then
+    Exit(2);
+  mins := StrToIntDef(Opt('--minutes', '1'), 1) * 60;
+  if Opt('--seconds', '') <> '' then
+    mins := StrToIntDef(Opt('--seconds', '60'), 60);
+  r := TCamRecorder.Create;
+  try
+    if not r.Start(StreamUrl(c, True), Pos1(2), err) then
+    begin
+      WriteLn(StdErr, err);
+      Exit(1);
+    end;
+    t := GetTickCount64;
+    while r.Running and (GetTickCount64 - t < QWord(mins) * 1000) do
+      Sleep(200);
+    r.Stop;
+  finally
+    r.Free;
+  end;
+  WriteLn(Pos1(2));
+  Result := 0;
+end;
+
+function CodecIdx(const S: string): Integer;
+var
+  i: Integer;
+begin
+  for i := 0 to High(CODEC_NAMES) do
+    if SameText(StringReplace(CODEC_NAMES[i], '.', '', []), StringReplace(S, '.', '', [])) then
+      Exit(i);
+  Result := 2;
+end;
+
+function ResIdx(const S: string): Integer;
+var
+  i: Integer;
+begin
+  Result := StrToIntDef(S, -1);
+  if (Result >= 0) and (Result <= High(RES_PRESETS)) then
+    Exit;
+  for i := 0 to High(RES_PRESETS) do
+    if Pos(LowerCase(S), LowerCase(RES_PRESETS[i].Name)) > 0 then
+      Exit(i);
+  Result := 1;
+end;
+
+function CmdStorage: Integer;
+var
+  kbps, cams, mot: Integer;
+  hrs, days, hdd, b: Double;
+begin
+  kbps := StrToIntDef(Opt('--kbps', '0'), 0);
+  if kbps <= 0 then
+    kbps := EstimateKbps(ResIdx(Opt('--res', '1')), CodecIdx(Opt('--codec', 'h265')), StrToIntDef(Opt('--fps', '25'), 25));
+  cams := StrToIntDef(Opt('--cams', '4'), 4);
+  hrs := StrToFloatDef(Opt('--hours', '24'), 24, DotFmt);
+  days := StrToFloatDef(Opt('--days', '30'), 30, DotFmt);
+  mot := StrToIntDef(Opt('--motion', '100'), 100);
+  hdd := StrToFloatDef(Opt('--hdd', '0'), 0, DotFmt);
+  WriteLn(Format(_('Bitrate mỗi camera: %d kbps'), [kbps]));
+  if hdd > 0 then
+    WriteLn(Format(_('Ổ %s TB lưu được khoảng %s ngày.'), [FormatFloat('0.#', hdd, DotFmt),
+      FormatFloat('0.#', StorageDays(kbps, cams, hrs, mot, hdd), DotFmt)]))
+  else
+  begin
+    b := StorageBytes(kbps, cams, hrs, days, mot);
+    WriteLn(Format(_('Cần khoảng %s cho %d camera trong %s ngày → nên dùng ổ %s.'),
+      [HumanBytes(Round(b)), cams, FormatFloat('0.#', days, DotFmt), SuggestHdd(b)]));
+  end;
+  Result := 0;
+end;
+
+function RunCli: Integer;
+var
+  i: Integer;
+  m: TMode;
+  a: string;
+begin
+  I18nInit('auto');
+  KitLinkInit;   // ghi danh tCamKit (bản dòng lệnh cũng ghi – skill tkit-link mục 3)
+  Result := 0;
+  a := '';
+  if ArgCount >= 1 then
+    a := Arg(1);
+  if a = '--version' then
+    WriteLn(AppName, ' ', AppVersion)
+  else if a = '--capabilities' then
+    WriteLn(KitCapabilitiesJson('tcc', AppVersion, TCC_CAPS))   {noi18n}
+  else if a = '--find-app' then
+  begin
+    if ArgCount < 2 then
+    begin
+      WriteLn(StdErr, _('Thiếu khoá app sau --find-app.'));
+      Exit(2);
+    end;
+    WriteLn(KitFindAppText(Arg(2), Result));
+  end
+  else if (a = '--help') or (a = '-h') or (a = '') then
+    Usage
+  else if a = '--detect' then
+  begin
+    if ArgCount < 2 then
+    begin
+      WriteLn(StdErr, _('Thiếu đường dẫn file sau --detect.'));
+      Exit(2);
+    end;
+    for i := 2 to ArgCount do
+      if ModeOfFile(Arg(i), m) then
+        WriteLn(MODE_KEYS[m], #9, Arg(i))
+      else
+      begin
+        WriteLn('unknown', #9, Arg(i));   {noi18n}
+        Result := 1;
+      end;
+  end
+  else if a = '--brands' then Result := CmdBrands
+  else if a = '--rtsp-url' then Result := CmdRtspUrl
+  else if a = '--list' then Result := CmdList
+  else if a = '--add' then Result := CmdAdd
+  else if a = '--remove' then Result := CmdRemove
+  else if a = '--import' then Result := CmdImport
+  else if a = '--export' then Result := CmdExport
+  else if a = '--scan' then Result := CmdScan
+  else if a = '--onvif' then Result := CmdOnvif
+  else if a = '--probe' then Result := CmdProbe
+  else if a = '--snapshot' then Result := CmdSnapshot
+  else if a = '--record' then Result := CmdRecord
+  else if a = '--storage' then Result := CmdStorage
+  else
+  begin
+    WriteLn(StdErr, _('Tham số không hợp lệ – xem --help.'));
+    Result := 2;
+  end;
+end;
+
+end.

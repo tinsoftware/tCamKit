@@ -1,0 +1,993 @@
+{ tCamKit – lõi camera (không LCL, dùng chung giao diện / dòng lệnh / máy chủ MCP):
+  - BRANDS: mẫu đường dẫn luồng RTSP / HTTP theo hãng (luồng chính / phụ, cổng mặc định, tài khoản mặc định, ghi chú).
+    Mẫu là dữ liệu chung với bản web (web/public/js/cam-core.js – sửa một bên thì sửa cả hai, CI so sánh).
+  - TCamera + danh sách camera DataDir/cameras.json; mật khẩu không lưu dạng chữ thường:
+    mã hóa theo cách riêng của tCamKit ("tc1:" – khoá từ bí mật của bản cài + mã máy), tệp quyền 600 trên Linux / macOS.
+  - Nhập danh sách: .tcc, .m3u, .csv và tệp xuất thiết bị của phần mềm Dahua (SmartPSS / DSS / KBiVMS – XML DeviceManager):
+    chỉ lấy tên, địa chỉ, tài khoản; mật khẩu trong tệp đó đã bị phần mềm kia mã hóa → để trống, người dùng nhập lại.
+  - StreamUrl / MaskUrl, đoán hãng theo cổng mở / tên hãng ONVIF.
+  - Tính dung lượng ổ ghi (StorageBytes / StorageDays). }
+unit tcc_cams;
+
+{$mode objfpc}{$H+}
+
+interface
+
+uses
+  Classes, SysUtils;
+
+type
+  TBrand = record
+    Key, Name: string;
+    Scheme: string;        // rtsp | http
+    Port: Integer;         // cổng luồng mặc định
+    HttpPort: Integer;     // trang quản trị
+    Main, Sub: string;     // đường dẫn sau host:port – {ch} {ch02} {hik} {user} {pass}
+    User: string;          // tài khoản mặc định gợi ý
+    AuthInPath: Boolean;   // tài khoản nằm trong đường dẫn (XMeye) – không ghép user:pass@
+  end;
+
+const
+  BRAND_COUNT = 17;
+  BRANDS: array[0..BRAND_COUNT - 1] of TBrand = (
+    (Key: 'hikvision'; Name: 'Hikvision / HiLook / HIKMICRO'; Scheme: 'rtsp'; Port: 554; HttpPort: 80;
+     Main: '/Streaming/Channels/{hik}'; Sub: '/Streaming/Channels/{hiksub}'; User: 'admin'; AuthInPath: False),
+    (Key: 'ezviz'; Name: 'Ezviz'; Scheme: 'rtsp'; Port: 554; HttpPort: 80;
+     Main: '/Streaming/Channels/{hik}'; Sub: '/Streaming/Channels/{hiksub}'; User: 'admin'; AuthInPath: False),
+    (Key: 'dahua'; Name: 'Dahua / KBVision / Amcrest'; Scheme: 'rtsp'; Port: 554; HttpPort: 80;
+     Main: '/cam/realmonitor?channel={ch}&subtype=0'; Sub: '/cam/realmonitor?channel={ch}&subtype=1'; User: 'admin'; AuthInPath: False),
+    (Key: 'imou'; Name: 'Imou'; Scheme: 'rtsp'; Port: 554; HttpPort: 80;
+     Main: '/cam/realmonitor?channel={ch}&subtype=0'; Sub: '/cam/realmonitor?channel={ch}&subtype=1'; User: 'admin'; AuthInPath: False),
+    (Key: 'tapo'; Name: 'TP-Link Tapo'; Scheme: 'rtsp'; Port: 554; HttpPort: 443;
+     Main: '/stream1'; Sub: '/stream2'; User: ''; AuthInPath: False),
+    (Key: 'vigi'; Name: 'TP-Link VIGI'; Scheme: 'rtsp'; Port: 554; HttpPort: 80;
+     Main: '/stream1'; Sub: '/stream2'; User: 'admin'; AuthInPath: False),
+    (Key: 'uniview'; Name: 'Uniview (UNV)'; Scheme: 'rtsp'; Port: 554; HttpPort: 80;
+     Main: '/unicast/c{ch}/s0/live'; Sub: '/unicast/c{ch}/s1/live'; User: 'admin'; AuthInPath: False),
+    (Key: 'reolink'; Name: 'Reolink'; Scheme: 'rtsp'; Port: 554; HttpPort: 80;
+     Main: '/h264Preview_{ch02}_main'; Sub: '/h264Preview_{ch02}_sub'; User: 'admin'; AuthInPath: False),
+    (Key: 'xmeye'; Name: 'XMeye / iCSee'; Scheme: 'rtsp'; Port: 554; HttpPort: 80;
+     Main: '/user={user}&password={pass}&channel={ch}&stream=0.sdp?real_stream';
+     Sub: '/user={user}&password={pass}&channel={ch}&stream=1.sdp?real_stream'; User: 'admin'; AuthInPath: True),
+    (Key: 'yoosee'; Name: 'Yoosee'; Scheme: 'rtsp'; Port: 554; HttpPort: 80;
+     Main: '/onvif1'; Sub: '/onvif2'; User: 'admin'; AuthInPath: False),
+    (Key: 'camhi'; Name: 'CamHi'; Scheme: 'rtsp'; Port: 554; HttpPort: 80;
+     Main: '/11'; Sub: '/12'; User: 'admin'; AuthInPath: False),
+    (Key: 'axis'; Name: 'Axis'; Scheme: 'rtsp'; Port: 554; HttpPort: 80;
+     Main: '/axis-media/media.amp?camera={ch}'; Sub: '/axis-media/media.amp?camera={ch}&resolution=640x360'; User: 'root'; AuthInPath: False),
+    (Key: 'hanwha'; Name: 'Hanwha Vision (Wisenet)'; Scheme: 'rtsp'; Port: 554; HttpPort: 80;
+     Main: '/profile2/media.smp'; Sub: '/profile3/media.smp'; User: 'admin'; AuthInPath: False),
+    (Key: 'vivotek'; Name: 'Vivotek'; Scheme: 'rtsp'; Port: 554; HttpPort: 80;
+     Main: '/live1s1.sdp'; Sub: '/live1s2.sdp'; User: 'root'; AuthInPath: False),
+    (Key: 'phone'; Name: 'Điện thoại (IP Webcam)'; Scheme: 'http'; Port: 8080; HttpPort: 8080;
+     Main: '/video'; Sub: '/video'; User: ''; AuthInPath: False),
+    (Key: 'onvif'; Name: 'ONVIF'; Scheme: 'rtsp'; Port: 554; HttpPort: 80;
+     Main: ''; Sub: ''; User: 'admin'; AuthInPath: False),
+    (Key: 'custom'; Name: 'Tự nhập đường dẫn'; Scheme: 'rtsp'; Port: 554; HttpPort: 80;
+     Main: ''; Sub: ''; User: ''; AuthInPath: False)
+  );
+
+type
+  TCamera = record
+    Id: string;
+    Name: string;
+    Brand: string;        // khoá BRANDS
+    Host: string;
+    Port: Integer;        // 0 = mặc định của hãng
+    User, Pass: string;   // Pass: chữ thường trong bộ nhớ – chỉ mã hóa khi ghi tệp
+    Ch: Integer;          // kênh (đầu ghi), từ 1
+    Url, UrlSub: string;  // ONVIF / tự nhập: đường dẫn đầy đủ (có thể chưa có tài khoản)
+    Onvif: string;        // địa chỉ dịch vụ ONVIF (XAddr) nếu có
+    Group: string;
+    Serial: string;       // số sê-ri thiết bị (nhập từ phần mềm của hãng – thiết bị P2P chưa có địa chỉ IP)
+  end;
+  TCameras = array of TCamera;
+
+{ chỉ số trong BRANDS; -1 nếu không có }
+function BrandIndex(const Key: string): Integer;
+{ tên hãng (đã dịch với mục tự nhập) }
+function BrandName(const Key: string): string;
+{ ghi chú cho người dùng: tài khoản lấy ở đâu, cần bật gì (đã dịch) }
+function BrandNote(const Key: string): string;
+{ đường dẫn luồng đầy đủ có tài khoản; Main = luồng chính (độ phân giải cao), không thì luồng phụ }
+function StreamUrl(const C: TCamera; Main: Boolean): string;
+{ dựng đường dẫn từ các phần (dùng cho tTool / CLI) }
+function BuildUrl(const Brand, Host: string; Port: Integer; const User, Pass: string; Ch: Integer; Main: Boolean): string;
+{ ẩn mật khẩu trong đường dẫn: rtsp://admin:***@… }
+function MaskUrl(const Url: string): string;
+{ tách đường dẫn → host, cổng, tài khoản (dùng khi dán URL) }
+function SplitUrl(const Url: string; out Scheme, User, Pass, Host: string; out Port: Integer; out Path: string): Boolean;
+{ ghép tài khoản vào đường dẫn chưa có (ONVIF trả về URL không kèm tài khoản) }
+function WithAuth(const Url, User, Pass: string): string;
+function UrlEncodePart(const S: string): string;
+{ đoán hãng theo cổng đang mở (8000 Hikvision, 37777 Dahua, 34567 XMeye, 9000 Reolink, 88 Foscam…) }
+function GuessBrandByPorts(const Ports: array of Integer): string;
+{ đoán hãng theo chuỗi hãng / model ONVIF ("HIKVISION", "Dahua", "TP-LINK"…) }
+function GuessBrandByText(const S: string): string;
+
+function NewCamId: string;
+function CamsFile: string;
+function LoadCams: TCameras;
+procedure SaveCams(const A: TCameras);
+function CamIndexOf(const A: TCameras; const Id: string): Integer;
+{ nhập danh sách: .m3u (#EXTINF tên + URL) · .csv (tên,url) · .tcc (JSON như cameras.json) · .xml xuất thiết bị Dahua
+  (SmartPSS / DSS / KBiVMS) – trả về số camera thêm được; NoPass = số camera cần nhập lại mật khẩu }
+function ImportCamsEx(const FN: string; var A: TCameras; out NoPass: Integer): Integer;
+function ImportCams(const FN: string; var A: TCameras): Integer;
+{ xuất .tcc (KHÔNG kèm mật khẩu) hoặc .m3u (URL không mật khẩu) }
+procedure ExportCams(const A: TCameras; const FN: string);
+
+{ ----- dung lượng ổ ghi ----- }
+type
+  TResPreset = record
+    Name: string;
+    Kbps: Integer;        // H.264, 25 khung hình / giây, chất lượng trung bình
+  end;
+const
+  RES_PRESETS: array[0..6] of TResPreset = (
+    (Name: '720p (1MP)'; Kbps: 1024), (Name: '1080p (2MP)'; Kbps: 2048), (Name: '3MP'; Kbps: 3072),
+    (Name: '2K (4MP)'; Kbps: 4096), (Name: '5MP'; Kbps: 5120), (Name: '6MP'; Kbps: 6144), (Name: '4K (8MP)'; Kbps: 8192));
+  CODEC_NAMES: array[0..3] of string = ('H.264', 'H.264+', 'H.265', 'H.265+');
+  CODEC_FACTOR: array[0..3] of Double = (1.0, 0.6, 0.55, 0.35);
+  { phần dung lượng dùng được sau khi đầu ghi định dạng ổ (ước lượng) }
+  HDD_USABLE = 0.93;
+
+{ bitrate (kbps) ước lượng cho một camera }
+function EstimateKbps(ResIdx, CodecIdx, Fps: Integer): Integer;
+{ dung lượng (byte) cần cho Cams camera, ghi HoursPerDay giờ/ngày trong Days ngày, MotionPct % thời gian có ghi }
+function StorageBytes(Kbps, Cams: Integer; HoursPerDay, Days: Double; MotionPct: Integer): Double;
+{ số ngày lưu được trên ổ HddTB (TB) }
+function StorageDays(Kbps, Cams: Integer; HoursPerDay: Double; MotionPct: Integer; HddTB: Double): Double;
+{ cỡ ổ thương mại gần nhất ≥ Bytes: "2 TB", "4 TB"… }
+function SuggestHdd(Bytes: Double): string;
+
+implementation
+
+uses
+  {$IFDEF UNIX}BaseUnix,{$ENDIF}
+  StrUtils, fpjson, jsonparser, base64, DOM, XMLRead, tcc_i18n, tcc_sys, tkit_sha256, tkit_license;
+
+function BrandIndex(const Key: string): Integer;
+var
+  i: Integer;
+begin
+  for i := 0 to High(BRANDS) do
+    if SameText(BRANDS[i].Key, Key) then
+      Exit(i);
+  Result := -1;
+end;
+
+function BrandName(const Key: string): string;
+var
+  i: Integer;
+begin
+  i := BrandIndex(Key);
+  if i < 0 then
+    Exit(Key);
+  if (BRANDS[i].Key = 'custom') or (BRANDS[i].Key = 'phone') then
+    Result := _(BRANDS[i].Name)
+  else
+    Result := BRANDS[i].Name;
+end;
+
+function BrandNote(const Key: string): string;
+begin
+  case LowerCase(Key) of
+    'hikvision': Result := _('Tài khoản đăng nhập đầu ghi / camera (thường là admin). Kênh 1 = camera 1 của đầu ghi.');
+    'ezviz': Result := _('Tài khoản admin, mật khẩu là mã xác minh 6 chữ in trên tem camera. Một số dòng cần bật Dịch vụ cục bộ (RTSP) trong app Ezviz.');
+    'dahua': Result := _('Tài khoản đăng nhập đầu ghi / camera (thường là admin). KBVision, Amcrest dùng cùng đường dẫn với Dahua.');
+    'imou': Result := _('Tài khoản admin, mật khẩu là mã an toàn (Safety Code) in trên tem camera.');
+    'tapo': Result := _('Tạo Tài khoản camera trong app Tapo › Camera › Cài đặt nâng cao › Tài khoản camera, rồi dùng tài khoản đó (không phải tài khoản TP-Link).');
+    'vigi': Result := _('Tài khoản đăng nhập camera VIGI (đặt lúc kích hoạt).');
+    'uniview': Result := _('Tài khoản đăng nhập đầu ghi / camera (thường là admin).');
+    'reolink': Result := _('Bật RTSP trong Cài đặt › Mạng › Dịch vụ của camera. Camera H.265 đời mới dùng thêm đường dẫn Preview_01_main.');
+    'xmeye': Result := _('Đầu ghi / camera dùng app XMeye, iCSee (một số dòng Vantech, Questek…). Tài khoản nằm trong đường dẫn.');
+    'yoosee': Result := _('Mật khẩu là mật khẩu thiết bị đặt trong app Yoosee. Camera phải cùng mạng với máy tính.');
+    'camhi': Result := _('Tài khoản mặc định admin / admin nếu chưa đổi trong app CamHi.');
+    'phone': Result := _('Cài app IP Webcam trên điện thoại Android, bấm Start server rồi nhập địa chỉ IP hiện trên màn hình.');
+    'onvif': Result := _('Dùng thẻ tScan để dò camera ONVIF và lấy đường dẫn luồng tự động.');
+    'custom': Result := _('Dán đường dẫn RTSP / HTTP đầy đủ của camera (hỏi nhà cung cấp hoặc xem tài liệu của camera).');
+  else
+    Result := '';
+  end;
+end;
+
+function UrlEncodePart(const S: string): string;
+const
+  SAFE = ['A'..'Z', 'a'..'z', '0'..'9', '-', '_', '.', '~'];
+var
+  i: Integer;
+begin
+  Result := '';
+  for i := 1 to Length(S) do
+    if S[i] in SAFE then
+      Result := Result + S[i]
+    else
+      Result := Result + '%' + IntToHex(Ord(S[i]), 2);
+end;
+
+function FillPath(const Tpl, User, Pass: string; Ch: Integer; Main: Boolean): string;
+begin
+  if Ch < 1 then
+    Ch := 1;
+  Result := Tpl;
+  Result := StringReplace(Result, '{hiksub}', IntToStr(Ch * 100 + 2), [rfReplaceAll]);
+  Result := StringReplace(Result, '{hik}', IntToStr(Ch * 100 + 1), [rfReplaceAll]);
+  Result := StringReplace(Result, '{ch02}', Format('%.2d', [Ch]), [rfReplaceAll]);
+  Result := StringReplace(Result, '{ch}', IntToStr(Ch), [rfReplaceAll]);
+  Result := StringReplace(Result, '{user}', UrlEncodePart(User), [rfReplaceAll]);
+  Result := StringReplace(Result, '{pass}', UrlEncodePart(Pass), [rfReplaceAll]);
+end;
+
+function BuildUrl(const Brand, Host: string; Port: Integer; const User, Pass: string; Ch: Integer; Main: Boolean): string;
+var
+  i: Integer;
+  b: TBrand;
+  auth, tpl: string;
+begin
+  Result := '';
+  i := BrandIndex(Brand);
+  if (i < 0) or (Trim(Host) = '') then
+    Exit;
+  b := BRANDS[i];
+  if Main then
+    tpl := b.Main
+  else
+    tpl := b.Sub;
+  if tpl = '' then
+    Exit;
+  if Port <= 0 then
+    Port := b.Port;
+  auth := '';
+  if (User <> '') and not b.AuthInPath then
+  begin
+    auth := UrlEncodePart(User);
+    if Pass <> '' then
+      auth := auth + ':' + UrlEncodePart(Pass);
+    auth := auth + '@';
+  end;
+  Result := b.Scheme + '://' + auth + Trim(Host);
+  if not ((b.Scheme = 'rtsp') and (Port = 554)) and not ((b.Scheme = 'http') and (Port = 80)) then
+    Result := Result + ':' + IntToStr(Port);
+  Result := Result + FillPath(tpl, User, Pass, Ch, Main);
+end;
+
+function SplitUrl(const Url: string; out Scheme, User, Pass, Host: string; out Port: Integer; out Path: string): Boolean;
+var
+  p, q, at: Integer;
+  rest, auth, hp: string;
+begin
+  Scheme := '';
+  User := '';
+  Pass := '';
+  Host := '';
+  Port := 0;
+  Path := '';
+  p := Pos('://', Url);
+  Result := p > 1;
+  if not Result then
+    Exit;
+  Scheme := LowerCase(Copy(Url, 1, p - 1));
+  rest := Copy(Url, p + 3, MaxInt);
+  q := Pos('/', rest);
+  if q = 0 then
+  begin
+    hp := rest;
+    Path := '/';
+  end
+  else
+  begin
+    hp := Copy(rest, 1, q - 1);
+    Path := Copy(rest, q, MaxInt);
+  end;
+  at := RPos('@', hp);
+  if at > 0 then
+  begin
+    auth := Copy(hp, 1, at - 1);
+    hp := Copy(hp, at + 1, MaxInt);
+    q := Pos(':', auth);
+    if q > 0 then
+    begin
+      User := Copy(auth, 1, q - 1);
+      Pass := Copy(auth, q + 1, MaxInt);
+    end
+    else
+      User := auth;
+  end;
+  q := RPos(':', hp);
+  if (q > 0) and (Pos(']', hp) < q) then
+  begin
+    Port := StrToIntDef(Copy(hp, q + 1, MaxInt), 0);
+    Host := Copy(hp, 1, q - 1);
+  end
+  else
+    Host := hp;
+  if Port = 0 then
+    case Scheme of
+      'rtsp', 'rtsps': Port := 554;
+      'http': Port := 80;
+      'https': Port := 443;
+      'rtmp': Port := 1935;
+    end;
+end;
+
+function WithAuth(const Url, User, Pass: string): string;
+var
+  p: Integer;
+  sch, u, pw, h, path: string;
+  port: Integer;
+begin
+  Result := Url;
+  if (User = '') or not SplitUrl(Url, sch, u, pw, h, port, path) or (u <> '') then
+    Exit;
+  p := Pos('://', Url);
+  Result := Copy(Url, 1, p + 2) + UrlEncodePart(User);
+  if Pass <> '' then
+    Result := Result + ':' + UrlEncodePart(Pass);
+  Result := Result + '@' + Copy(Url, p + 3, MaxInt);
+end;
+
+function MaskUrl(const Url: string): string;
+var
+  p, at, c, q: Integer;
+  hp: string;
+begin
+  Result := Url;
+  // mật khẩu trong đường dẫn kiểu XMeye
+  p := Pos('password=', LowerCase(Result));
+  if p > 0 then
+  begin
+    q := PosEx('&', Result, p);
+    if q = 0 then
+      q := Length(Result) + 1;
+    Result := Copy(Result, 1, p + 8) + '***' + Copy(Result, q, MaxInt);
+  end;
+  p := Pos('://', Result);
+  if p = 0 then
+    Exit;
+  q := PosEx('/', Result, p + 3);
+  if q = 0 then
+    q := Length(Result) + 1;
+  hp := Copy(Result, p + 3, q - p - 3);
+  at := RPos('@', hp);
+  if at = 0 then
+    Exit;
+  c := Pos(':', hp);
+  if (c > 0) and (c < at) then
+    Result := Copy(Result, 1, p + 2 + c) + '***' + Copy(Result, p + 2 + at, MaxInt);
+end;
+
+function StreamUrl(const C: TCamera; Main: Boolean): string;
+begin
+  if (C.Url <> '') and ((BrandIndex(C.Brand) < 0) or (BRANDS[BrandIndex(C.Brand)].Main = '')) or
+     ((C.Url <> '') and (C.Host = '')) then
+  begin
+    if (not Main) and (C.UrlSub <> '') then
+      Result := WithAuth(C.UrlSub, C.User, C.Pass)
+    else
+      Result := WithAuth(C.Url, C.User, C.Pass);
+  end
+  else
+    Result := BuildUrl(C.Brand, C.Host, C.Port, C.User, C.Pass, C.Ch, Main);
+end;
+
+function GuessBrandByPorts(const Ports: array of Integer): string;
+var
+  i: Integer;
+begin
+  Result := '';
+  for i := 0 to High(Ports) do
+    case Ports[i] of
+      8000: Exit('hikvision');
+      37777: Exit('dahua');
+      34567: Exit('xmeye');
+      9000: Exit('reolink');
+      88: Result := 'foscam';
+    end;
+  if Result = 'foscam' then
+    Result := 'custom';
+end;
+
+function GuessBrandByText(const S: string): string;
+var
+  t: string;
+begin
+  t := LowerCase(S);
+  if (Pos('hikvision', t) > 0) or (Pos('hilook', t) > 0) or (Pos('hikmicro', t) > 0) then Exit('hikvision');
+  if Pos('ezviz', t) > 0 then Exit('ezviz');
+  if Pos('imou', t) > 0 then Exit('imou');
+  if (Pos('dahua', t) > 0) or (Pos('kbvision', t) > 0) or (Pos('amcrest', t) > 0) or (Pos('lechange', t) > 0) then Exit('dahua');
+  if Pos('tapo', t) > 0 then Exit('tapo');
+  if (Pos('vigi', t) > 0) or (Pos('tp-link', t) > 0) then Exit('vigi');
+  if (Pos('uniview', t) > 0) or (Pos('unv', t) > 0) then Exit('uniview');
+  if Pos('reolink', t) > 0 then Exit('reolink');
+  if (Pos('xiongmai', t) > 0) or (Pos('xmeye', t) > 0) or (Pos('icsee', t) > 0) then Exit('xmeye');
+  if Pos('axis', t) > 0 then Exit('axis');
+  if (Pos('hanwha', t) > 0) or (Pos('samsung', t) > 0) or (Pos('wisenet', t) > 0) then Exit('hanwha');
+  if Pos('vivotek', t) > 0 then Exit('vivotek');
+  if Pos('yoosee', t) > 0 then Exit('yoosee');
+  Result := '';
+end;
+
+{ ───────── mật khẩu: cách mã hóa riêng của tCamKit ("tc1:") ─────────
+  Khoá = SHA-256("tCamKit-cam-v1" | bí mật riêng của bản cài (DataDir/cam.key, 32 byte ngẫu nhiên) | mã máy).
+  Mã hóa: dòng khoá SHA-256(khoá | nonce | số khối) XOR mật khẩu; kiểm toàn vẹn: 16 byte đầu SHA-256(khoá | "mac" | nonce | bản mã).
+  Chép cameras.json sang máy khác (hoặc mất cam.key) thì không giải được – người dùng nhập lại mật khẩu. }
+
+var
+  GCamKey: string = '';
+
+function HexToBytes(const H: string): string;
+var
+  i: Integer;
+begin
+  SetLength(Result, Length(H) div 2);
+  for i := 1 to Length(Result) do
+    Result[i] := Chr(StrToInt('$' + Copy(H, i * 2 - 1, 2)));
+end;
+
+function RandomBytes(N: Integer): string;
+var
+  g: TGUID;
+begin
+  Result := '';
+  while Length(Result) < N do
+  begin
+    CreateGUID(g);   // GUID ngẫu nhiên (v4) – Windows CoCreateGuid, Unix /dev/urandom
+    SetLength(Result, Length(Result) + SizeOf(g));
+    Move(g, Result[Length(Result) - SizeOf(g) + 1], SizeOf(g));
+  end;
+  SetLength(Result, N);
+end;
+
+function CamKey: string;
+var
+  fn, sec: string;
+  sl: TStringList;
+begin
+  if GCamKey <> '' then
+    Exit(GCamKey);
+  fn := DataDir + 'cam.key';
+  sec := '';
+  sl := TStringList.Create;
+  try
+    if FileExists(fn) then
+    begin
+      sl.LoadFromFile(fn);
+      if sl.Count > 0 then
+        sec := Trim(sl[0]);
+    end;
+    if Length(sec) <> 64 then
+    begin
+      sec := LowerCase(Sha256String(RandomBytes(32)) );
+      sl.Text := sec;
+      ForceDirectories(ExtractFileDir(fn));
+      sl.WriteBOM := False;
+      sl.SaveToFile(fn);
+      {$IFDEF UNIX}
+      FpChmod(fn, &600);
+      {$ENDIF}
+    end;
+  finally
+    sl.Free;
+  end;
+  GCamKey := HexToBytes(Sha256String('tCamKit-cam-v1|' + sec + '|' + LowerCase(KitRawMachineId)));
+  Result := GCamKey;
+end;
+
+function KeyStream(const Key, Nonce: string; N: Integer): string;
+var
+  i: Integer;
+begin
+  Result := '';
+  i := 0;
+  while Length(Result) < N do
+  begin
+    Result := Result + HexToBytes(Sha256String(Key + Nonce + IntToStr(i)));
+    Inc(i);
+  end;
+  SetLength(Result, N);
+end;
+
+function XorStr(const A, B: string): string;
+var
+  i: Integer;
+begin
+  SetLength(Result, Length(A));
+  for i := 1 to Length(A) do
+    Result[i] := Chr(Ord(A[i]) xor Ord(B[i]));
+end;
+
+function Protect(const S: string): string;
+var
+  k, nonce, ct, tag: string;
+begin
+  if S = '' then
+    Exit('');
+  k := CamKey;
+  nonce := RandomBytes(16);
+  ct := XorStr(S, KeyStream(k, nonce, Length(S)));
+  tag := Copy(HexToBytes(Sha256String(k + 'mac' + nonce + ct)), 1, 16);
+  Result := 'tc1:' + EncodeStringBase64(nonce + ct + tag);
+end;
+
+function Unprotect(const S: string): string;
+var
+  k, raw, nonce, ct, tag: string;
+begin
+  Result := '';
+  if not StartsText('tc1:', S) then
+    Exit;   // dạng lạ / bản xuất không mật khẩu → để trống, người dùng nhập lại
+  raw := DecodeStringBase64(Copy(S, 5, MaxInt));
+  if Length(raw) < 33 then
+    Exit;
+  k := CamKey;
+  nonce := Copy(raw, 1, 16);
+  tag := Copy(raw, Length(raw) - 15, 16);
+  ct := Copy(raw, 17, Length(raw) - 32);
+  if Copy(HexToBytes(Sha256String(k + 'mac' + nonce + ct)), 1, 16) <> tag then
+    Exit;   // máy khác / mất cam.key / tệp bị sửa
+  Result := XorStr(ct, KeyStream(k, nonce, Length(ct)));
+end;
+
+{ ───────── danh sách camera ───────── }
+
+function NewCamId: string;
+var
+  g: TGUID;
+begin
+  CreateGUID(g);
+  Result := LowerCase(Copy(GUIDToString(g), 2, 8));
+end;
+
+function CamsFile: string;
+begin
+  Result := DataDir + 'cameras.json';
+end;
+
+function CamIndexOf(const A: TCameras; const Id: string): Integer;
+var
+  i: Integer;
+begin
+  for i := 0 to High(A) do
+    if A[i].Id = Id then
+      Exit(i);
+  Result := -1;
+end;
+
+function CamFromJson(o: TJSONObject): TCamera;
+begin
+  Result := Default(TCamera);
+  Result.Id := o.Get('id', '');
+  if Result.Id = '' then
+    Result.Id := NewCamId;
+  Result.Name := o.Get('name', '');
+  Result.Brand := o.Get('brand', 'custom');
+  Result.Host := o.Get('host', '');
+  Result.Port := o.Get('port', 0);
+  Result.User := o.Get('user', '');
+  Result.Pass := Unprotect(o.Get('pass', ''));
+  Result.Ch := o.Get('ch', 1);
+  Result.Url := o.Get('url', '');
+  Result.UrlSub := o.Get('urlSub', '');
+  Result.Onvif := o.Get('onvif', '');
+  Result.Group := o.Get('group', '');
+  Result.Serial := o.Get('serial', '');
+  if Result.Name = '' then
+    Result.Name := IfThen(Result.Host <> '', Result.Host, 'Camera');
+end;
+
+function CamToJson(const C: TCamera; WithPass: Boolean): TJSONObject;
+begin
+  Result := TJSONObject.Create;
+  Result.Add('id', C.Id);
+  Result.Add('name', C.Name);
+  Result.Add('brand', C.Brand);
+  if C.Host <> '' then Result.Add('host', C.Host);
+  if C.Port > 0 then Result.Add('port', C.Port);
+  if C.User <> '' then Result.Add('user', C.User);
+  if WithPass and (C.Pass <> '') then Result.Add('pass', Protect(C.Pass));
+  Result.Add('ch', C.Ch);
+  if C.Url <> '' then Result.Add('url', C.Url);
+  if C.UrlSub <> '' then Result.Add('urlSub', C.UrlSub);
+  if C.Onvif <> '' then Result.Add('onvif', C.Onvif);
+  if C.Group <> '' then Result.Add('group', C.Group);
+  if C.Serial <> '' then Result.Add('serial', C.Serial);
+end;
+
+function CodeToUtf8(C: Cardinal): string;
+begin
+  if C < $80 then
+    Result := Chr(C)
+  else if C < $800 then
+    Result := Chr($C0 or (C shr 6)) + Chr($80 or (C and $3F))
+  else if C < $10000 then
+    Result := Chr($E0 or (C shr 12)) + Chr($80 or ((C shr 6) and $3F)) + Chr($80 or (C and $3F))
+  else
+    Result := Chr($F0 or (C shr 18)) + Chr($80 or ((C shr 12) and $3F)) + Chr($80 or ((C shr 6) and $3F)) + Chr($80 or (C and $3F));
+end;
+
+{ fpjson (FPC 3.2.2) giải sai một số \uXXXX (VD "\u1edb" = ớ mất byte cuối) – tệp .tcc do công cụ khác ghi hay thoát ký tự
+  có dấu như vậy → tự đổi \uXXXX (≥ U+0080, cả cặp surrogate) sang UTF-8 trước khi đọc; giữ nguyên \" \\ và ký tự điều khiển }
+function DecodeJsonU(const S: string): string;
+var
+  i, n: Integer;
+  c, lo: Cardinal;
+begin
+  Result := '';
+  i := 1;
+  n := Length(S);
+  while i <= n do
+  begin
+    if (S[i] = '\') and (i < n) then
+    begin
+      if (S[i + 1] = 'u') and (i + 5 <= n) and TryStrToDWord('$' + Copy(S, i + 2, 4), c) and (c >= $80) then
+      begin
+        if (c >= $D800) and (c <= $DBFF) and (i + 11 <= n) and (S[i + 6] = '\') and (S[i + 7] = 'u') and
+          TryStrToDWord('$' + Copy(S, i + 8, 4), lo) and (lo >= $DC00) and (lo <= $DFFF) then
+        begin
+          Result := Result + CodeToUtf8($10000 + ((c - $D800) shl 10) + (lo - $DC00));
+          Inc(i, 12);
+        end
+        else
+        begin
+          Result := Result + CodeToUtf8(c);
+          Inc(i, 6);
+        end;
+        Continue;
+      end;
+      Result := Result + S[i] + S[i + 1];
+      Inc(i, 2);
+      Continue;
+    end;
+    Result := Result + S[i];
+    Inc(i);
+  end;
+end;
+
+function ParseCamsJson(const Txt: string): TCameras;
+var
+  d: TJSONData;
+  arr: TJSONArray;
+  i: Integer;
+begin
+  Result := nil;
+  try
+    d := GetJSON(DecodeJsonU(Txt));
+  except
+    Exit;
+  end;
+  try
+    if d is TJSONObject then
+      arr := TJSONObject(d).Get('cameras', TJSONArray(nil))
+    else if d is TJSONArray then
+      arr := TJSONArray(d)
+    else
+      arr := nil;
+    if arr = nil then
+      Exit;
+    for i := 0 to arr.Count - 1 do
+      if arr[i] is TJSONObject then
+      begin
+        SetLength(Result, Length(Result) + 1);
+        Result[High(Result)] := CamFromJson(TJSONObject(arr[i]));
+      end;
+  finally
+    d.Free;
+  end;
+end;
+
+function ReadText(const FN: string): string;
+var
+  sl: TStringList;
+begin
+  Result := '';
+  if not FileExists(FN) then
+    Exit;
+  sl := TStringList.Create;
+  try
+    sl.LoadFromFile(FN);
+    Result := sl.Text;
+  finally
+    sl.Free;
+  end;
+end;
+
+procedure WriteText(const FN, Txt: string);
+var
+  sl: TStringList;
+begin
+  ForceDirectories(ExtractFileDir(FN));
+  sl := TStringList.Create;
+  try
+    sl.Text := Txt;
+    sl.WriteBOM := False;
+    sl.SaveToFile(FN);
+  finally
+    sl.Free;
+  end;
+  {$IFDEF UNIX}
+  FpChmod(FN, &600);
+  {$ENDIF}
+end;
+
+function LoadCams: TCameras;
+begin
+  Result := ParseCamsJson(ReadText(CamsFile));
+end;
+
+function CamsJson(const A: TCameras; WithPass: Boolean): string;
+var
+  root: TJSONObject;
+  arr: TJSONArray;
+  i: Integer;
+begin
+  root := TJSONObject.Create;
+  try
+    root.Add('app', 'tCamKit');
+    root.Add('version', 1);
+    arr := TJSONArray.Create;
+    for i := 0 to High(A) do
+      arr.Add(CamToJson(A[i], WithPass));
+    root.Add('cameras', arr);
+    Result := root.FormatJSON;
+  finally
+    root.Free;
+  end;
+end;
+
+procedure SaveCams(const A: TCameras);
+var
+  tmp: string;
+begin
+  tmp := CamsFile + '.tmp';
+  WriteText(tmp, CamsJson(A, True));
+  if FileExists(CamsFile) then
+    SysUtils.DeleteFile(CamsFile);
+  SysUtils.RenameFile(tmp, CamsFile);
+end;
+
+function CamFromUrl(const Name, Url: string): TCamera;
+var
+  sch, u, p, h, path: string;
+  port: Integer;
+begin
+  Result := Default(TCamera);
+  Result.Id := NewCamId;
+  Result.Brand := 'custom';   // giữ đường dẫn đầy đủ (kênh / đường dẫn có thể khác mẫu của hãng)
+  Result.Ch := 1;
+  h := '';
+  if SplitUrl(Url, sch, u, p, h, port, path) then
+  begin
+    Result.User := u;
+    Result.Pass := p;
+    // bỏ tài khoản khỏi URL – mật khẩu chỉ lưu (mã hóa) ở trường Pass
+    if u <> '' then
+      Result.Url := sch + '://' + h + IfThen(port > 0, ':' + IntToStr(port), '') + path
+    else
+      Result.Url := Url;
+  end
+  else
+    Result.Url := Url;
+  Result.Name := Trim(Name);
+  if Result.Name = '' then
+    Result.Name := IfThen(h <> '', h, 'Camera');
+end;
+
+function ParseDahuaXml(const FN: string): TCameras; forward;
+
+function ImportCams(const FN: string; var A: TCameras): Integer;
+var
+  n: Integer;
+begin
+  Result := ImportCamsEx(FN, A, n);
+end;
+
+function ImportCamsEx(const FN: string; var A: TCameras; out NoPass: Integer): Integer;
+var
+  sl, parts: TStringList;
+  i: Integer;
+  ln, nm, ext: string;
+  add: TCameras;
+begin
+  Result := 0;
+  NoPass := 0;
+  ext := LowerCase(ExtractFileExt(FN));
+  add := nil;
+  if (ext = '.tcc') or (ext = '.json') then
+    add := ParseCamsJson(ReadText(FN))
+  else if ext = '.xml' then
+    add := ParseDahuaXml(FN)
+  else
+  begin
+    sl := TStringList.Create;
+    parts := TStringList.Create;
+    try
+      sl.LoadFromFile(FN);
+      nm := '';
+      for i := 0 to sl.Count - 1 do
+      begin
+        ln := Trim(sl[i]);
+        if ln = '' then
+          Continue;
+        if (ext = '.m3u') or (ext = '.m3u8') then
+        begin
+          if StartsText('#EXTINF', ln) then
+          begin
+            if Pos(',', ln) > 0 then
+              nm := Trim(Copy(ln, RPos(',', ln) + 1, MaxInt));
+          end
+          else if (ln[1] <> '#') and (Pos('://', ln) > 0) then
+          begin
+            SetLength(add, Length(add) + 1);
+            add[High(add)] := CamFromUrl(nm, ln);
+            nm := '';
+          end;
+        end
+        else
+        begin
+          // CSV: tên,url  (hoặc chỉ url); bỏ dòng tiêu đề
+          parts.StrictDelimiter := True;
+          parts.Delimiter := IfThen(Pos(';', ln) > 0, ';', ',')[1];
+          parts.DelimitedText := ln;
+          if parts.Count = 0 then
+            Continue;
+          if Pos('://', parts[parts.Count - 1]) = 0 then
+            Continue;
+          SetLength(add, Length(add) + 1);
+          if parts.Count >= 2 then
+            add[High(add)] := CamFromUrl(parts[0], parts[parts.Count - 1])
+          else
+            add[High(add)] := CamFromUrl('', parts[0]);
+        end;
+      end;
+    finally
+      parts.Free;
+      sl.Free;
+    end;
+  end;
+  for i := 0 to High(add) do
+  begin
+    if CamIndexOf(A, add[i].Id) >= 0 then
+      add[i].Id := NewCamId;
+    SetLength(A, Length(A) + 1);
+    A[High(A)] := add[i];
+    if (add[i].User <> '') and (add[i].Pass = '') then
+      Inc(NoPass);
+    Inc(Result);
+  end;
+end;
+
+{ tệp xuất thiết bị của phần mềm Dahua: <DeviceManager><Device name domain port username password connect …/>
+  domain = IP / tên miền (connect 0) hoặc số sê-ri P2P (connect 19 – không xem trực tiếp bằng RTSP được, cần nhập IP);
+  port = cổng TCP của phần mềm (37777) – không phải cổng RTSP (554). Mật khẩu đã mã hóa → bỏ. }
+function ParseDahuaXml(const FN: string): TCameras;
+var
+  doc: TXMLDocument;
+  nodes: TDOMNodeList;
+  i, port: Integer;
+  e: TDOMElement;
+  c: TCamera;
+  dom, conn: string;
+begin
+  Result := nil;
+  try
+    ReadXMLFile(doc, FN);
+  except
+    Exit;
+  end;
+  try
+    nodes := doc.GetElementsByTagName('Device');
+    for i := 0 to nodes.Count - 1 do
+      if nodes[i] is TDOMElement then
+      begin
+        e := TDOMElement(nodes[i]);
+        c := Default(TCamera);
+        c.Id := NewCamId;
+        c.Brand := 'dahua';
+        c.Ch := 1;
+        c.Name := Trim(UTF8Encode(e.GetAttribute('name')));
+        c.User := UTF8Encode(e.GetAttribute('username'));
+        dom := Trim(UTF8Encode(e.GetAttribute('domain')));
+        conn := UTF8Encode(e.GetAttribute('connect'));
+        port := StrToIntDef(UTF8Encode(e.GetAttribute('port')), 0);
+        if ((conn = '') or (conn = '0')) and (Pos('.', dom) > 0) then
+        begin
+          c.Host := dom;
+          c.Group := 'IP';
+          // cổng phần mềm 37777 → RTSP mặc định 554; cổng khác (đã mở cổng qua router) – RTSP chưa rõ, để mặc định
+          if port = 37777 then
+            c.Port := 0;
+        end
+        else
+        begin
+          c.Serial := dom;
+          c.Group := 'P2P';
+        end;
+        if c.Name = '' then
+          c.Name := IfThen(c.Host <> '', c.Host, c.Serial);
+        SetLength(Result, Length(Result) + 1);
+        Result[High(Result)] := c;
+      end;
+  finally
+    doc.Free;
+  end;
+end;
+
+procedure ExportCams(const A: TCameras; const FN: string);
+var
+  sl: TStringList;
+  i: Integer;
+  c: TCamera;
+begin
+  if SameText(ExtractFileExt(FN), '.m3u') or SameText(ExtractFileExt(FN), '.m3u8') then
+  begin
+    sl := TStringList.Create;
+    try
+      sl.Add('#EXTM3U');
+      for i := 0 to High(A) do
+      begin
+        c := A[i];
+        c.Pass := '';
+        sl.Add('#EXTINF:-1,' + c.Name);
+        sl.Add(StreamUrl(c, True));
+      end;
+      sl.WriteBOM := False;
+      sl.SaveToFile(FN);
+    finally
+      sl.Free;
+    end;
+  end
+  else
+    WriteText(FN, CamsJson(A, False));
+end;
+
+{ ───────── dung lượng ổ ghi ───────── }
+
+function EstimateKbps(ResIdx, CodecIdx, Fps: Integer): Integer;
+var
+  f: Double;
+begin
+  if (ResIdx < 0) or (ResIdx > High(RES_PRESETS)) then
+    ResIdx := 1;
+  if (CodecIdx < 0) or (CodecIdx > High(CODEC_FACTOR)) then
+    CodecIdx := 0;
+  if Fps <= 0 then
+    Fps := 25;
+  // bitrate không tỉ lệ thẳng với FPS (khung P nhỏ hơn khung I): 0,3 + 0,7 × fps / 25
+  f := 0.3 + 0.7 * Fps / 25;
+  Result := Round(RES_PRESETS[ResIdx].Kbps * CODEC_FACTOR[CodecIdx] * f);
+end;
+
+function StorageBytes(Kbps, Cams: Integer; HoursPerDay, Days: Double; MotionPct: Integer): Double;
+begin
+  if MotionPct <= 0 then
+    MotionPct := 100;
+  Result := Kbps * 1000.0 / 8 * 3600 * HoursPerDay * Days * Cams * MotionPct / 100;
+end;
+
+function StorageDays(Kbps, Cams: Integer; HoursPerDay: Double; MotionPct: Integer; HddTB: Double): Double;
+var
+  perDay: Double;
+begin
+  perDay := StorageBytes(Kbps, Cams, HoursPerDay, 1, MotionPct);
+  if perDay <= 0 then
+    Exit(0);
+  Result := HddTB * 1e12 * HDD_USABLE / perDay;
+end;
+
+function SuggestHdd(Bytes: Double): string;
+const
+  SIZES: array[0..10] of Integer = (1, 2, 3, 4, 6, 8, 10, 12, 14, 16, 20);
+var
+  i: Integer;
+  tb: Double;
+begin
+  tb := Bytes / 1e12 / HDD_USABLE;
+  for i := 0 to High(SIZES) do
+    if SIZES[i] >= tb then
+      Exit(IntToStr(SIZES[i]) + ' TB');
+  Result := Format('%d × 20 TB', [Trunc(tb / 20) + 1]);
+end;
+
+end.

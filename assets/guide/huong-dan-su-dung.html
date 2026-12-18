@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hướng dẫn sử dụng tCamKit</title><style>
+@font-face{font-family:'Exo 2';src:url('Exo2-Regular.ttf');font-weight:400}
+@font-face{font-family:'Exo 2';src:url('Exo2-Bold.ttf');font-weight:700}
+@font-face{font-family:'Chakra Petch';src:url('ChakraPetch-SemiBold.ttf');font-weight:600}
+@font-face{font-family:'Chakra Petch';src:url('ChakraPetch-Bold.ttf');font-weight:700}
+:root{--ink:#0F172A;--text:#1E293B;--muted:#64748B;--line:#E2E8F0;--soft:#F1F5F9;--pri:#2563EB;--blue:#3d9bff;--red:#F87171;--yel:#FDE047;--live:#E11D48}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:76px}
+body{margin:0;padding-top:60px;font:15px/1.6 'Exo 2','Segoe UI',system-ui,sans-serif;color:var(--text);background:#fff}
+header{position:fixed;top:0;left:0;right:0;z-index:5;display:flex;align-items:center;gap:12px;height:60px;padding:0 20px;background:var(--ink);color:#fff}
+header svg{width:36px;height:36px;flex:none}
+.brand{font:700 22px 'Chakra Petch',sans-serif;color:var(--blue);white-space:nowrap}.brand b{color:var(--yel)}
+.sub{color:#94A3B8;font-size:13px;margin-top:2px}
+header .sp{flex:1}
+header input{width:240px;max-width:32vw;padding:7px 12px;border-radius:8px;border:1px solid #334155;background:#1E293B;color:#fff;font:inherit;font-size:14px}
+header a.lang{color:#fff;text-decoration:none;border:1px solid #334155;border-radius:8px;padding:6px 12px;font:600 14px 'Chakra Petch',sans-serif;white-space:nowrap}
+header a.lang:hover{background:#1E293B}
+.wrap{display:flex;align-items:flex-start}
+nav{position:sticky;top:60px;flex:none;width:280px;height:calc(100vh - 60px);overflow:auto;padding:16px 10px 24px;border-right:1px solid var(--line);background:var(--soft)}
+nav a{display:block;padding:6px 10px;border-radius:6px;color:var(--text);text-decoration:none;font-size:14px;line-height:1.35}
+nav a:hover{background:#E2E8F0}
+nav a.on{background:var(--pri);color:#fff}
+nav a.hide{display:none}
+main{flex:1;min-width:0;max-width:980px;padding:8px 40px 80px}
+h1{font:700 30px 'Chakra Petch',sans-serif;color:var(--ink);margin:20px 0 6px}
+h2{font:700 22px 'Chakra Petch',sans-serif;color:var(--ink);margin:40px 0 10px;padding-top:14px;border-top:1px solid var(--line)}
+h3{font:600 18px 'Chakra Petch',sans-serif;color:var(--ink);margin:24px 0 8px}
+h4{font-size:16px;margin:18px 0 6px}
+h1+p,h1+p+p{color:var(--muted)}
+a{color:var(--pri)}a.ext::after{content:' ↗';font-size:.8em}
+code{font:13px Consolas,'Cascadia Mono',monospace;background:var(--soft);border:1px solid var(--line);border-radius:4px;padding:1px 5px}
+pre{background:var(--ink);color:#E2E8F0;border-radius:10px;padding:14px 16px;overflow:auto}
+pre code{background:none;border:0;color:inherit;padding:0}
+.tbl{overflow-x:auto;margin:12px 0}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{border:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+th{background:var(--soft);font-family:'Chakra Petch',sans-serif;font-weight:600}
+tr:nth-child(even) td{background:#FAFBFC}
+blockquote{margin:14px 0;padding:10px 16px;border-left:4px solid var(--pri);background:#EFF6FF;border-radius:0 8px 8px 0}
+blockquote.warn{border-color:#D97706;background:#FFFBEB}
+blockquote p{margin:4px 0}
+hr{border:0;border-top:1px solid var(--line);margin:24px 0}
+li{margin:3px 0}
+mark{background:#FEF08A;padding:0 1px}
+.top{position:fixed;right:22px;bottom:22px;width:42px;height:42px;border-radius:50%;border:0;background:var(--pri);color:#fff;font-size:20px;cursor:pointer;box-shadow:0 4px 12px rgba(15,23,42,.25);display:none}
+footer{margin-top:48px;padding-top:14px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+.tin{color:var(--red)}.sw{color:var(--blue)}
+@media (max-width:860px){nav{display:none}main{padding:8px 18px 60px}}
+@media print{header,nav,.top{display:none}main{max-width:none;padding:0}}
+</style></head>
+<body>
+<header><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 850.4 850.4"><linearGradient id="tva1" gradientUnits="userSpaceOnUse" x1="237.6595" y1="749.9621" x2="612.6929" y2="100.4062" gradientTransform="matrix(1 0 0 -1 0 850.39)"><stop offset="0" stop-color="#FFFB59"/><stop offset="0.05" stop-color="#EFF16A"/><stop offset="0.21" stop-color="#C6D697"/><stop offset="0.38" stop-color="#A3C0BD"/><stop offset="0.54" stop-color="#88AFDA"/><stop offset="0.69" stop-color="#75A3EE"/><stop offset="0.85" stop-color="#6A9BFB"/><stop offset="1" stop-color="#6699FF"/></linearGradient><path fill="url(#tva1)" d="M748.3,178.7L477.1,22.1c-32.2-18.5-71.7-18.5-103.9,0L102.1,178.7c-32.1,18.6-51.9,52.9-51.9,90v313.1 c0,37.1,19.8,71.4,51.9,90l271.2,156.5c32.2,18.5,71.7,18.5,103.9,0l271.2-156.5c32.1-18.6,51.9-52.9,51.9-90V268.6 C800.2,231.5,780.4,197.3,748.3,178.7z M734.2,581.8c0,13.5-7.2,26-18.9,32.8L444.1,771.1c-11.7,6.7-26.1,6.7-37.9,0L208.4,656.9 h-0.9l0.1-0.4l-72.6-41.9c-11.7-6.8-18.9-19.3-18.9-32.8V268.6c0-13.5,7.2-26,18.9-32.8L406.3,79.3c11.7-6.7,26.1-6.7,37.9,0 l195.8,113l0.2-0.1l-0.1,0.2l75.2,43.4c11.7,6.8,18.9,19.3,18.9,32.8L734.2,581.8z"/><linearGradient id="tva2" gradientUnits="userSpaceOnUse" x1="377.3944" y1="506.4909" x2="536.4953" y2="230.9093" gradientTransform="matrix(1 0 0 -1 0 850.39)"><stop offset="0" stop-color="#FFFB59"/><stop offset="0.05" stop-color="#EFF16A"/><stop offset="0.21" stop-color="#C6D697"/><stop offset="0.38" stop-color="#A3C0BD"/><stop offset="0.54" stop-color="#88AFDA"/><stop offset="0.69" stop-color="#75A3EE"/><stop offset="0.85" stop-color="#6A9BFB"/><stop offset="1" stop-color="#6699FF"/></linearGradient><path fill="url(#tva2)" d="M587.1,339.8l53-147.4l-0.2-0.1L483.2,283c9.9,23.5,15,48.8,15,74.3c0,105.6-85.6,191.1-191.1,191.1 c-19.4,0-38.7-2.9-57.2-8.7l-42.1,116.8l0.7,0.4h263.3l72-199.6H599l114.2-117.4H587.1z"/><g><path fill="#FF6666" d="M257.7,430.4c-4.3-5.2-7.8-11-10.3-17.2c-4.6-11.2-4.7-23.7-0.1-34.9c2.5-6.1,5.9-11.9,10.1-16.9c0,0,0,0,0,0 c2.7-3.3,2.2-8.3-1.1-11c0,0,0,0,0,0c-3.4-2.7-8.3-2.2-11,1.2c-5.4,6.5-9.7,13.7-12.8,21.5c-2.8,7.2-4.3,15-4.3,22.7 c0,7.8,1.5,15.6,4.4,22.9c3.1,7.9,7.5,15.2,12.9,21.7c1.3,1.6,3.2,2.7,5.3,2.9c0,0,0.1,0,0.1,0c4.3,0.4,8.1-2.7,8.5-7 C259.6,434.1,259,432,257.7,430.4L257.7,430.4z"/><path fill="#FF6666" d="M385.8,395.8c0-7.8-1.5-15.5-4.3-22.8c-3.1-7.8-7.4-15.1-12.8-21.5c-2.7-3.3-7.6-3.8-11-1.2l-0.2,0.1 c-3.2,2.7-3.7,7.6-1.1,10.9l0.1,0.1c4.2,5.1,7.7,10.8,10.1,16.9c4.6,11.2,4.5,23.7-0.1,34.9c-2.5,6.2-6,12-10.3,17.2 c-1.3,1.6-1.9,3.7-1.7,5.8c0.2,2.1,1.2,4,2.9,5.3c3.4,2.7,8.3,2.2,11-1.2h0.1c5.4-6.5,9.8-13.8,12.9-21.7 C384.3,411.3,385.8,403.6,385.8,395.8z"/><path fill="#FF6666" d="M231.9,459c-8.5-9.4-15.5-20-20.7-31.6c-4.4-10-6.7-20.9-6.6-31.9c0.3-11,2.9-21.7,7.6-31.6 c5.6-11.4,12.9-21.9,21.8-31c2.7-3.1,2.5-7.7-0.3-10.7c-3-3.1-8-3.1-11.1-0.1c-10.1,10.5-18.5,22.5-24.8,35.7 c-5.5,11.7-8.5,24.5-8.8,37.4c-0.2,12.9,2.4,25.8,7.5,37.6c5.8,13.4,13.8,25.7,23.6,36.5c1.4,1.6,3.3,2.5,5.4,2.6c0,0,0.1,0,0.1,0 c4.3,0.3,8.1-3,8.3-7.4C234,462.6,233.2,460.6,231.9,459L231.9,459z"/><path fill="#FF6666" d="M307,166.2c-105.6,0-191.1,85.6-191.1,191.1S201.5,548.4,307,548.4s191.1-85.6,191.1-191.1 S412.6,166.2,307,166.2z M228.6,238.5c0-7.3,5.9-13.2,13.2-13.2h130.4c7.3,0,13.2,5.9,13.2,13.2v13.7H228.6V238.5z M203.4,278.3 c0-7.3,5.9-13.2,13.2-13.2h180.8c7.3,0,13.2,5.9,13.2,13.2v14.2H203.4V278.3z M435.8,461.5c0,13.1-10.7,23.8-23.8,23.8H202 c-13.1,0-23.8-10.7-23.8-23.8V330.3c0-13.1,10.7-23.8,23.8-23.8H412c13.1,0,23.8,10.7,23.8,23.8V461.5z"/><path fill="#FF6666" d="M391.5,322.2C391.5,322.2,391.5,322.2,391.5,322.2c-3-3.2-7.9-3.3-11.1-0.3c-3.2,3-3.3,7.9-0.3,11.1 c8.8,9.1,16.2,19.6,21.7,31c4.8,9.9,7.4,20.7,7.7,31.7c0.1,11-2.2,21.8-6.6,31.9c-5.1,11.6-12.1,22.3-20.7,31.6 c-2.9,3.2-2.6,8.1,0.6,11c0,0,0,0,0,0c3.2,2.9,8.2,2.6,11-0.7v0c9.8-10.8,17.8-23.1,23.6-36.5c5.1-11.9,7.7-24.7,7.6-37.7 c-0.3-13-3.3-25.7-8.8-37.4C410,344.7,401.6,332.6,391.5,322.2z"/><path fill="#FF6666" d="M347.7,371.9c-1.4-0.9-2.9-1.4-4.4-1.4v0h-72.6c-4.3,0-7.8,3.5-7.8,7.8c0,1.9,0.6,3.6,1.8,4.9l35.8,51.7 c2.4,3.5,7.3,4.4,10.8,2c0.9-0.6,1.6-1.4,2.2-2.2l36.2-52C352.1,379.2,351.3,374.3,347.7,371.9z"/></g></svg><div><div class="brand"><b>t</b>VideoAuto</div><div class="sub">Hướng dẫn sử dụng</div></div>
+<span class="sp"></span><input id="q" type="search" placeholder="Tìm trong hướng dẫn…" aria-label="Tìm trong hướng dẫn…"><a class="lang" href="user-guide.html">English</a></header>
+<div class="wrap"><nav aria-label="Mục lục"><a href="#1-cài-đặt">1. Cài đặt</a>
+<a href="#2-màn-hình-chính">2. Màn hình chính</a>
+<a href="#3-tlive--xem-trực-tiếp">3. tLive – Xem trực tiếp</a>
+<a href="#4-tscan--tìm-camera">4. tScan – Tìm camera</a>
+<a href="#5-trec--ghi-hình--xem-lại">5. tRec – Ghi hình &amp; xem lại</a>
+<a href="#6-ttool--công-cụ-camera">6. tTool – Công cụ camera</a>
+<a href="#7-dòng-lệnh">7. Dòng lệnh</a>
+<a href="#8-câu-hỏi-thường-gặp">8. Câu hỏi thường gặp</a></nav>
+<main><h1 id="hướng-dẫn-sử-dụng-tcamkit">Hướng dẫn sử dụng tCamKit</h1>
+<p>tCamKit xem camera <strong>mọi hãng trên một màn hình</strong>: Hikvision, HiLook, Ezviz, Dahua, KBVision, Imou, Tapo, VIGI, Uniview, Reolink, XMeye / iCSee, Yoosee, Axis, Hanwha, Vivotek và mọi camera ONVIF / RTSP. Một cửa sổ, 4 chế độ: <strong>tLive</strong> xem trực tiếp, <strong>tScan</strong> tìm camera, <strong>tRec</strong> ghi hình &amp; xem lại, <strong>tTool</strong> công cụ camera. tCamKit kết nối thẳng từ máy bạn tới camera – hình ảnh, video ghi, danh sách camera và mật khẩu không được gửi đi đâu.</p>
+<blockquote><p>Bản thử nghiệm. Gặp lỗi hoặc cần thêm hãng camera: tinsoftware89@gmail.com</p></blockquote>
+<h2 id="1-cài-đặt">1. Cài đặt</h2>
+<ul>
+<li><strong>Windows 10 / 11 (64-bit):</strong> tải <code>tCamKit-win64.zip</code> ở trang <a href="https://github.com/tinsoftware/tCamKit-releases/releases/latest" class="ext" target="_blank">Releases</a>, giải nén, chạy <code>tCamKit.exe</code>. Không cần cài. SmartScreen có thể hỏi vì file chưa ký số: <em>More info</em> → <em>Run anyway</em>.</li>
+<li><strong>Linux (x86_64):</strong> tải <code>tCamKit-linux-x86_64.tar.gz</code>, giải nén, cài <code>libgtk2.0-0</code> và <code>ffmpeg</code> (<code>sudo apt install libgtk2.0-0 ffmpeg</code>), chạy <code>./tCamKit</code>.</li>
+<li><strong>Lần đầu xem camera</strong> app hỏi tải <strong>ffmpeg</strong> (khoảng 130 MB, một lần) – công cụ mã nguồn mở đọc luồng camera, chụp ảnh, ghi hình.</li>
+<li><strong>Mang theo USB:</strong> tạo file trống <code>portable.txt</code> cạnh <code>tCamKit.exe</code> → dữ liệu lưu ở thư mục <code>data\</code> bên cạnh.</li>
+<li>Máy tính phải <strong>cùng mạng nội bộ</strong> với camera / đầu ghi (cùng router, cùng VPN). tCamKit xem bằng <strong>RTSP</strong> – chuẩn mà gần như mọi camera IP và đầu ghi đều có; camera chỉ xem qua cloud của hãng (P2P) cần địa chỉ IP trong mạng nội bộ.</li>
+</ul>
+<h2 id="2-màn-hình-chính">2. Màn hình chính</h2>
+<p>Bấm một trong 4 thẻ, hoặc <strong>kéo thả</strong> vào cửa sổ – app tự mở đúng chế độ:</p>
+<ul>
+<li>danh sách camera (<code>.tcc</code>, <code>.m3u</code>, <code>.csv</code>, tệp xuất thiết bị của SmartPSS / DSS / KBiVMS <code>.xml</code>) → tLive (nhập vào lưới);</li>
+<li>video đã ghi, video xuất từ đầu ghi (<code>.mp4</code>, <code>.dav</code>, <code>.264</code>…), ảnh → tRec;</li>
+<li>đường dẫn <code>rtsp://…</code> truyền vào app → tTool (kiểm tra luồng).</li>
+</ul>
+<p>Nút <strong>Trang chính</strong> (hoặc Esc) để quay lại; mỗi chế độ giữ nguyên việc đang làm (camera vẫn ghi hình) khi chuyển qua lại. Khi đang ở một chế độ, <strong>thanh đầu</strong> có nút chuyển thẳng sang tLive, tScan, tRec, tTool – hoặc <strong>Ctrl+1 … Ctrl+4</strong>.</p>
+<p><strong>Thanh đầu</strong> (bên phải): <strong>Ngôn ngữ</strong> (VI / EN) · <strong>Cỡ chữ</strong> (90 – 175 %) · <strong>Hướng dẫn</strong> (F1) · <strong>Giới thiệu</strong> · <strong>Cài đặt</strong> (Ctrl+,).</p>
+<p><strong>Cài đặt</strong> gồm: <strong>Chung</strong> (ngôn ngữ, cỡ chữ, thư mục dữ liệu) · <strong>Công cụ</strong> (tình trạng ffmpeg, ffprobe, ffplay) · <strong>Ứng dụng liên kết</strong> (mở / cài app tinsoftware khác: tFolderAudit, tNetKit, tVideoAuto, tCleanKit, tMediaKit) · <strong>Bản quyền &amp; cập nhật</strong> (mã TCC-… hoặc mã trọn bộ tKit TKS-…, kiểm tra bản mới).</p>
+<h2 id="3-tlive--xem-trực-tiếp">3. tLive – Xem trực tiếp</h2>
+<div class="tbl"><table><thead><tr><th>Việc</th><th>Cách làm</th></tr></thead><tbody>
+<tr><td>Thêm camera</td><td><strong>Thêm camera</strong> → chọn hãng, nhập IP, kênh, tài khoản, mật khẩu → <strong>Kiểm tra luồng</strong> → <strong>Lưu</strong></td></tr>
+<tr><td>Đầu ghi nhiều kênh</td><td>Thêm mỗi kênh một camera (cùng IP, <strong>Kênh</strong> 1, 2, 3…)</td></tr>
+<tr><td>Camera ONVIF / hãng khác</td><td>Chọn hãng <strong>ONVIF</strong>, nhập IP, tài khoản → <strong>Lấy từ ONVIF</strong> (app hỏi camera đường dẫn luồng)</td></tr>
+<tr><td>Có sẵn đường dẫn</td><td>Chọn <strong>Tự nhập đường dẫn</strong>, dán <code>rtsp://…</code> (luồng phụ không bắt buộc)</td></tr>
+<tr><td>Đổi lưới</td><td><strong>Lưới</strong> → 1, 4, 9, 16 ô; nhiều camera hơn thì <strong>Trang trước / sau</strong> (Page Up / Page Down)</td></tr>
+<tr><td>Xem nét toàn màn hình</td><td>Bấm đúp ô (hoặc chọn ô rồi Enter / <strong>Toàn màn hình</strong>) – mở cửa sổ ffplay độ trễ thấp</td></tr>
+<tr><td>Chụp ảnh</td><td>Chọn ô → <strong>Chụp ảnh</strong>: ảnh JPG độ phân giải gốc ở <code>Video\tCamKit\&lt;tên camera&gt;\</code></td></tr>
+<tr><td>Ghi hình</td><td>Chọn ô → <strong>Ghi hình</strong>; bấm lại (<strong>Dừng ghi</strong>) để dừng. Mỗi 15 phút một tệp MP4, hình chép nguyên không nén lại</td></tr>
+<tr><td>Sửa / xóa</td><td>Chọn ô → <strong>Sửa</strong> / <strong>Xóa</strong> (xóa khỏi danh sách, video đã ghi vẫn giữ)</td></tr>
+<tr><td>Nhập / xuất danh sách</td><td><strong>Nhập danh sách</strong> (.tcc, .m3u, .csv, .xml của SmartPSS / DSS) · <strong>Xuất danh sách</strong> (.tcc / .m3u, không kèm mật khẩu)</td></tr>
+</tbody></table></div>
+<ul>
+<li>Lưới nhiều ô dùng <strong>luồng phụ</strong> (nhẹ) cho đỡ tốn mạng và máy; lưới 1 ô dùng <strong>luồng chính</strong> (nét).</li>
+<li>Mất kết nối: ô báo lý do (sai mật khẩu, sai đường dẫn, camera tắt…) và <strong>tự nối lại</strong>. Sai mật khẩu thì 60 giây mới thử lại – tránh camera khoá tài khoản.</li>
+<li><strong>Mật khẩu</strong> lưu trong <code>cameras.json</code> ở thư mục dữ liệu, <strong>mã hóa theo cách riêng của tCamKit</strong> (khoá gắn với bản cài và máy này): chép tệp sang máy khác thì không đọc được – nhập lại mật khẩu.</li>
+<li><strong>Nhập từ SmartPSS / DSS / KBiVMS (Dahua, KBVision):</strong> trong phần mềm đó chọn <em>Thiết bị › Xuất</em> ra tệp <code>.xml</code>, rồi kéo thả vào tCamKit. App lấy tên, địa chỉ, tài khoản; <strong>mật khẩu trong tệp đã bị phần mềm kia mã hóa nên để trống</strong> – chọn từng ô, bấm <strong>Sửa</strong> và nhập lại mật khẩu (app mã hóa lại bằng cách riêng). Thiết bị thêm bằng <strong>số sê-ri (P2P)</strong> cần nhập địa chỉ IP trong mạng nội bộ.</li>
+</ul>
+<h2 id="4-tscan--tìm-camera">4. tScan – Tìm camera</h2>
+<ol>
+<li>Kiểm tra <strong>Dải mạng</strong> (3 số đầu địa chỉ IP, app tự điền theo máy này, VD <code>192.168.1</code>).</li>
+<li>Bấm <strong>Dò camera</strong>: app hỏi camera ONVIF trong mạng (WS-Discovery) và quét các cổng camera (554 RTSP, 80, 8000 Hikvision, 37777 Dahua, 34567 XMeye, 9000 Reolink…) trên 254 địa chỉ – khoảng 10 – 30 giây.</li>
+<li>Bảng hiện IP, <strong>hãng đoán</strong>, tên / model (ONVIF), cổng đang mở. Chọn một dòng → <strong>Thêm vào lưới xem</strong> (hoặc bấm đúp): hộp thoại camera điền sẵn hãng, IP – nhập tài khoản, mật khẩu, bấm <strong>Lấy từ ONVIF</strong> hoặc <strong>Kiểm tra luồng</strong>, rồi <strong>Lưu</strong>.</li>
+<li><strong>Mở trang quản trị</strong> mở trang web của thiết bị trong trình duyệt.</li>
+</ol>
+<p>tScan <strong>chỉ đọc</strong>: không thử mật khẩu, không đổi cấu hình thiết bị.</p>
+<h2 id="5-trec--ghi-hình--xem-lại">5. tRec – Ghi hình &amp; xem lại</h2>
+<ul>
+<li>Danh sách <strong>video đã ghi</strong> và <strong>ảnh đã chụp</strong> của mọi camera, mới nhất trước (thư mục <code>Video\tCamKit\&lt;tên camera&gt;\</code>).</li>
+<li><strong>Xem</strong> (Enter / bấm đúp) mở video bằng ffplay; ảnh mở bằng trình xem ảnh của máy.</li>
+<li><strong>Cắt đoạn</strong>: nhập thời điểm bắt đầu và độ dài (phút:giây) → tệp MP4 mới bên cạnh (chép nguyên hình, không nén lại – rất nhanh).</li>
+<li><strong>Mở video khác…</strong> / kéo thả: mở video xuất từ đầu ghi (<code>.mp4</code>, <code>.dav</code>, <code>.264</code>, <code>.h265</code>…).</li>
+<li><strong>Mở thư mục</strong>, <strong>Xóa</strong> (hỏi lại), <strong>Làm mới</strong> (F5).</li>
+</ul>
+<h2 id="6-ttool--công-cụ-camera">6. tTool – Công cụ camera</h2>
+<p><strong>Tạo đường dẫn RTSP</strong> – chọn hãng, nhập IP, cổng (0 = mặc định), kênh, tài khoản, mật khẩu, luồng chính / phụ → đường dẫn đầy đủ. <strong>Sao chép đường dẫn</strong> (dán vào VLC, đầu ghi khác…) · <strong>Kiểm tra luồng</strong> (mã hóa H.264 / H.265, độ phân giải, khung hình / giây, tiếng) · <strong>Xem</strong> · <strong>Thêm vào lưới xem</strong>.</p>
+<div class="tbl"><table><thead><tr><th>Hãng</th><th>Luồng chính (kênh 1)</th><th>Ghi chú</th></tr></thead><tbody>
+<tr><td>Hikvision / HiLook / Ezviz</td><td><code>/Streaming/Channels/101</code> (phụ <code>102</code>)</td><td>Ezviz: mật khẩu là mã xác minh trên tem</td></tr>
+<tr><td>Dahua / KBVision / Imou</td><td><code>/cam/realmonitor?channel=1&amp;subtype=0</code> (phụ <code>subtype=1</code>)</td><td>Imou: mật khẩu là Safety Code</td></tr>
+<tr><td>Tapo / VIGI</td><td><code>/stream1</code> (phụ <code>/stream2</code>)</td><td>Tapo: tạo <em>Tài khoản camera</em> trong app Tapo</td></tr>
+<tr><td>Uniview</td><td><code>/unicast/c1/s0/live</code> (phụ <code>s1</code>)</td><td></td></tr>
+<tr><td>Reolink</td><td><code>/h264Preview_01_main</code> (phụ <code>_sub</code>)</td><td>bật RTSP trong cài đặt camera</td></tr>
+<tr><td>XMeye / iCSee</td><td><code>/user=…&amp;password=…&amp;channel=1&amp;stream=0.sdp</code></td><td>tài khoản nằm trong đường dẫn</td></tr>
+<tr><td>Yoosee · CamHi</td><td><code>/onvif1</code> · <code>/11</code></td><td></td></tr>
+</tbody></table></div>
+<p><strong>Tính dung lượng ổ ghi</strong> – độ phân giải, chuẩn nén (H.264, H.264+, H.265, H.265+), khung hình / giây, số camera, giờ ghi mỗi ngày, % thời gian có ghi (ghi theo chuyển động), số ngày lưu → dung lượng cần và cỡ ổ gợi ý; nhập <strong>Ổ cứng có sẵn</strong> để biết lưu được bao nhiêu ngày. Ước lượng theo bitrate trung bình – cảnh nhiều chuyển động, ban đêm nhiễu cần nhiều hơn.</p>
+<h2 id="7-dòng-lệnh">7. Dòng lệnh</h2>
+<p><code>tCamKit-cli</code> (cùng thư mục với <code>tCamKit.exe</code>) – dùng cho script, máy chủ, triển khai hàng loạt:</p>
+<div class="tbl"><table><thead><tr><th>Lệnh</th><th>Việc</th></tr></thead><tbody>
+<tr><td><code>--brands</code></td><td>danh sách hãng và mẫu đường dẫn</td></tr>
+<tr><td><code>--rtsp-url &lt;hãng&gt; &lt;IP&gt; [--user U] [--pass P] [--port N] [--ch N] [--sub]</code></td><td>in đường dẫn RTSP</td></tr>
+<tr><td><code>--list [--json]</code> · <code>--add &lt;tên&gt; --brand &lt;hãng&gt; --host &lt;IP&gt; …</code> · <code>--remove &lt;tên&gt;</code></td><td>quản lý danh sách camera</td></tr>
+<tr><td><code>--import &lt;tệp&gt;</code> · <code>--export &lt;tệp.tcc\|m3u&gt;</code></td><td>nhập (.tcc, .m3u, .csv, .xml SmartPSS / DSS) / xuất (không mật khẩu)</td></tr>
+<tr><td><code>--scan [--prefix 192.168.1] [--json]</code></td><td>dò camera trong mạng</td></tr>
+<tr><td><code>--onvif &lt;IP&gt; [--user U] [--pass P]</code></td><td>hỏi camera ONVIF: hãng, model, đường dẫn luồng</td></tr>
+<tr><td><code>--probe &lt;rtsp://… \| tên camera&gt;</code></td><td>kiểm tra luồng</td></tr>
+<tr><td><code>--snapshot &lt;rtsp://… \| tên camera&gt; &lt;ảnh.jpg&gt;</code></td><td>chụp ảnh</td></tr>
+<tr><td><code>--record &lt;rtsp://… \| tên camera&gt; &lt;thư mục&gt; [--minutes N]</code></td><td>ghi hình N phút</td></tr>
+<tr><td><code>--storage [--res 1080p] [--codec h265] [--fps 15] [--cams 8] [--days 30] [--hdd 4]</code></td><td>tính dung lượng ổ ghi</td></tr>
+<tr><td><code>--capabilities</code> · <code>--find-app &lt;khoá&gt;</code> · <code>--detect &lt;file…&gt;</code> · <code>--version</code></td><td>tKit Link, chẩn đoán</td></tr>
+</tbody></table></div>
+<p>Mã thoát: 0 được · 1 lỗi / không có · 2 sai tham số.</p>
+<h2 id="8-câu-hỏi-thường-gặp">8. Câu hỏi thường gặp</h2>
+<p><strong>Camera hiện "Sai tài khoản hoặc mật khẩu"?</strong> Kiểm tra lại trong app của hãng. Ezviz dùng mã xác minh trên tem, Imou dùng Safety Code, Tapo cần <em>Tài khoản camera</em> tạo trong app Tapo (không phải tài khoản TP-Link).</p>
+<p><strong>"Không kết nối được"?</strong> Máy tính và camera phải cùng mạng; kiểm tra IP (tScan), cổng RTSP (thường 554) và đã bật RTSP (Reolink, Ezviz).</p>
+<p><strong>Camera P2P (chỉ thêm bằng số sê-ri) có xem được không?</strong> Được nếu camera có RTSP và bạn biết IP trong mạng nội bộ – dùng tScan để tìm. tCamKit không dùng máy chủ cloud của hãng.</p>
+<p><strong>Xem từ xa (ngoài nhà / công ty)?</strong> Dùng VPN về mạng có camera. Không nên mở cổng RTSP ra Internet – dễ bị dò mật khẩu.</p>
+<p><strong>Ghi hình tốn bao nhiêu?</strong> Dùng tTool › Tính dung lượng ổ ghi. Camera 1080p H.265 khoảng 8 – 10 GB / ngày.</p>
+<p><strong>Pháp lý:</strong> chỉ xem và ghi hình camera bạn sở hữu hoặc được phép truy cập; ghi hình nơi có người khác cần tuân thủ quy định về bảo vệ dữ liệu cá nhân.</p>
+<footer>Phát triển bởi <b><span class="tin">tin</span><span class="sw">software</span></b> ·
+<a href="https://tinsoftware.net" class="ext" target="_blank">tinsoftware.net</a> · tinsoftware89@gmail.com</footer>
+</main></div><button class="top" title="↑">↑</button>
+<script>
+(function(){
+  var links=[].slice.call(document.querySelectorAll('nav a'));
+  var heads=links.map(function(a){return document.getElementById(a.getAttribute('href').slice(1));});
+  function spy(){var y=window.scrollY+90,k=0;for(var i=0;i<heads.length;i++){if(heads[i]&&heads[i].offsetTop<=y)k=i;}
+    links.forEach(function(a,i){a.classList.toggle('on',i===k);});
+    document.querySelector('.top').style.display=window.scrollY>600?'block':'none';}
+  window.addEventListener('scroll',spy);spy();
+  document.querySelector('.top').onclick=function(){window.scrollTo(0,0);};
+  // tìm trong hướng dẫn: ẩn mục lục không khớp, tô vàng chữ khớp, nhảy tới chỗ đầu tiên
+  var box=document.getElementById('q'),main=document.querySelector('main');
+  function norm(t){return t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').toLowerCase();}
+  function clear(){[].slice.call(main.querySelectorAll('mark')).forEach(function(m){m.replaceWith(document.createTextNode(m.textContent));});main.normalize();}
+  var timer;
+  box.addEventListener('input',function(){clearTimeout(timer);timer=setTimeout(run,200);});
+  box.addEventListener('keydown',function(e){if(e.key==='Escape'){box.value='';run();}});
+  function run(){
+    clear();var q=norm(box.value.trim());
+    if(!q){links.forEach(function(a){a.classList.remove('hide');});return;}
+    var first=null;
+    var walk=document.createTreeWalker(main,NodeFilter.SHOW_TEXT,null),nodes=[],n;
+    while((n=walk.nextNode()))nodes.push(n);
+    nodes.forEach(function(t){var s=norm(t.data),i=s.indexOf(q);if(i<0)return;
+      var r=document.createRange();r.setStart(t,i);r.setEnd(t,i+q.length);var m=document.createElement('mark');
+      try{r.surroundContents(m);if(!first)first=m;}catch(e){}});
+    links.forEach(function(a,i){var h=heads[i],ok=false,e=h;
+      while(e){if(e!==h&&e.tagName==='H2')break;if(e.querySelector&&e.querySelector('mark')||e.tagName==='MARK')ok=true;e=e.nextElementSibling;}
+      a.classList.toggle('hide',!ok);});
+    if(first)first.scrollIntoView({block:'center'});
+  }
+})();
+</script></body></html>

@@ -1,0 +1,435 @@
+# tCamKit (Lazarus / Free Pascal) – bản máy tính Windows + Linux, theo khuôn build.yml của tVideoAuto.
+#  - Tự chạy mỗi lần push / Pull Request, hoặc bấm "Run workflow" (tab Actions › tCamKit).
+#  - Phát hành: đẩy thẻ v* (VD v0.2.0) hoặc Run workflow + tích "Phát hành" (số tự tăng VERSION + .n).
+#    Release tạo ở kho mã nguồn và kho công khai tinsoftware/tCamKit-releases (cần secret RELEASES_TOKEN – fine-grained,
+#    Contents: Read and write chỉ cho kho đó), kèm tCamKit-update.json (tự cập nhật) và hướng dẫn sử dụng.
+#  - assets: dựng tài nguyên (biểu tượng Lucide, logo assets/brand/tcc-logo.svg, phông) → .res + tcc.ico cho 2 job build;
+#    trên nhánh main thì commit lại vào kho khi có thay đổi.
+#  - linux: build GTK2 + chạy thử dòng lệnh (đường dẫn theo hãng = bản web, nhập tệp xuất SmartPSS / DSS, mã hóa mật khẩu,
+#    dung lượng ổ ghi, kiểm tra luồng / chụp ảnh / ghi hình từ luồng ffmpeg giả), đóng gói .tar.gz.
+#  - windows: build exe portable, chạy thử, chụp ảnh giao diện, đóng gói zip, tạo Release.
+name: tCamKit
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      release:
+        description: 'Phát hành bản mới (số tự tăng: VERSION + .n → v0.2.0, v0.2.1…)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tcc-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # số phiên bản: VERSION giữ phần chính (VD 0.2); số cuối tự tăng mỗi lần phát hành theo các thẻ v0.2.* đã có.
+  version:
+    runs-on: ubuntu-24.04
+    outputs:
+      ver: ${{ steps.v.outputs.ver }}
+      release: ${{ steps.v.outputs.release }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: v
+        run: |
+          base=$(tr -d ' \r\n' < VERSION)
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            ver="${GITHUB_REF_NAME#v}"; rel=true
+          elif [ "${{ inputs.release }}" = "true" ]; then
+            git fetch --tags -q
+            last=$(git tag -l "v$base.*" | sed "s/^v$base\.//" | grep -E '^[0-9]+$' | sort -n | tail -1 || true)
+            if [ -z "$last" ]; then n=0; else n=$((last + 1)); fi
+            ver="$base.$n"; rel=true
+          else
+            ver=$(sed -n "s/.*AppVersion *= *'\([^']*\)'.*/\1/p" src/tcc_brand.pas); rel=false
+          fi
+          echo "ver=$ver" >> "$GITHUB_OUTPUT"
+          echo "release=$rel" >> "$GITHUB_OUTPUT"
+          echo "### Phiên bản: $ver · phát hành: $rel" >> "$GITHUB_STEP_SUMMARY"
+
+  assets:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dựng tài nguyên (biểu tượng, logo, phông)
+        run: |
+          sudo apt-get update -q
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends python3-cairosvg python3-pil
+          bash scripts/build-assets.sh
+          bash scripts/build-guide.sh
+          python3 scripts/gen_web_assets.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: assets
+          path: |
+            assets/tcc_assets.res
+            assets/tcc_guide.res
+            assets/brand/tcc.ico
+            assets/brand/tcc.icns
+            tcc.ico
+      - name: Commit tài nguyên mới vào main
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          git add assets/tcc_assets.res assets/tcc_guide.res assets/guide assets/brand/tcc.ico assets/brand/tcc.icns tcc.ico web/public/favicon.svg web/public/icon-192.png web/public/og.png
+          if git diff --cached --quiet; then echo "Tài nguyên không đổi"; exit 0; fi
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -q -m 'Dựng lại tài nguyên (logo, biểu tượng)'   # GITHUB_TOKEN không kích hoạt CI – không cần [skip ci] (thẻ đặt lên commit có [skip ci] sẽ không chạy CI)
+          git push origin HEAD:main || echo "::warning::Không đẩy được tài nguyên lên main (main đã đổi) – lần chạy sau sẽ thử lại"
+
+  # kiểm tra secret RELEASES_TOKEN (không in giá trị): loại, độ dài, khoảng trắng thừa, mã HTTP khi gọi GitHub
+  token-check:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Kiểm tra RELEASES_TOKEN
+        env:
+          T: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          if [ -z "$T" ]; then echo "::warning::Chưa có secret RELEASES_TOKEN trong kho ${{ github.repository }}"; exit 0; fi
+          t=$(printf '%s' "$T" | tr -d ' \r\n\t')
+          if [ "$t" != "$T" ]; then ws='có khoảng trắng / xuống dòng thừa (CI tự bỏ)'; else ws='không có khoảng trắng thừa'; fi
+          case "$t" in github_pat_*) kind='fine-grained';; ghp_*) kind='classic';; *) kind='không rõ loại (không phải github_pat_ / ghp_)';; esac
+          u=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $t" https://api.github.com/user)
+          r=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $t" https://api.github.com/repos/tinsoftware/tCamKit-releases)
+          w=$(curl -s -H "Authorization: Bearer $t" https://api.github.com/repos/tinsoftware/tCamKit-releases | python3 -c "import sys,json;d=json.load(sys.stdin);print(d.get('permissions',{}).get('push','?'))" 2>/dev/null || echo '?')
+          # thử tạo Release với thẻ rỗng (không tạo gì): 422 = token được tạo Release; 403 = thiếu quyền Contents: Read and write
+          c=$(curl -s -o /tmp/rel.json -w '%{http_code}' -X POST -H "Authorization: Bearer $t" -H "Accept: application/vnd.github+json" \
+            https://api.github.com/repos/tinsoftware/tCamKit-releases/releases -d '{"tag_name":""}')
+          case "$c" in
+            422) rel='được tạo Release ✓';;
+            403) rel='KHÔNG được tạo Release (403) – sửa token: Resource owner = tinsoftware, Repository access gồm tCamKit-releases, Permissions → Contents: Read and write; nếu tổ chức bắt duyệt token thì duyệt trong tinsoftware → Settings → Personal access tokens → Pending requests';;
+            *) rel="tạo Release → HTTP $c";;
+          esac
+          msg="RELEASES_TOKEN: $kind, dài ${#t} ký tự, $ws · /user → HTTP $u · kho tCamKit-releases → HTTP $r · tài khoản có quyền ghi: $w · token $rel"
+          if [ "$c" = "422" ]; then echo "::notice::$msg"; else echo "::warning::$msg"; fi
+
+  # bản web (Cloudflare Worker – web/): kiểm thử trang, sitemap, lõi camera JS (cam-core.js). Triển khai do Cloudflare Workers Builds làm khi đẩy lên main.
+  web:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Kiểm thử bản web
+        working-directory: web
+        run: node --test test/*.test.js
+
+  linux:
+    needs: [version, assets]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: assets
+          path: .
+      - name: Ghi số phiên bản ${{ needs.version.outputs.ver }}
+        run: sed -i "s/AppVersion *= *'[^']*'/AppVersion   = '${{ needs.version.outputs.ver }}'/" src/tcc_brand.pas && grep AppVersion src/tcc_brand.pas | head -1
+      - name: Cài Lazarus / FPC
+        run: |
+          sudo apt-get update -q
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends lazarus-3.0 lcl-gtk2-3.0 lcl-units-3.0 fpc ffmpeg
+      # lỗi biên dịch → ::error:: (annotation đọc được không cần quyền quản trị kho)
+      - name: Build tCamKit (giao diện, GTK2)
+        run: |
+          lazbuild --ws=gtk2 tcc.lpi > build.log 2>&1 || { grep -E "Error:|Fatal:" build.log | head -40 | sed 's/^/::error::/'; tail -5 build.log; exit 1; }
+          test -x bin/tCamKit
+      - name: Build tCamKit-cli
+        run: |
+          mkdir -p lib/cli
+          fpc -O2 -dTCC_CONSOLE -Fusrc -FUlib/cli -FEbin tcccli.lpr > cli.log 2>&1 || { grep -E "Error:|Fatal:" cli.log | head -40 | sed 's/^/::error::/'; exit 1; }
+          mv bin/tcccli bin/tCamKit-cli
+      - name: Chạy thử dòng lệnh
+        run: |
+          export TCC_DATA=$PWD/out/data TCC_LANG=vi
+          ./bin/tCamKit-cli --version
+          ./bin/tCamKit-cli --help
+          mkdir -p out/mau
+          for f in "cổng.mp4" "kho.dav" "danh sách.xml" "cams.m3u" "khac.xyz"; do : > "out/mau/$f"; done
+          set +e; ./bin/tCamKit-cli --detect out/mau/* rtsp://10.0.0.1/s > out/detect.txt; rc=$?; set -e
+          cat out/detect.txt
+          test "$rc" = 1   # có file lạ (khac.xyz) → mã thoát 1
+          grep -q $'^trec\t.*cổng.mp4' out/detect.txt
+          grep -q $'^trec\t.*kho.dav' out/detect.txt
+          grep -q $'^tlive\t.*danh sách.xml' out/detect.txt
+          grep -q $'^tlive\t.*cams.m3u' out/detect.txt
+          grep -q $'^ttool\trtsp://' out/detect.txt
+          # đường dẫn theo hãng – phải giống bản web (web/public/js/cam-core.js)
+          test "$(./bin/tCamKit-cli --rtsp-url hikvision 192.168.1.64 --pass 'a@b#1' --ch 2)" = 'rtsp://admin:a%40b%231@192.168.1.64/Streaming/Channels/201'
+          test "$(./bin/tCamKit-cli --rtsp-url dahua 10.0.0.5 --pass x --sub)" = 'rtsp://admin:x@10.0.0.5/cam/realmonitor?channel=1&subtype=1'
+          test "$(./bin/tCamKit-cli --rtsp-url xmeye 10.0.0.6 --pass p)" = 'rtsp://10.0.0.6/user=admin&password=p&channel=1&stream=0.sdp?real_stream'
+          ./bin/tCamKit-cli --brands | cut -f1,4,5 > out/brands-cli.txt
+          node --input-type=module -e "import {BRANDS} from './web/public/js/cam-core.js'; for (const b of BRANDS) console.log([b.key,b.main,b.sub].join('\t'))" > out/brands-web.txt
+          grep -v -E $'^(onvif|custom)\t' out/brands-cli.txt > out/brands-cli2.txt
+          diff out/brands-cli2.txt out/brands-web.txt   # mẫu hãng Pascal = JS
+          for b in $(cut -f1 out/brands-web.txt); do
+            c=$(./bin/tCamKit-cli --rtsp-url $b 10.1.2.3 --user 'u ß' --pass 'Bí mật!' --ch 3 --port 8554)
+            w=$(node --input-type=module -e "import {buildUrl} from './web/public/js/cam-core.js'; console.log(buildUrl('$b','10.1.2.3',{user:'u ß',pass:'Bí mật!',ch:3,port:8554}))")
+            test "$c" = "$w" || { echo "::error::$b khác nhau: $c ≠ $w"; exit 1; }
+          done
+          # dung lượng ổ ghi – cùng số với web
+          ./bin/tCamKit-cli --storage --res 1 --codec h265 --fps 15 --cams 8 --days 30 | tee out/st.txt
+          grep -q 'Bitrate mỗi camera: 811 kbps' out/st.txt
+          grep -q '1.91 TB cho 8 camera trong 30 ngày → nên dùng ổ 3 TB' out/st.txt
+          ./bin/tCamKit-cli --storage --cams 8 --hdd 4 | grep -q 'lưu được khoảng 38.2 ngày'
+          # nhập tệp xuất thiết bị kiểu SmartPSS / DSS (dữ liệu giả) – mật khẩu trong tệp KHÔNG được dùng
+          printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>' '<DeviceManager version="2.0">' \
+            '<Device name="Kho A" domain="192.168.1.64" port="37777" username="admin" password="QUJDREVGR0g=" protocol="1" connect="0" />' \
+            '<Device name="Cổng chính" domain="1A2B3C4PAZ00000" port="37777" username="admin" password="QUJDREVGR0g=" protocol="1" connect="19" />' \
+            '</DeviceManager>' > out/mau/dh.xml
+          ./bin/tCamKit-cli --import out/mau/dh.xml | tee out/imp.txt
+          grep -q 'Đã thêm 2 camera' out/imp.txt
+          grep -q '2 camera cần nhập lại mật khẩu' out/imp.txt
+          ! grep -q 'QUJDREVGR0g' out/data/cameras.json
+          grep -q '"serial" : "1A2B3C4PAZ00000"' out/data/cameras.json
+          # mật khẩu: mã hóa tc1:, không lộ chữ thường, đọc lại được; tệp quyền 600
+          ./bin/tCamKit-cli --add 'Phòng khách' --brand tapo --host 192.168.1.20 --user cam --pass 'Bí mật!'
+          ! grep -q 'Bí mật' out/data/cameras.json
+          grep -q '"pass" : "tc1:' out/data/cameras.json
+          test "$(stat -c %a out/data/cameras.json)" = 600
+          ./bin/tCamKit-cli --list | grep -q $'Phòng khách\tTP-Link Tapo\trtsp://cam:\*\*\*@192.168.1.20/stream1'
+          # mất cam.key → không giải được, để trống (không lỗi)
+          mv out/data/cam.key out/cam.key.bak
+          ./bin/tCamKit-cli --list | grep -q $'Phòng khách\tTP-Link Tapo\trtsp://cam@192.168.1.20/stream1'
+          mv out/cam.key.bak out/data/cam.key
+          ./bin/tCamKit-cli --export out/xuat.tcc && ! grep -q '"pass"' out/xuat.tcc
+          ./bin/tCamKit-cli --remove 'Phòng khách'
+          # .tcc do công cụ khác ghi (ký tự có dấu dạng \uXXXX, emoji) – fpjson 3.2.2 giải sai nếu không tự đổi trước
+          printf '%s' '{"cameras":[{"name":"\ud83d\udcf7 C\u1ed5ng tr\u01b0\u1edbc","url":"rtsp://1.2.3.4/s"}]}' > out/mau/u.tcc
+          ./bin/tCamKit-cli --import out/mau/u.tcc
+          ./bin/tCamKit-cli --list | grep -q $'📷 Cổng trước\t'
+          # luồng giả bằng ffmpeg (HTTP MPEG-TS, mỗi lần một kết nối): kiểm tra luồng, chụp ảnh, ghi hình
+          srv() { timeout 60 ffmpeg -hide_banner -loglevel error -re -f lavfi -i testsrc2=s=640x360:r=10 -f lavfi -i sine \
+            -c:v libx264 -preset ultrafast -g 10 -c:a mp2 -f mpegts -listen 1 "http://127.0.0.1:$1/live.ts" >/dev/null 2>&1 & sleep 1; }
+          srv 8201; ./bin/tCamKit-cli --probe http://127.0.0.1:8201/live.ts | tee out/probe.txt
+          grep -q '^H.264 640x360 10 fps' out/probe.txt
+          srv 8202; ./bin/tCamKit-cli --snapshot http://127.0.0.1:8202/live.ts out/snap.jpg && test -s out/snap.jpg
+          srv 8203; ./bin/tCamKit-cli --record http://127.0.0.1:8203/live.ts out/rec --seconds 12
+          f=$(ls out/rec/*.mp4 | head -1); d=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$f"); echo "ghi $d s"
+          awk -v d="$d" 'BEGIN{exit !(d>5 && d<13)}'
+          set +e; ./bin/tCamKit-cli --probe rtsp://127.0.0.1:9/none; rc=$?; set -e; test "$rc" = 1
+          # tKit Link
+          TKIT_APPS_INI=$PWD/out/apps.ini ./bin/tCamKit-cli --capabilities | grep -q '"key" : "tcc"'
+      - name: Bản dịch
+        run: python3 scripts/i18n.py --check
+      - name: Đóng gói Linux (x86_64, GTK2)
+        run: |
+          D=tCamKit-linux-x86_64
+          mkdir -p $D
+          strip -s bin/tCamKit -o $D/tCamKit
+          strip -s bin/tCamKit-cli -o $D/tCamKit-cli
+          cp README.md docs/huong-dan-su-dung.md docs/user-guide.md $D/
+          cp assets/fonts/OFL-*.txt $D/
+          cp assets/brand/tcc-logo.svg $D/tCamKit.svg
+          printf '%s\n' 'tCamKit cho Linux (x86_64, giao diện GTK2) – bản thử nghiệm.' '' \
+            'Cần: libgtk2.0-0, ffmpeg (Ubuntu / Debian: sudo apt install libgtk2.0-0 ffmpeg), glibc 2.39+ (Ubuntu 24.04, Debian 13 trở lên).' \
+            'Chạy: ./tCamKit  (dòng lệnh: ./tCamKit-cli --help).' \
+            > $D/DOC-TRUOC.txt
+          tar czf $D.tar.gz $D
+          sha256sum $D.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tCamKit-linux-x86_64
+          path: tCamKit-linux-x86_64.tar.gz
+      - name: GitHub Release (Linux)
+        if: needs.version.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          export RELEASES_TOKEN=$(printf '%s' "$RELEASES_TOKEN" | tr -d ' \r\n\t')
+          bash scripts/release-add.sh 'v${{ needs.version.outputs.ver }}' tCamKit-linux-x86_64.tar.gz 'Bản Linux x86_64 (GTK2)'
+
+  windows:
+    needs: [version, assets]
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # lấy cả thẻ v* để ghi chú "Có gì mới" (scripts/release-notes.sh)
+      - uses: actions/download-artifact@v4
+        with:
+          name: assets
+          path: .
+      - name: Ghi số phiên bản ${{ needs.version.outputs.ver }}
+        shell: bash
+        run: sed -i "s/AppVersion *= *'[^']*'/AppVersion   = '${{ needs.version.outputs.ver }}'/" src/tcc_brand.pas && grep AppVersion src/tcc_brand.pas | head -1
+      - uses: gcarreno/setup-lazarus@v3
+        with:
+          lazarus-version: stable
+          with-cache: true
+      - name: Build tCamKit.exe (giao diện)
+        run: |
+          lazbuild --build-all tcc.lpi *> build.log
+          if (($LASTEXITCODE -ne 0) -or -not (Test-Path bin/tCamKit.exe)) {
+            Select-String -Path build.log -Pattern 'Error:|Fatal:' | Select-Object -First 40 | ForEach-Object { Write-Output "::error::$($_.Line)" }
+            throw 'lazbuild lỗi'
+          }
+      - name: Build tCamKit-cli.exe (dòng lệnh)
+        run: |
+          New-Item -ItemType Directory -Force lib/cli | Out-Null
+          fpc -O2 -Xs -dTCC_CONSOLE -Fusrc -FUlib/cli -FEbin tcccli.lpr *> cli.log
+          if ($LASTEXITCODE -ne 0) {
+            Select-String -Path cli.log -Pattern 'Error:|Fatal:' | Select-Object -First 40 | ForEach-Object { Write-Output "::error::$($_.Line)" }
+            throw 'fpc lỗi'
+          }
+          Move-Item -Force bin/tcccli.exe bin/tCamKit-cli.exe
+      - name: Chạy thử dòng lệnh
+        run: |
+          [Console]::OutputEncoding = [Text.Encoding]::UTF8
+          ./bin/tCamKit-cli.exe --version
+          if ($LASTEXITCODE -ne 0) { throw "--version mã thoát $LASTEXITCODE" }
+          New-Item -ItemType Directory -Force out/mau | Out-Null
+          New-Item -ItemType File -Force 'out/mau/danh sách.xml', 'out/mau/cổng.mp4' | Out-Null
+          $o = ./bin/tCamKit-cli.exe --detect 'out/mau/danh sách.xml' 'out/mau/cổng.mp4'
+          $o
+          if (-not ($o -match '^tlive\t.*danh sách\.xml')) { throw 'Không nhận .xml (hoặc hỏng tên file có dấu)' }
+          if (-not ($o -match '^trec\t.*cổng\.mp4')) { throw 'Không nhận .mp4' }
+          $env:TCC_DATA = "$PWD\out\cli"
+          $u = ./bin/tCamKit-cli.exe --rtsp-url hikvision 192.168.1.64 --pass 'a@b#1' --ch 2
+          if ($u -ne 'rtsp://admin:a%40b%231@192.168.1.64/Streaming/Channels/201') { throw "--rtsp-url sai: $u" }
+          ./bin/tCamKit-cli.exe --add 'Thử' --brand dahua --host 192.168.1.10 --pass 'Bí mật!'
+          if ((Get-Content -Raw -Encoding utf8 out/cli/cameras.json) -match 'Bí mật') { throw 'Mật khẩu lộ chữ thường' }
+          $l = ./bin/tCamKit-cli.exe --list
+          if (-not ($l -match 'rtsp://admin:\*\*\*@192.168.1.10/cam/realmonitor')) { throw "Không đọc lại được mật khẩu: $l" }
+          $env:TCC_DATA = ''
+      - name: Chụp ảnh giao diện (màn hình chính + 4 chế độ – lỗi thì ghi crash.log và CI báo đỏ)
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          New-Item -ItemType Directory -Force shots | Out-Null
+          $env:TCC_DATA = "$PWD\out\data"
+          foreach ($m in @('', 'tlive', 'tscan', 'trec', 'ttool')) {
+            $env:TCC_OPEN = $m
+            $p = Start-Process ./bin/tCamKit.exe -PassThru
+            Start-Sleep -Seconds 7
+            $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $name = if ($m) { $m } else { 'home' }
+            $bmp.Save("shots/$name.png", [System.Drawing.Imaging.ImageFormat]::Png)
+            $g.Dispose(); $bmp.Dispose()
+            if ($p.HasExited) { Write-Host "::error::tCamKit thoát khi mở '$name' (mã $($p.ExitCode))" }
+            Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+            Start-Sleep -Seconds 1
+          }
+          $env:TCC_OPEN = ''
+          if (Test-Path out/data/crash.log) {
+            $c = (Get-Content out/data/crash.log -Raw) -replace "`r?`n", ' | '
+            Write-Host "::error::crash.log: $c"
+            exit 1
+          }
+      - name: Đóng gói portable
+        run: |
+          New-Item -ItemType Directory -Force pkg | Out-Null
+          Copy-Item bin/tCamKit.exe, bin/tCamKit-cli.exe, README.md, docs/huong-dan-su-dung.md, docs/user-guide.md pkg/
+          Copy-Item assets/fonts/OFL-*.txt pkg/
+          Compress-Archive -Path pkg/* -DestinationPath tCamKit-win64.zip -Force
+      - name: GitHub Release
+        if: needs.version.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          # số đã ghi vào exe ở bước "Ghi số phiên bản" – thẻ luôn khớp, app so 2 số này để biết có bản mới
+          $env:RELEASES_TOKEN = "$env:RELEASES_TOKEN".Trim()   # secret dán kèm xuống dòng → 401 Bad credentials
+          $ver = '${{ needs.version.outputs.ver }}'
+          $tag = "v$ver"
+          $zip = 'tCamKit-win64.zip'
+          # "Có gì mới" = tiêu đề commit từ bản cuối đã lên kho công khai tCamKit-releases
+          $prev = ''
+          if ($env:RELEASES_TOKEN) {
+            $env:GH_TOKEN = $env:RELEASES_TOKEN
+            $prev = (gh api repos/tinsoftware/tCamKit-releases/releases/latest --jq .tag_name 2>$null)
+            $env:GH_TOKEN = '${{ github.token }}'
+            if ($LASTEXITCODE -ne 0) { $prev = '' }
+          }
+          Write-Host "Ghi chú phát hành: từ '$prev' tới $tag"
+          bash -c "bash scripts/release-notes.sh $tag '$prev' > notes.md"   # bash ghi thẳng file – giữ nguyên UTF-8
+          if ($LASTEXITCODE -ne 0) { throw 'Không tạo được ghi chú phát hành' }
+          $notes = (Get-Content -Raw -Encoding utf8 notes.md).Trim()
+          Write-Host $notes
+          $sha = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLower()
+          $size = (Get-Item $zip).Length
+          # tệp cập nhật dạng tinsoftware.net (nguồn 3 của app – trang tinsoftware.net/tCamKit-update.json đọc lại tệp này)
+          function Write-Manifest($repo) {
+            @{ app = 'tCamKit'; version = $ver; page = "https://github.com/$repo/releases/tag/$tag"; notes = $notes;
+               assets = @(@{ name = $zip; url = "https://github.com/$repo/releases/download/$tag/$zip"; size = $size; sha256 = $sha }) } |
+              ConvertTo-Json -Depth 5 | Out-File -Encoding utf8NoBOM tCamKit-update.json
+          }
+          # 1. kho mã nguồn
+          Write-Manifest '${{ github.repository }}'
+          gh release create $tag $zip tCamKit-update.json --title "tCamKit $tag" --notes-file notes.md --latest --target $env:GITHUB_SHA
+          if ($LASTEXITCODE -ne 0) { gh release upload $tag $zip tCamKit-update.json --clobber }
+          # 2. kho chỉ chứa bản phát hành, luôn công khai (nguồn 1 của tự cập nhật)
+          if (-not $env:RELEASES_TOKEN) {
+            Write-Output '::warning::Chưa có secret RELEASES_TOKEN – bỏ qua kho tinsoftware/tCamKit-releases'
+            exit 0
+          }
+          $env:GH_TOKEN = $env:RELEASES_TOKEN
+          $rel = 'tinsoftware/tCamKit-releases'
+          Write-Manifest $rel
+          # Release bằng REST cho rõ lỗi: tìm bản cũ (cả bản nháp do lần trước hỏng giữa chừng) → tạo / công bố → tải file
+          function Fail-Rel($step, $o) { Write-Output "::error::$rel – $step thất bại: $($o -join ' ')"; throw "Không đăng được lên $rel ($step)" }
+          $branch = gh api "repos/$rel" --jq .default_branch 2>&1
+          if ($LASTEXITCODE -ne 0) { Fail-Rel 'đọc kho' $branch }
+          $jq = '.[] | select(.tag_name == "' + $tag + '") | .id'
+          $id = gh api "repos/$rel/releases?per_page=100" --jq $jq 2>&1
+          if ($LASTEXITCODE -ne 0) { Fail-Rel 'liệt kê Release' $id }
+          $body = @{ tag_name = $tag; target_commitish = "$branch"; name = "tCamKit $tag"; body = $notes; draft = $false; make_latest = 'true' }
+          $jf = Join-Path $env:RUNNER_TEMP 'rel.json'
+          [IO.File]::WriteAllText($jf, ($body | ConvertTo-Json -Compress), (New-Object Text.UTF8Encoding $false))
+          if ("$id".Trim()) {
+            $o = gh api -X PATCH "repos/$rel/releases/$("$id".Trim().Split("`n")[0])" --input $jf 2>&1
+            if ($LASTEXITCODE -ne 0) { Fail-Rel 'cập nhật Release' $o }
+          } else {
+            $o = gh api -X POST "repos/$rel/releases" --input $jf 2>&1
+            if ($LASTEXITCODE -ne 0) { Fail-Rel 'tạo Release' $o }
+          }
+          $o = gh release upload $tag $zip tCamKit-update.json --repo $rel --clobber 2>&1
+          if ($LASTEXITCODE -ne 0) { Fail-Rel 'tải file lên Release' $o }
+          # README + hướng dẫn sử dụng trên kho công khai – chỉ ghi khi nội dung đổi
+          $readme = "# tCamKit – bản phát hành`n`nXem camera mọi hãng trên một màn hình: xem trực tiếp (tLive), tìm camera (tScan), ghi hình & xem lại (tRec), công cụ camera (tTool) – app máy tính của tinsoftware.`n`n" +
+            "- **Tải bản mới nhất:** [Releases](https://github.com/$rel/releases/latest) → ``tCamKit-win64.zip`` (Windows 10/11 64-bit, portable) hoặc ``tCamKit-linux-x86_64.tar.gz```n" +
+            "- **Hướng dẫn sử dụng:** [Tiếng Việt](docs/huong-dan-su-dung.md) · [English](docs/user-guide.md)`n" +
+            "- Trang giới thiệu: https://tinsoftware.net/app/tcamkit · tinsoftware89@gmail.com`n`n" +
+            "Kho này chỉ chứa bản phát hành để app tự cập nhật; mã nguồn ở kho riêng.`n"
+          [IO.File]::WriteAllText((Join-Path $env:RUNNER_TEMP 'README.md'), $readme, (New-Object Text.UTF8Encoding $false))
+          $files = @(@{ path = 'README.md'; src = (Join-Path $env:RUNNER_TEMP 'README.md') },
+                     @{ path = 'docs/huong-dan-su-dung.md'; src = 'docs/huong-dan-su-dung.md' },
+                     @{ path = 'docs/user-guide.md'; src = 'docs/user-guide.md' })
+          foreach ($f in $files) {
+            $b64 = [Convert]::ToBase64String([IO.File]::ReadAllBytes($f.src))
+            $raw = gh api "repos/$rel/contents/$($f.path)" 2>$null
+            $old = if ($LASTEXITCODE -eq 0) { $raw | ConvertFrom-Json } else { $null }
+            $body = @{ message = "$($f.path) $tag"; content = $b64 }
+            if ($old) {
+              if (($old.content -replace '\s', '') -eq $b64) { continue }
+              $body.sha = $old.sha
+            }
+            $jf = Join-Path $env:RUNNER_TEMP 'put.json'
+            [IO.File]::WriteAllText($jf, ($body | ConvertTo-Json -Compress), (New-Object Text.UTF8Encoding $false))
+            gh api -X PUT "repos/$rel/contents/$($f.path)" --input $jf --silent
+            if ($LASTEXITCODE -ne 0) { Write-Warning "Không đăng được $($f.path) lên $rel" }
+          }
+          $global:LASTEXITCODE = 0
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tCamKit-win64
+          path: tCamKit-win64.zip
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots
+          path: shots/
+          if-no-files-found: ignore

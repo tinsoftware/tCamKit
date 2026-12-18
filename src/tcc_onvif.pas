@@ -1,0 +1,732 @@
+{ tCamKit – tìm camera trong mạng nội bộ (không LCL – dùng chung giao diện tScan, dòng lệnh --scan / --onvif):
+  - WS-Discovery (ONVIF): gửi Probe tới 239.255.255.250:3702, nhận ProbeMatch → địa chỉ dịch vụ (XAddrs), tên / hãng / model (Scopes).
+  - Quét cổng TCP trên dải /24 của máy này: 554 (RTSP), 80, 8000 (Hikvision), 37777 (Dahua), 34567 (XMeye), 9000 (Reolink)…
+  - ONVIF GetDeviceInformation / GetProfiles / GetStreamUri (WS-Security UsernameToken, mật khẩu dạng digest SHA-1) qua curl.
+  Chỉ đọc – không đổi cấu hình camera. Luồng nền không gọi ngược giao diện: giao diện đọc kết quả khi xong. }
+unit tcc_onvif;
+
+{$mode objfpc}{$H+}
+
+interface
+
+uses
+  Classes, SysUtils;
+
+type
+  TFoundDevice = record
+    Ip: string;
+    Ports: array of Integer;   // cổng đang mở
+    Onvif: string;             // XAddr dịch vụ thiết bị ONVIF ('' = không trả lời ONVIF)
+    Maker, Model, Name: string;
+    Brand: string;             // khoá BRANDS đoán được ('' = chưa rõ)
+  end;
+  TFoundDevices = array of TFoundDevice;
+
+  TOnvifStream = record
+    Token, Name: string;
+    Width, Height: Integer;
+    Uri: string;
+  end;
+  TOnvifStreams = array of TOnvifStream;
+
+const
+  CAM_PORTS: array[0..7] of Integer = (554, 80, 443, 8000, 37777, 34567, 9000, 8080);
+
+{ IPv4 của máy này dùng để ra mạng ('' nếu không có) }
+function LocalIPv4: string;
+{ WS-Discovery: chờ TimeoutMs, trả về thiết bị ONVIF trả lời }
+function WsDiscover(TimeoutMs: Integer): TFoundDevices;
+{ quét cổng camera trên dải "a.b.c.1–254" (Prefix = "a.b.c"); Cancel đặt True để dừng; Progress 0..100 }
+function PortScan(const Prefix: string; TimeoutMs: Integer; var Cancel: Boolean; var Progress: Integer): TFoundDevices;
+{ gộp: WS-Discovery + quét cổng dải của máy này (Prefix '' = tự lấy) }
+function DiscoverAll(const Prefix: string; var Cancel: Boolean; var Progress: Integer): TFoundDevices;
+{ cổng P có trong danh sách cổng mở không }
+function HasPort(const D: TFoundDevice; P: Integer): Boolean;
+function PortsText(const D: TFoundDevice): string;
+{ ONVIF: hãng / model; False + Err nếu lỗi (sai mật khẩu → Err nói rõ) }
+function OnvifDeviceInfo(const XAddr, User, Pass: string; out Maker, Model, Err: string): Boolean;
+{ ONVIF: các luồng (profile) kèm đường dẫn RTSP – luồng đầu thường là luồng chính }
+function OnvifStreams(const XAddr, User, Pass: string; out Streams: TOnvifStreams; out Err: string): Boolean;
+{ XAddr mặc định khi chỉ biết IP }
+function OnvifDefaultXAddr(const Ip: string): string;
+
+implementation
+
+uses
+  {$IFDEF WINDOWS}WinSock2,{$ENDIF}
+  {$IFDEF UNIX}BaseUnix,{$ENDIF}
+  Sockets, ssockets, StrUtils, DateUtils, base64, sha1, tcc_sys, tcc_cams, tcc_i18n;
+
+{ ───────── tiện ích XML (không cần DOM – tiền tố namespace mỗi hãng một kiểu) ───────── }
+
+{ giá trị các phần tử có tên cục bộ Name: <a:Name …>giá trị</a:Name> }
+function TagValues(const Xml, Name: string): TStringList;
+var
+  p, q, gt, e: Integer;
+  tagEnd, full: string;
+begin
+  Result := TStringList.Create;
+  p := 1;
+  while True do
+  begin
+    // tìm "<Name" hoặc ":Name" ngay sau "<prefix"
+    q := PosEx(Name, Xml, p);
+    if q = 0 then
+      Break;
+    p := q + Length(Name);
+    if (q < 2) or not ((Xml[q - 1] = '<') or (Xml[q - 1] = ':')) then
+      Continue;
+    if (p <= Length(Xml)) and not (Xml[p] in ['>', ' ', '/', #9, #10, #13]) then
+      Continue;
+    // phải là thẻ mở (không phải </…)
+    e := q - 1;
+    while (e > 0) and (Xml[e] <> '<') and (Xml[e] <> '>') do
+      Dec(e);
+    if (e = 0) or (Xml[e] <> '<') or ((e < Length(Xml)) and (Xml[e + 1] = '/')) then
+      Continue;
+    gt := PosEx('>', Xml, p);
+    if gt = 0 then
+      Break;
+    if Xml[gt - 1] = '/' then
+    begin
+      Result.Add(Copy(Xml, e, gt - e + 1));   // thẻ rỗng – trả về cả thẻ để đọc thuộc tính
+      Continue;
+    end;
+    full := Copy(Xml, e + 1, q + Length(Name) - e - 1);   // "prefix:Name"
+    tagEnd := '</' + full + '>';
+    q := PosEx(tagEnd, Xml, gt);
+    if q = 0 then
+      Continue;
+    Result.Add(Copy(Xml, gt + 1, q - gt - 1));
+    p := q + Length(tagEnd);
+  end;
+end;
+
+function TagValue(const Xml, Name: string): string;
+var
+  sl: TStringList;
+begin
+  sl := TagValues(Xml, Name);
+  try
+    if sl.Count > 0 then
+      Result := Trim(sl[0])
+    else
+      Result := '';
+  finally
+    sl.Free;
+  end;
+end;
+
+{ thuộc tính Attr của thẻ mở đầu tiên tên Name }
+function TagAttrs(const Xml, Name, Attr: string): TStringList;
+var
+  p, q, e, gt, a: Integer;
+  head: string;
+begin
+  Result := TStringList.Create;
+  p := 1;
+  while True do
+  begin
+    q := PosEx(Name, Xml, p);
+    if q = 0 then
+      Break;
+    p := q + Length(Name);
+    if (q < 2) or not ((Xml[q - 1] = '<') or (Xml[q - 1] = ':')) then
+      Continue;
+    if (p <= Length(Xml)) and not (Xml[p] in ['>', ' ', '/', #9, #10, #13]) then
+      Continue;
+    e := q - 1;
+    while (e > 0) and (Xml[e] <> '<') and (Xml[e] <> '>') do
+      Dec(e);
+    if (e = 0) or (Xml[e] <> '<') or (Xml[e + 1] = '/') then
+      Continue;
+    gt := PosEx('>', Xml, p);
+    if gt = 0 then
+      Break;
+    head := Copy(Xml, p, gt - p);
+    a := Pos(Attr + '="', head);
+    if a > 0 then
+      Result.Add(Copy(head, a + Length(Attr) + 2, PosEx('"', head, a + Length(Attr) + 2) - a - Length(Attr) - 2));
+  end;
+end;
+
+function XmlUnescape(const S: string): string;
+begin
+  Result := StringReplace(S, '&amp;', '&', [rfReplaceAll]);
+  Result := StringReplace(Result, '&lt;', '<', [rfReplaceAll]);
+  Result := StringReplace(Result, '&gt;', '>', [rfReplaceAll]);
+  Result := StringReplace(Result, '&quot;', '"', [rfReplaceAll]);
+end;
+
+function XmlEscape(const S: string): string;
+begin
+  Result := StringReplace(S, '&', '&amp;', [rfReplaceAll]);
+  Result := StringReplace(Result, '<', '&lt;', [rfReplaceAll]);
+  Result := StringReplace(Result, '>', '&gt;', [rfReplaceAll]);
+  Result := StringReplace(Result, '"', '&quot;', [rfReplaceAll]);
+end;
+
+function UrlDecode(const S: string): string;
+var
+  i: Integer;
+begin
+  Result := '';
+  i := 1;
+  while i <= Length(S) do
+  begin
+    if (S[i] = '%') and (i + 2 <= Length(S)) then
+    begin
+      Result := Result + Chr(StrToIntDef('$' + Copy(S, i + 1, 2), 32));
+      Inc(i, 3);
+    end
+    else
+    begin
+      Result := Result + S[i];
+      Inc(i);
+    end;
+  end;
+end;
+
+function NewUuid: string;
+var
+  g: TGUID;
+begin
+  CreateGUID(g);
+  Result := LowerCase(Copy(GUIDToString(g), 2, 36));
+end;
+
+{ ───────── mạng ───────── }
+
+function LocalIPv4: string;
+var
+  s: TSocket;
+  a, b: TInetSockAddr;
+  len: TSockLen;
+begin
+  Result := '';
+  s := fpSocket(AF_INET, SOCK_DGRAM, 0);
+  if s < 0 then
+    Exit;
+  try
+    FillChar(a, SizeOf(a), 0);
+    a.sin_family := AF_INET;
+    a.sin_port := htons(53);
+    a.sin_addr := StrToNetAddr('8.8.8.8');
+    // UDP "connect" không gửi gói nào – chỉ để hệ điều hành chọn card mạng ra ngoài
+    if fpConnect(s, @a, SizeOf(a)) <> 0 then
+      Exit;
+    len := SizeOf(b);
+    if fpGetSockName(s, @b, @len) = 0 then
+      Result := NetAddrToStr(b.sin_addr);
+    if Result = '0.0.0.0' then
+      Result := '';
+  finally
+    CloseSocket(s);
+  end;
+end;
+
+procedure SetRecvTimeout(s: TSocket; Ms: Integer);
+{$IFDEF WINDOWS}
+var
+  t: DWORD;
+begin
+  t := Ms;
+  fpSetSockOpt(s, SOL_SOCKET, SO_RCVTIMEO, @t, SizeOf(t));
+end;
+{$ELSE}
+var
+  t: TTimeVal;
+begin
+  t.tv_sec := Ms div 1000;
+  t.tv_usec := (Ms mod 1000) * 1000;
+  fpSetSockOpt(s, SOL_SOCKET, SO_RCVTIMEO, @t, SizeOf(t));
+end;
+{$ENDIF}
+
+function ScopeValue(const Scopes, Key: string): string;
+var
+  p, q: Integer;
+begin
+  // onvif://www.onvif.org/name/DS-2CD2143G2 · /hardware/… · /mfr/… (một số hãng)
+  Result := '';
+  p := Pos('onvif://www.onvif.org/' + Key + '/', Scopes);
+  if p = 0 then
+    Exit;
+  p := p + Length('onvif://www.onvif.org/' + Key + '/');
+  q := p;
+  while (q <= Length(Scopes)) and not (Scopes[q] in [' ', #9, #10, #13]) do
+    Inc(q);
+  Result := UrlDecode(Copy(Scopes, p, q - p));
+end;
+
+function IpOfUrl(const Url: string): string;
+var
+  sch, u, p, path: string;
+  port: Integer;
+begin
+  if not SplitUrl(Url, sch, u, p, Result, port, path) then
+    Result := '';
+end;
+
+function WsDiscover(TimeoutMs: Integer): TFoundDevices;
+const
+  PROBE = '<?xml version="1.0" encoding="UTF-8"?>' +
+    '<e:Envelope xmlns:e="http://www.w3.org/2003/05/soap-envelope" xmlns:w="http://schemas.xmlsoap.org/ws/2004/08/addressing" ' +
+    'xmlns:d="http://schemas.xmlsoap.org/ws/2005/04/discovery" xmlns:dn="http://www.onvif.org/ver10/network/wsdl">' +
+    '<e:Header><w:MessageID>uuid:%s</w:MessageID><w:To e:mustUnderstand="true">urn:schemas-xmlsoap-org:ws:2005:04:discovery</w:To>' +
+    '<w:Action e:mustUnderstand="true">http://schemas.xmlsoap.org/ws/2005/04/discovery/Probe</w:Action></e:Header>' +
+    '<e:Body><d:Probe><d:Types>dn:NetworkVideoTransmitter</d:Types></d:Probe></e:Body></e:Envelope>';
+var
+  s: TSocket;
+  a, from: TInetSockAddr;
+  len: TSockLen;
+  msg, xml, xaddrs, scopes, ip: string;
+  buf: array[0..16383] of Byte;
+  n, i: Integer;
+  t0: QWord;
+  d: TFoundDevice;
+  found: Boolean;
+  ttl: Integer;
+begin
+  Result := nil;
+  s := fpSocket(AF_INET, SOCK_DGRAM, 0);
+  if s < 0 then
+    Exit;
+  try
+    ttl := 4;
+    fpSetSockOpt(s, IPPROTO_IP, IP_MULTICAST_TTL, @ttl, SizeOf(ttl));
+    SetRecvTimeout(s, 300);
+    FillChar(a, SizeOf(a), 0);
+    a.sin_family := AF_INET;
+    a.sin_port := htons(3702);
+    a.sin_addr := StrToNetAddr('239.255.255.250');
+    msg := Format(PROBE, [NewUuid]);
+    // gửi 2 lần (UDP có thể rơi gói)
+    fpSendTo(s, PChar(msg), Length(msg), 0, @a, SizeOf(a));
+    Sleep(50);
+    fpSendTo(s, PChar(msg), Length(msg), 0, @a, SizeOf(a));
+    t0 := GetTickCount64;
+    while GetTickCount64 - t0 < QWord(TimeoutMs) do
+    begin
+      len := SizeOf(from);
+      n := fpRecvFrom(s, @buf, SizeOf(buf), 0, @from, @len);
+      if n <= 0 then
+        Continue;
+      SetString(xml, PChar(@buf[0]), n);
+      if Pos('ProbeMatch', xml) = 0 then
+        Continue;
+      xaddrs := TagValue(xml, 'XAddrs');
+      scopes := TagValue(xml, 'Scopes');
+      ip := NetAddrToStr(from.sin_addr);
+      d := Default(TFoundDevice);
+      d.Ip := ip;
+      // XAddrs có thể nhiều địa chỉ (IPv4 / IPv6) – lấy cái trùng IP trả lời, không thì cái đầu
+      d.Onvif := Trim(xaddrs);
+      if Pos(' ', d.Onvif) > 0 then
+      begin
+        d.Onvif := Copy(d.Onvif, 1, Pos(' ', d.Onvif) - 1);
+        for i := 0 to WordCount(xaddrs, [' ']) - 1 do
+          if IpOfUrl(ExtractWord(i + 1, xaddrs, [' '])) = ip then
+            d.Onvif := ExtractWord(i + 1, xaddrs, [' ']);
+      end;
+      d.Name := ScopeValue(scopes, 'name');
+      d.Model := ScopeValue(scopes, 'hardware');
+      d.Maker := ScopeValue(scopes, 'mfr');
+      if d.Maker = '' then
+        d.Maker := ScopeValue(scopes, 'manufacturer');
+      d.Brand := GuessBrandByText(d.Maker + ' ' + d.Name + ' ' + d.Model);
+      found := False;
+      for i := 0 to High(Result) do
+        if Result[i].Ip = ip then
+          found := True;
+      if not found then
+      begin
+        SetLength(Result, Length(Result) + 1);
+        Result[High(Result)] := d;
+      end;
+    end;
+  finally
+    CloseSocket(s);
+  end;
+end;
+
+function TcpOpen(const Ip: string; Port, TimeoutMs: Integer): Boolean;
+var
+  so: TInetSocket;
+begin
+  Result := False;
+  try
+    so := TInetSocket.Create(Ip, Port, TimeoutMs);
+    so.Free;
+    Result := True;
+  except
+    Result := False;
+  end;
+end;
+
+type
+  TScanShared = class
+    Lock: TRTLCriticalSection;
+    Next, Done, Total: Integer;
+    Prefix: string;
+    Timeout: Integer;
+    Res: TFoundDevices;
+    CancelPtr: PBoolean;
+    constructor Create;
+    destructor Destroy; override;
+  end;
+
+  TScanWorker = class(TThread)
+  private
+    FSh: TScanShared;
+  protected
+    procedure Execute; override;
+  public
+    constructor Create(Sh: TScanShared);
+  end;
+
+constructor TScanShared.Create;
+begin
+  InitCriticalSection(Lock);
+end;
+
+destructor TScanShared.Destroy;
+begin
+  DoneCriticalSection(Lock);
+  inherited Destroy;
+end;
+
+constructor TScanWorker.Create(Sh: TScanShared);
+begin
+  FSh := Sh;
+  FreeOnTerminate := False;
+  inherited Create(False);
+end;
+
+procedure TScanWorker.Execute;
+var
+  h, k: Integer;
+  ip: string;
+  open: array of Integer;
+  d: TFoundDevice;
+begin
+  while not FSh.CancelPtr^ do
+  begin
+    EnterCriticalSection(FSh.Lock);
+    h := FSh.Next;
+    Inc(FSh.Next);
+    LeaveCriticalSection(FSh.Lock);
+    if h > 254 then
+      Break;
+    ip := FSh.Prefix + '.' + IntToStr(h);
+    open := nil;
+    // RTSP trước: không mở 554 và không mở 80 → bỏ qua các cổng còn lại cho nhanh
+    for k := 0 to High(CAM_PORTS) do
+    begin
+      if FSh.CancelPtr^ then
+        Break;
+      if (k = 2) and (Length(open) = 0) then
+        Break;
+      if TcpOpen(ip, CAM_PORTS[k], FSh.Timeout) then
+      begin
+        SetLength(open, Length(open) + 1);
+        open[High(open)] := CAM_PORTS[k];
+      end;
+    end;
+    EnterCriticalSection(FSh.Lock);
+    Inc(FSh.Done);
+    // chỉ giữ máy có dấu hiệu camera: RTSP hoặc cổng riêng của hãng
+    if Length(open) > 0 then
+    begin
+      d := Default(TFoundDevice);
+      d.Ip := ip;
+      d.Ports := open;
+      d.Brand := GuessBrandByPorts(open);
+      if (d.Brand <> '') or (open[0] = 554) or HasPort(d, 554) then
+      begin
+        SetLength(FSh.Res, Length(FSh.Res) + 1);
+        FSh.Res[High(FSh.Res)] := d;
+      end;
+    end;
+    LeaveCriticalSection(FSh.Lock);
+  end;
+end;
+
+function HasPort(const D: TFoundDevice; P: Integer): Boolean;
+var
+  i: Integer;
+begin
+  for i := 0 to High(D.Ports) do
+    if D.Ports[i] = P then
+      Exit(True);
+  Result := False;
+end;
+
+function PortsText(const D: TFoundDevice): string;
+var
+  i: Integer;
+begin
+  Result := '';
+  for i := 0 to High(D.Ports) do
+    Result := Result + IfThen(Result <> '', ', ', '') + IntToStr(D.Ports[i]);
+end;
+
+function PortScan(const Prefix: string; TimeoutMs: Integer; var Cancel: Boolean; var Progress: Integer): TFoundDevices;
+const
+  THREADS = 48;
+var
+  sh: TScanShared;
+  w: array of TScanWorker;
+  i: Integer;
+  alive: Boolean;
+begin
+  Result := nil;
+  if Prefix = '' then
+    Exit;
+  sh := TScanShared.Create;
+  try
+    sh.Next := 1;
+    sh.Prefix := Prefix;
+    sh.Timeout := TimeoutMs;
+    sh.CancelPtr := @Cancel;
+    SetLength(w, THREADS);
+    for i := 0 to High(w) do
+      w[i] := TScanWorker.Create(sh);
+    repeat
+      Sleep(100);
+      Progress := sh.Done * 100 div 254;
+      alive := False;
+      for i := 0 to High(w) do
+        if not w[i].Finished then
+          alive := True;
+    until not alive;
+    for i := 0 to High(w) do
+    begin
+      w[i].WaitFor;
+      w[i].Free;
+    end;
+    Result := sh.Res;
+  finally
+    sh.Free;
+  end;
+end;
+
+function DiscoverAll(const Prefix: string; var Cancel: Boolean; var Progress: Integer): TFoundDevices;
+var
+  pre, ip: string;
+  ws, ps: TFoundDevices;
+  i, j: Integer;
+  merged: Boolean;
+begin
+  Progress := 0;
+  ws := WsDiscover(2500);
+  Progress := 5;
+  pre := Prefix;
+  if pre = '' then
+  begin
+    ip := LocalIPv4;
+    if ip <> '' then
+      pre := Copy(ip, 1, RPos('.', ip) - 1);
+  end;
+  ps := nil;
+  if (pre <> '') and not Cancel then
+    ps := PortScan(pre, 350, Cancel, Progress);
+  Result := ws;
+  for i := 0 to High(ps) do
+  begin
+    merged := False;
+    for j := 0 to High(Result) do
+      if Result[j].Ip = ps[i].Ip then
+      begin
+        Result[j].Ports := ps[i].Ports;
+        if Result[j].Brand = '' then
+          Result[j].Brand := ps[i].Brand;
+        merged := True;
+      end;
+    if not merged then
+    begin
+      SetLength(Result, Length(Result) + 1);
+      Result[High(Result)] := ps[i];
+    end;
+  end;
+  Progress := 100;
+end;
+
+{ ───────── ONVIF SOAP ───────── }
+
+function OnvifDefaultXAddr(const Ip: string): string;
+begin
+  Result := 'http://' + Ip + '/onvif/device_service';
+end;
+
+function Sha1Raw(const S: string): string;
+var
+  d: TSHA1Digest;
+begin
+  d := SHA1String(S);
+  SetLength(Result, SizeOf(d));
+  Move(d[0], Result[1], SizeOf(d));
+end;
+
+function SecurityHeader(const User, Pass: string): string;
+var
+  nonce, created, digest: string;
+  g: TGUID;
+begin
+  Result := '';
+  if User = '' then
+    Exit;
+  CreateGUID(g);
+  SetLength(nonce, 16);
+  Move(g, nonce[1], 16);
+  created := FormatDateTime('yyyy"-"mm"-"dd"T"hh":"nn":"ss"Z"', LocalTimeToUniversal(Now));
+  digest := EncodeStringBase64(Sha1Raw(nonce + created + Pass));
+  Result := '<s:Header><Security s:mustUnderstand="1" xmlns="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-secext-1.0.xsd">' +
+    '<UsernameToken><Username>' + XmlEscape(User) + '</Username>' +
+    '<Password Type="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-username-token-profile-1.0#PasswordDigest">' + digest + '</Password>' +
+    '<Nonce EncodingType="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-soap-message-security-1.0#Base64Binary">' +
+    EncodeStringBase64(nonce) + '</Nonce>' +
+    '<Created xmlns="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-utility-1.0.xsd">' + created + '</Created>' +
+    '</UsernameToken></Security></s:Header>';
+end;
+
+function Soap(const Url, User, Pass, Body: string; out Resp, Err: string): Boolean;
+var
+  env, tmp, o: string;
+  sl: TStringList;
+  rc: Integer;
+begin
+  Result := False;
+  Resp := '';
+  Err := '';
+  env := '<?xml version="1.0" encoding="UTF-8"?><s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" ' +
+    'xmlns:tds="http://www.onvif.org/ver10/device/wsdl" xmlns:trt="http://www.onvif.org/ver10/media/wsdl" ' +
+    'xmlns:tt="http://www.onvif.org/ver10/schema">' + SecurityHeader(User, Pass) + '<s:Body>' + Body + '</s:Body></s:Envelope>';
+  tmp := GetTempFileName('', 'tcc');
+  sl := TStringList.Create;
+  try
+    sl.Text := env;
+    sl.WriteBOM := False;
+    sl.SaveToFile(tmp);
+  finally
+    sl.Free;
+  end;
+  try
+    rc := RunCapture(CurlExe, ['-s', '-m', '6', '-H', 'Content-Type: application/soap+xml; charset=utf-8',
+      '--data-binary', '@' + tmp, Url], o, 10000);
+  finally
+    SysUtils.DeleteFile(tmp);
+  end;
+  Resp := o;
+  if (rc <> 0) or (o = '') then
+  begin
+    Err := _('Không kết nối được dịch vụ ONVIF') + ' (' + Url + ')';
+    Exit;
+  end;
+  if (Pos('NotAuthorized', o) > 0) or (Pos('Sender not Authorized', o) > 0) or (Pos('401', Copy(o, 1, 200)) > 0) then
+  begin
+    Err := _('Sai tài khoản hoặc mật khẩu (hoặc giờ trên camera lệch quá nhiều).');
+    Exit;
+  end;
+  if Pos(':Fault', o) > 0 then
+  begin
+    Err := Trim(TagValue(o, 'Text'));
+    if Err = '' then
+      Err := 'SOAP Fault';
+    Exit;
+  end;
+  Result := True;
+end;
+
+function OnvifDeviceInfo(const XAddr, User, Pass: string; out Maker, Model, Err: string): Boolean;
+var
+  r: string;
+begin
+  Maker := '';
+  Model := '';
+  Result := Soap(XAddr, User, Pass, '<tds:GetDeviceInformation/>', r, Err);
+  if Result then
+  begin
+    Maker := TagValue(r, 'Manufacturer');
+    Model := TagValue(r, 'Model');
+  end;
+end;
+
+function OnvifStreams(const XAddr, User, Pass: string; out Streams: TOnvifStreams; out Err: string): Boolean;
+var
+  r, media, uri: string;
+  tokens, names, profs, ws, hs: TStringList;
+  i: Integer;
+  st: TOnvifStream;
+begin
+  Streams := nil;
+  Result := False;
+  // địa chỉ dịch vụ Media
+  media := XAddr;
+  if Soap(XAddr, User, Pass, '<tds:GetCapabilities><tds:Category>Media</tds:Category></tds:GetCapabilities>', r, Err) then
+  begin
+    profs := TagValues(r, 'Media');
+    try
+      for i := 0 to profs.Count - 1 do
+        if TagValue(profs[i], 'XAddr') <> '' then
+        begin
+          media := TagValue(profs[i], 'XAddr');
+          Break;
+        end;
+    finally
+      profs.Free;
+    end;
+  end
+  else if Pos(_('Sai tài khoản'), Err) > 0 then
+    Exit;
+  if not Soap(media, User, Pass, '<trt:GetProfiles/>', r, Err) then
+    Exit;
+  tokens := TagAttrs(r, 'Profiles', 'token');
+  profs := TagValues(r, 'Profiles');
+  try
+    for i := 0 to tokens.Count - 1 do
+    begin
+      st := Default(TOnvifStream);
+      st.Token := tokens[i];
+      if i < profs.Count then
+      begin
+        names := TagValues(profs[i], 'Name');
+        ws := TagValues(profs[i], 'Width');
+        hs := TagValues(profs[i], 'Height');
+        try
+          if names.Count > 0 then st.Name := Trim(names[0]);
+          if ws.Count > 0 then st.Width := StrToIntDef(Trim(ws[0]), 0);
+          if hs.Count > 0 then st.Height := StrToIntDef(Trim(hs[0]), 0);
+        finally
+          names.Free;
+          ws.Free;
+          hs.Free;
+        end;
+      end;
+      if Soap(media, User, Pass, '<trt:GetStreamUri><trt:StreamSetup><tt:Stream>RTP-Unicast</tt:Stream><tt:Transport>' +
+        '<tt:Protocol>RTSP</tt:Protocol></tt:Transport></trt:StreamSetup><trt:ProfileToken>' + XmlEscape(st.Token) +
+        '</trt:ProfileToken></trt:GetStreamUri>', r, Err) then
+      begin
+        uri := XmlUnescape(TagValue(r, 'Uri'));
+        if uri <> '' then
+        begin
+          st.Uri := uri;
+          SetLength(Streams, Length(Streams) + 1);
+          Streams[High(Streams)] := st;
+        end;
+      end;
+      if Length(Streams) >= 4 then
+        Break;
+    end;
+  finally
+    tokens.Free;
+    profs.Free;
+  end;
+  Result := Length(Streams) > 0;
+  if Result then
+    Err := ''
+  else if Err = '' then
+    Err := _('Camera không trả về đường dẫn luồng.');
+end;
+
+end.
