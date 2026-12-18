@@ -31,7 +31,7 @@ export default {
     if (m && (!m[2] || SLUGS.includes(m[2]))) {
       if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Method not allowed', { status: 405 });
       const b = await getBasic(env), z = await getZones(env);
-      return new Response(zonesWith(htmlWith(renderPage(m[1] ? 'en' : 'vi', m[2] || ''), b, !m[1] && !m[2]), z), {
+      return new Response(zonesWith(htmlWith(renderPage(m[1] ? 'en' : 'vi', m[2] || '', b), b, !m[1] && !m[2]), z), {
         headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300', 'Content-Security-Policy': cspWith(CSP, b, z), ...SEC },
       });
     }

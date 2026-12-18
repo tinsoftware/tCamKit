@@ -187,18 +187,23 @@ jobs:
           ./bin/tCamKit-cli --import out/mau/dh.xml | tee out/imp.txt
           grep -q 'Đã thêm 2 camera' out/imp.txt
           grep -q '2 camera cần nhập lại mật khẩu' out/imp.txt
-          ! grep -q 'QUJDREVGR0g' out/data/cameras.json
-          grep -q '"serial" : "1A2B3C4PAZ00000"' out/data/cameras.json
+          ./bin/tCamKit-cli --list | grep -q $'Cổng chính\tDahua'
+          # cả danh sách là dữ liệu cá nhân: tệp chỉ có khối mã hóa – không lộ tên, địa chỉ, sê-ri, mật khẩu gốc
+          ! grep -q -e 'QUJDREVGR0g' -e 'Kho A' -e '192.168.1.64' -e '1A2B3C4PAZ00000' out/data/cameras.json
+          grep -q '"enc" : "tc1:' out/data/cameras.json
           # mật khẩu: mã hóa tc1:, không lộ chữ thường, đọc lại được; tệp quyền 600
           ./bin/tCamKit-cli --add 'Phòng khách' --brand tapo --host 192.168.1.20 --user cam --pass 'Bí mật!'
-          ! grep -q 'Bí mật' out/data/cameras.json
-          grep -q '"pass" : "tc1:' out/data/cameras.json
+          ! grep -q -e 'Bí mật' -e 'Phòng khách' out/data/cameras.json
           test "$(stat -c %a out/data/cameras.json)" = 600
+          ! ./bin/tCamKit-cli --list --json | grep -q 'Bí mật'   # dòng lệnh không bao giờ in mật khẩu
           ./bin/tCamKit-cli --list | grep -q $'Phòng khách\tTP-Link Tapo\trtsp://cam:\*\*\*@192.168.1.20/stream1'
-          # mất cam.key → không giải được, để trống (không lỗi)
-          mv out/data/cam.key out/cam.key.bak
-          ./bin/tCamKit-cli --list | grep -q $'Phòng khách\tTP-Link Tapo\trtsp://cam@192.168.1.20/stream1'
-          mv out/cam.key.bak out/data/cam.key
+          # mất cam.key → không đọc được danh sách: báo, danh sách rỗng, lần lưu sau giữ tệp cũ (.locked-…) – không ghi đè
+          cp -r out/data out/data-bak && mv out/data/cam.key out/cam.key.bak
+          ./bin/tCamKit-cli --list 2> out/locked.txt | (! grep -q 'Phòng khách')
+          grep -q 'Không mở được danh sách camera' out/locked.txt
+          ./bin/tCamKit-cli --add Moi --brand dahua --host 10.9.9.9 >/dev/null 2>&1
+          ls out/data/cameras.json.locked-* >/dev/null
+          rm -rf out/data && mv out/data-bak out/data && rm -f out/cam.key.bak
           ./bin/tCamKit-cli --export out/xuat.tcc && ! grep -q '"pass"' out/xuat.tcc
           ./bin/tCamKit-cli --remove 'Phòng khách'
           # .tcc do công cụ khác ghi (ký tự có dấu dạng \uXXXX, emoji) – fpjson 3.2.2 giải sai nếu không tự đổi trước
@@ -299,7 +304,7 @@ jobs:
           $u = ./bin/tCamKit-cli.exe --rtsp-url hikvision 192.168.1.64 --pass 'a@b#1' --ch 2
           if ($u -ne 'rtsp://admin:a%40b%231@192.168.1.64/Streaming/Channels/201') { throw "--rtsp-url sai: $u" }
           ./bin/tCamKit-cli.exe --add 'Thử' --brand dahua --host 192.168.1.10 --pass 'Bí mật!'
-          if ((Get-Content -Raw -Encoding utf8 out/cli/cameras.json) -match 'Bí mật') { throw 'Mật khẩu lộ chữ thường' }
+          if ((Get-Content -Raw -Encoding utf8 out/cli/cameras.json) -match 'Bí mật|Thử|192\.168') { throw 'Danh sách camera lộ chữ thường' }
           $l = ./bin/tCamKit-cli.exe --list
           if (-not ($l -match 'rtsp://admin:\*\*\*@192.168.1.10/cam/realmonitor')) { throw "Không đọc lại được mật khẩu: $l" }
           $env:TCC_DATA = ''

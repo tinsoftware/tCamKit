@@ -41,6 +41,8 @@ type
     LNote, LUrl, LTest, LUrlCap, LUrlSubCap: TLabel;
     BTest, BOnvif, BSave, BCancel: TTccButton;
     FThread: TProbeThread;
+    FOldPass: string;
+    LPassHint: TLabel;
     FTimer: TTimer;
     FY: Integer;
     function Field(const Cap: string; X, W: Integer; AY: Integer): TEdit;
@@ -112,7 +114,7 @@ begin
   Font.Size := FS(9);
   Color := clWhite;
   ClientWidth := Min(S(720), Screen.WorkAreaWidth - S(40));
-  ClientHeight := Min(S(640), Screen.WorkAreaHeight - S(60));
+  ClientHeight := Min(S(680), Screen.WorkAreaHeight - S(60));
   KeyPreview := True;
 
   FHd := TTccHeader.Create(Self);
@@ -168,6 +170,9 @@ begin
   EPass := Field(_('Mật khẩu'), x2, half, FY);
   EPass.PasswordChar := '*';
   FY := FY + S(66);
+  LPassHint := MakeLabel(Self, FBody, '', x2, FY - S(8), half, ClrMuted);
+  LPassHint.Height := S(34);
+  FY := FY + S(28);
   LUrlCap := MakeLabel(Self, FBody, _('Đường dẫn luồng chính (rtsp://… hoặc http://…)'), S(24), FY, w, ClrText);
   EUrl := Field('', S(24), w, FY);
   FY := FY + S(66);
@@ -230,7 +235,11 @@ begin
   EPort.Text := IntToStr(C.Port);
   ECh.Text := IntToStr(Max(1, C.Ch));
   EUser.Text := C.User;
-  EPass.Text := C.Pass;
+  // mật khẩu đã lưu không bao giờ hiện lại (kể cả trong app): ô để trống, để trống khi lưu = giữ mật khẩu cũ
+  EPass.Text := '';
+  FOldPass := C.Pass;
+  if (C.Pass <> '') and not IsNew then
+    LPassHint.Caption := _('Đã lưu mật khẩu (mã hóa, không hiện lại). Để trống để giữ nguyên, gõ mới để thay.');
   EUrl.Text := C.Url;
   EUrlSub.Text := C.UrlSub;
   if (C.Serial <> '') and (C.Host = '') then
@@ -240,6 +249,10 @@ begin
   for i := 0 to FBody.ControlCount - 1 do
     if FBody.Controls[i] is TEdit then
       TEdit(FBody.Controls[i]).OnChange := @Changed;
+  // dữ liệu cá nhân (tên gợi nhớ, địa chỉ, tài khoản) chữ xanh lá – quy ước chung tinsoftware
+  EName.Font.Color := ClrMy;
+  EHost.Font.Color := ClrMy;
+  EUser.Font.Color := ClrMy;
   CBrand.OnChange := @BrandChanged;
   BrandChanged(nil);
 
@@ -290,7 +303,10 @@ begin
   FCam.Port := StrToIntDef(Trim(EPort.Text), 0);
   FCam.Ch := Max(1, StrToIntDef(Trim(ECh.Text), 1));
   FCam.User := Trim(EUser.Text);
-  FCam.Pass := EPass.Text;
+  if EPass.Text <> '' then
+    FCam.Pass := EPass.Text
+  else
+    FCam.Pass := FOldPass;
   FCam.Url := Trim(EUrl.Text);
   FCam.UrlSub := Trim(EUrlSub.Text);
   if FCam.Name = '' then

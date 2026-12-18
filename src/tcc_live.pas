@@ -85,6 +85,8 @@ type
     procedure OpenFull;
     { thêm camera đã chuẩn bị sẵn (từ tScan) – mở hộp thoại để người dùng kiểm tra rồi lưu }
     procedure AddPrepared(const C: TCamera);
+    { kiểm thử (TCC_DLG=cam): Sửa camera đầu tiên, chưa có thì Thêm camera }
+    procedure TestEditFirst;
   end;
 
 implementation
@@ -234,7 +236,7 @@ begin
     Canvas.Font.Size := FS(9);
     Canvas.Font.Style := [fsBold];
     Canvas.Brush.Style := bsSolid;
-    Canvas.Brush.Color := HexToColor('#0F172A');
+    Canvas.Brush.Color := ClrMy;   // tên camera là dữ liệu cá nhân – nền xanh lá
     d := Types.Rect(r.Left, r.Top, Min(r.Right, r.Left + Canvas.TextWidth(camName) + S(20)), r.Top + Canvas.TextHeight('Ag') + S(8));
     Canvas.FillRect(d);
     Canvas.Font.Color := clWhite;
@@ -334,6 +336,8 @@ end;
 procedure TLiveView.LoadList;
 begin
   FCams := LoadCams;
+  if CamsLocked then
+    Info(_('Không mở được danh sách camera đã lưu: tệp được mã hóa trên máy khác hoặc khoá mã hóa (cam.key) đã mất. Tệp cũ được giữ lại; thêm lại camera để dùng tiếp.'));
   SetLength(FRec, Length(FCams));
   FPage := 0;
   Rebuild;
@@ -510,6 +514,17 @@ begin
     FPage := (Length(FCams) - 1) div (FCols * FCols);
     FSel := (Length(FCams) - 1) mod (FCols * FCols);
     Rebuild;
+  end;
+end;
+
+procedure TLiveView.TestEditFirst;
+begin
+  if Length(FCams) = 0 then
+    AddClick(nil)
+  else
+  begin
+    FSel := 0;
+    EditClick(nil);
   end;
 end;
 

@@ -109,6 +109,9 @@ function NewCamId: string;
 function CamsFile: string;
 function LoadCams: TCameras;
 procedure SaveCams(const A: TCameras);
+{ True nếu cameras.json có mà không giải mã được (máy khác / mất cam.key) – LoadCams trả danh sách rỗng; lần SaveCams sau
+  giữ lại tệp cũ thành cameras.json.locked-<thời gian> (không ghi đè mất dữ liệu) }
+function CamsLocked: Boolean;
 function CamIndexOf(const A: TCameras; const Id: string): Integer;
 { nhập danh sách: .m3u (#EXTINF tên + URL) · .csv (tên,url) · .tcc (JSON như cameras.json) · .xml xuất thiết bị Dahua
   (SmartPSS / DSS / KBiVMS) – trả về số camera thêm được; NoPass = số camera cần nhập lại mật khẩu }
@@ -711,9 +714,50 @@ begin
   {$ENDIF}
 end;
 
-function LoadCams: TCameras;
+var
+  GLocked: Boolean = False;
+
+function CamsLocked: Boolean;
 begin
-  Result := ParseCamsJson(ReadText(CamsFile));
+  Result := GLocked;
+end;
+
+{ cameras.json bản 2: { "app", "version": 2, "enc": "tc1:…" } – cả danh sách (tên, địa chỉ, tài khoản, mật khẩu) là dữ liệu cá nhân,
+  mã hóa toàn bộ; bên trong mật khẩu còn được mã hóa riêng lần nữa. Bản 1 (chỉ mã hóa mật khẩu) vẫn đọc được, lần lưu sau đổi sang bản 2. }
+function LoadCams: TCameras;
+var
+  txt, inner: string;
+  d: TJSONData;
+  enc: string;
+begin
+  GLocked := False;
+  txt := ReadText(CamsFile);
+  enc := '';
+  if Pos('"enc"', txt) > 0 then
+  begin
+    try
+      d := GetJSON(txt);
+      try
+        if d is TJSONObject then
+          enc := TJSONObject(d).Get('enc', '');
+      finally
+        d.Free;
+      end;
+    except
+      enc := '';
+    end;
+  end;
+  if enc <> '' then
+  begin
+    inner := Unprotect(enc);
+    if inner = '' then
+    begin
+      GLocked := True;
+      Exit(nil);
+    end;
+    txt := inner;
+  end;
+  Result := ParseCamsJson(txt);
 end;
 
 function CamsJson(const A: TCameras; WithPass: Boolean): string;
@@ -739,9 +783,22 @@ end;
 procedure SaveCams(const A: TCameras);
 var
   tmp: string;
+  root: TJSONObject;
 begin
+  // không giải mã được tệp cũ → giữ nguyên tệp đó (đổi tên), không ghi đè
+  if GLocked and FileExists(CamsFile) then
+    SysUtils.RenameFile(CamsFile, CamsFile + '.locked-' + FormatDateTime('yyyymmdd-hhnnss', Now));
+  GLocked := False;
   tmp := CamsFile + '.tmp';
-  WriteText(tmp, CamsJson(A, True));
+  root := TJSONObject.Create;
+  try
+    root.Add('app', 'tCamKit');
+    root.Add('version', 2);
+    root.Add('enc', Protect(CamsJson(A, True)));
+    WriteText(tmp, root.FormatJSON);
+  finally
+    root.Free;
+  end;
   if FileExists(CamsFile) then
     SysUtils.DeleteFile(CamsFile);
   SysUtils.RenameFile(tmp, CamsFile);

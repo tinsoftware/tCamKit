@@ -983,6 +983,13 @@ begin
   // kiểm thử / ảnh chụp: TCC_OPEN=tlive|tscan|trec|ttool mở sẵn chế độ đó
   if ModeOfKey(GetEnvironmentVariable('TCC_OPEN'), m) then
     OpenMode(m, '');
+  // kiểm thử / ảnh chụp: TCC_DLG=cam mở hộp thoại Sửa camera đầu tiên (hoặc Thêm camera nếu chưa có)
+  if GetEnvironmentVariable('TCC_DLG') = 'cam' then
+  begin
+    OpenMode(mdLive, '');
+    if ActiveView is TLiveView then
+      TLiveView(ActiveView).TestEditFirst;
+  end;
   // tKit Link: "tCamKit --mode tlive|tscan|trec|ttool" mở thẳng chế độ (cap "mode")
   for i := 1 to ArgCount - 1 do
     if (Arg(i) = '--mode') and ModeOfKey(Arg(i + 1), m) then

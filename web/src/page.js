@@ -3,6 +3,7 @@
 // Khuôn theo web/src/page.js của tVideoAuto (thanh đầu, sáng / tối, phông hệ sinh thái, JSON-LD, Hỏi đáp, khu vực chèn <!--z:…-->).
 import { ic } from './icons.js';
 import { BRANDS, buildUrl } from '../public/js/cam-core.js';
+import { CAM_FAQ, CAM_TIPS, CAM_LINES, affLinks } from './guides.js';
 
 export const SITE = 'https://tcamkit.tinsoftware.net';
 export const INTRO_URL = 'https://tinsoftware.net/app/tcamkit';
@@ -139,7 +140,32 @@ export const TOOLS = [
   },
 ];
 
-export const SLUGS = TOOLS.map((x) => x.slug);
+
+/** trang nội dung (không phải công cụ) – nội dung trong guides.js */
+export const PAGES = [
+  {
+    slug: 'meo-xem-camera', icon: 'circle-help', kind: 'faq',
+    vi: { name: 'Mẹo & hỏi đáp xem camera', title: 'Mẹo xem camera, hỏi đáp: xem camera trên máy tính, từ xa, camera mất kết nối | tCamKit',
+      desc: 'Hỏi đáp và thủ thuật xem camera giám sát: xem camera trên máy tính, xem nhiều hãng một màn hình, lấy IP camera, xem từ xa an toàn, camera giật / mất wifi, thẻ nhớ bao nhiêu GB, bảo mật camera.',
+      h1: 'Mẹo & hỏi đáp xem camera', lead: 'Những câu hỏi hay gặp khi xem camera Hikvision, Dahua, KBVision, Ezviz, Imou, Tapo… trên điện thoại và máy tính, cùng các mẹo để camera ổn định, an toàn.', tipsH: 'Thủ thuật nhanh' },
+    en: { name: 'Camera viewing tips & FAQ', title: 'Security camera tips & FAQ: view on PC, remote viewing, Wi-Fi drops | tCamKit',
+      desc: 'Answers and tips for viewing security cameras: on a computer, several brands on one screen, finding the camera IP, safe remote viewing, choppy video / Wi-Fi drops, memory card size, camera security.',
+      h1: 'Camera viewing tips & FAQ', lead: 'Common questions about viewing Hikvision, Dahua, Ezviz, Imou, Tapo… cameras on phones and computers, plus tips for stable, secure cameras.', tipsH: 'Quick tips' },
+  },
+  {
+    slug: 'goi-y-camera', icon: 'cctv', kind: 'products',
+    vi: { name: 'Gợi ý chọn camera', title: 'Nên mua camera nào? Gợi ý camera wifi, camera ngoài trời, bộ đầu ghi theo nhu cầu | tCamKit',
+      desc: 'Gợi ý chọn camera giám sát theo nhu cầu: camera wifi trong nhà xoay 360°, camera ngoài trời, bộ đầu ghi có dây, camera PoE, camera 4G / năng lượng mặt trời – kèm lưu ý xem được bằng RTSP / ONVIF.',
+      h1: 'Gợi ý chọn camera theo nhu cầu', lead: 'Chọn loại camera hợp với chỗ lắp và cách xem. Ưu tiên dòng có RTSP / ONVIF để xem chung mọi hãng trên một màn hình bằng tCamKit.',
+      buy: 'Xem giá', site: 'Trang hãng', forL: 'Hợp với', aff: 'Một số liên kết trên trang là liên kết tiếp thị: tinsoftware có thể nhận hoa hồng khi bạn mua qua liên kết, giá bạn trả không đổi.', neutral: 'Gợi ý theo loại camera và tính năng phổ biến, không phải bài đánh giá; tên dòng chỉ là ví dụ – kiểm tra thông số và chính sách bảo hành trước khi mua.' },
+    en: { name: 'Camera buying guide', title: 'Which security camera to buy? Indoor Wi-Fi, outdoor, NVR kits, PoE, 4G | tCamKit',
+      desc: 'Pick a security camera by need: indoor Wi-Fi pan / tilt, outdoor Wi-Fi, wired NVR kits, PoE IP cameras, 4G / solar – with notes on RTSP / ONVIF compatibility.',
+      h1: 'Camera buying guide by need', lead: 'Choose the camera type that fits the spot and how you watch. Prefer models with RTSP / ONVIF so every brand shows on one screen in tCamKit.',
+      buy: 'See price', site: 'Brand site', forL: 'Good for', aff: 'Some links on this page are affiliate links: tinsoftware may earn a commission if you buy through them, at no extra cost to you.', neutral: 'Suggestions by camera type and common features, not reviews; model names are examples – check specs and warranty before buying.' },
+  },
+];
+
+export const SLUGS = [...TOOLS.map((x) => x.slug), ...PAGES.map((x) => x.slug)];
 
 export const T = {
   vi: {
@@ -147,7 +173,7 @@ export const T = {
     title: 'tCamKit – Tạo link RTSP, tính ổ cứng camera, kiểm tra webcam & phần mềm xem camera mọi hãng | tinsoftware',
     desc: 'Công cụ camera miễn phí trên trình duyệt: tạo link RTSP Hikvision, Dahua, KBVision, Imou, Ezviz, Tapo…, tính dung lượng ổ cứng đầu ghi, kiểm tra webcam, chuyển danh sách camera SmartPSS. Tải tCamKit cho Windows: xem nhiều camera mọi hãng trên một lưới, dò camera ONVIF, ghi hình.',
     h1: 'Công cụ camera giám sát', lead: 'Công cụ chạy ngay trên trình duyệt, miễn phí, không gửi mật khẩu hay hình ảnh của bạn đi đâu. Cần xem nhiều camera mọi hãng trên một màn hình? Tải tCamKit bản máy tính.',
-    toolsH: 'Công cụ online', open: 'Mở công cụ', howH: 'Cách dùng', faqH: 'Câu hỏi thường gặp', brandsH: 'Đường dẫn RTSP theo hãng',
+    toolsH: 'Công cụ & hướng dẫn', open: 'Mở công cụ', howH: 'Cách dùng', faqH: 'Câu hỏi thường gặp', brandsH: 'Đường dẫn RTSP theo hãng',
     brandCols: ['Hãng', 'Luồng chính', 'Luồng phụ'],
     deskH: 'tCamKit bản máy tính (Windows, Linux)', deskBtn: 'Tải tCamKit miễn phí', deskNote: 'Windows 10/11 64-bit, chạy luôn không cần cài.', about: 'Giới thiệu tCamKit',
     desk: ['tLive – xem trực tiếp: camera Hikvision, Dahua, KBVision, Imou, Ezviz, Tapo, Uniview, Reolink, ONVIF trên một lưới 1 / 4 / 9 / 16 ô; chụp ảnh, ghi hình một chạm.', 'tScan – tìm camera: dò camera và đầu ghi trong mạng (ONVIF, cổng RTSP), đoán hãng, lấy đường dẫn luồng tự động.', 'tRec – ghi hình & xem lại: video MP4 theo camera, ngày giờ; cắt đoạn; mở video xuất từ đầu ghi.', 'tTool – tạo link RTSP, kiểm tra luồng (độ phân giải, FPS, chuẩn nén), tính ổ cứng ghi hình. Nhập danh sách thiết bị từ SmartPSS / DSS.'],
@@ -164,7 +190,7 @@ export const T = {
     title: 'tCamKit – RTSP URL generator, CCTV storage calculator, webcam test & multi-brand camera viewer | tinsoftware',
     desc: 'Free camera tools in your browser: RTSP URLs for Hikvision, Dahua, Reolink, Tapo, Uniview, Axis…, NVR storage calculator, webcam test, SmartPSS / DSS camera list converter. Get tCamKit for Windows: every camera brand on one grid, ONVIF discovery, recording.',
     h1: 'Security camera tools', lead: 'These tools run in your browser, free, and never send your passwords or images anywhere. Want every camera brand on one screen? Get tCamKit for desktop.',
-    toolsH: 'Online tools', open: 'Open tool', howH: 'How to use', faqH: 'FAQ', brandsH: 'RTSP URL by brand',
+    toolsH: 'Tools & guides', open: 'Open tool', howH: 'How to use', faqH: 'FAQ', brandsH: 'RTSP URL by brand',
     brandCols: ['Brand', 'Main stream', 'Sub stream'],
     deskH: 'tCamKit for desktop (Windows, Linux)', deskBtn: 'Download tCamKit free', deskNote: 'Windows 10/11 64-bit, portable – no installer.', about: 'About tCamKit',
     desk: ['tLive – live view: Hikvision, Dahua, Imou, Ezviz, Tapo, Uniview, Reolink, ONVIF cameras on one 1 / 4 / 9 / 16 grid; one-click snapshot and recording.', 'tScan – find cameras: ONVIF and RTSP-port discovery on your network, brand guess, automatic stream URLs.', 'tRec – recordings: MP4 per camera and date, trim, open NVR exports.', 'tTool – RTSP URL builder, stream check (resolution, FPS, codec), storage calculator. Imports SmartPSS / DSS device lists.'],
@@ -258,6 +284,7 @@ canvas.wave{width:100%;height:160px;border:1px solid var(--line);border-radius:1
 label.f.wide{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);margin:12px 0}.urlrow{display:flex;gap:8px}.urlrow input{flex:1;min-width:0;font-family:ui-monospace,Consolas,monospace;font-size:14px}
 .big{font-size:18px;font-weight:600;margin:10px 0}video.cam{width:100%;max-height:520px;background:#0f172a;border-radius:14px}
 .tbl{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted);font-weight:600}td code{font-size:13px;word-break:break-all}
+.tips{padding-left:22px}.tips li{margin:5px 0}.prods{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:14px}.prod{border:1px solid var(--line);border-radius:14px;padding:16px}.prod h3{display:flex;gap:8px;align-items:center;margin:0 0 4px;font-size:18px}.prod ul{padding-left:20px;margin:8px 0}.prod .ex{font-weight:600;margin:6px 0}.disc{border-top:1px solid var(--line);padding-top:10px}
 footer{max-width:1040px;margin:0 auto;padding:20px 18px 40px;color:var(--muted);font-size:14px}footer a{color:var(--muted)}.zone{margin:16px 0}`;
 
 /** khung công cụ: các ô có id cố định – public/js/<tool>.js gắn xử lý */
@@ -298,18 +325,33 @@ function brandTable(t) {
   return `<section class="box"><h2>${ic('cctv')}${esc(t.brandsH)}</h2><div class="tbl"><table><thead><tr>${t.brandCols.map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${BRANDS.map(row).join('')}</tbody></table></div></section>`;
 }
 
+/** Gợi ý chọn camera: thẻ theo loại; có link tiếp thị (Quản trị › basic.aff) thì nút Xem giá rel="sponsored", không thì trang chính thức của hãng */
+function productsBox(t, tt, aff) {
+  const anyAff = CAM_LINES.some((x) => aff[x.id]);
+  const card = (x) => {
+    const c = x[t.lang];
+    const btns = aff[x.id]
+      ? `<a class="btn pri" href="${esc(aff[x.id])}" rel="sponsored nofollow noopener" target="_blank">${ic('external-link')}<span>${esc(tt.buy)}</span></a>`
+      : x.official.map(([n, u]) => `<a class="btn" href="${esc(u)}" rel="nofollow noopener" target="_blank">${ic('external-link')}<span>${esc(n)}</span></a>`).join('');
+    return `<article class="prod" id="${x.id}"><h3>${ic(x.icon)}${esc(c.name)}</h3><p class="note">${esc(tt.forL)}: ${esc(c.for)}</p><ul>${c.pts.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>
+<p class="ex">${esc(x.brands)}</p><p class="note">${ic('shield-check')} ${esc(c.note)}</p><div class="row">${btns}</div></article>`;
+  };
+  return `<section class="box"><div class="prods">${CAM_LINES.map(card).join('')}</div>${anyAff ? `<p class="note disc">${esc(tt.aff)}</p>` : ''}<p class="note">${esc(tt.neutral)}</p></section>`;
+}
+
 /** lang: vi | en · slug: '' (trang chủ) hoặc một TOOLS[].slug */
-export function renderPage(lang, slug = '') {
+export function renderPage(lang, slug = '', basic = {}) {
   const t = T[lang] || T.vi;
   const tool = TOOLS.find((x) => x.slug === slug) || null;
-  const tt = tool ? tool[t.lang] : null;
+  const pg = PAGES.find((x) => x.slug === slug) || null;
+  const tt = tool ? tool[t.lang] : pg ? pg[t.lang] : null;
   const intro = t.lang === 'en' ? INTRO_URL_EN : INTRO_URL;
   const canon = abs(t.lang, slug);
   const home = pathOf(t.lang, '');
   const other = pathOf(t.lang === 'en' ? 'vi' : 'en', slug);
   const title = tt ? tt.title : t.title;
   const desc = tt ? tt.desc : t.desc;
-  const faq = tt ? [...tt.faq, ...t.faq.slice(1)] : t.faq;
+  const faq = pg ? (pg.kind === 'faq' ? CAM_FAQ[t.lang] : t.faq) : tt ? [...tt.faq, ...t.faq.slice(1)] : t.faq;
   const ld = [
     {
       '@context': 'https://schema.org', '@type': 'WebApplication', name: tt ? `tCamKit – ${tt.name}` : 'tCamKit Web', url: canon, description: desc,
@@ -318,24 +360,30 @@ export function renderPage(lang, slug = '') {
     },
     { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) },
   ];
-  if (tt) {
+  if (tool) {
     ld.push({ '@context': 'https://schema.org', '@type': 'HowTo', name: tt.h1, step: tt.steps.map((s, i) => ({ '@type': 'HowToStep', position: i + 1, text: s })) });
+    ld.push({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'tCamKit', item: abs(t.lang, '') }, { '@type': 'ListItem', position: 2, name: tt.name, item: canon }] });
+  } else if (pg) {
     ld.push({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
       { '@type': 'ListItem', position: 1, name: 'tCamKit', item: abs(t.lang, '') }, { '@type': 'ListItem', position: 2, name: tt.name, item: canon }] });
   } else {
     ld.push({ '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'tCamKit', operatingSystem: 'Windows 10, Windows 11, Linux',
       applicationCategory: 'UtilitiesApplication', downloadUrl: DOWNLOAD_URL, offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' } });
   }
-  const cards = TOOLS.map((x) => `<a class="card" href="${pathOf(t.lang, x.slug)}"${x.slug === slug ? ' aria-current="page"' : ''}><h3>${ic(x.icon)}${esc(x[t.lang].name)}</h3><p>${esc(x[t.lang].lead)}</p></a>`).join('');
+  const cards = [...TOOLS, ...PAGES].map((x) => `<a class="card" href="${pathOf(t.lang, x.slug)}"${x.slug === slug ? ' aria-current="page"' : ''}><h3>${ic(x.icon)}${esc(x[t.lang].name)}</h3><p>${esc(x[t.lang].lead)}</p></a>`).join('');
   const u = UI[t.lang];
-  const body = tt
+  const body = pg
+    ? `<nav class="crumb"><a href="${home}">tCamKit</a> › <span>${esc(tt.name)}</span></nav><h1>${esc(tt.h1)}</h1><p class="lead">${esc(tt.lead)}</p><!--z:top-->
+${pg.kind === 'faq' ? `<section class="box"><h2>${ic('wand-sparkles')}${esc(tt.tipsH)}</h2><ul class="tips">${CAM_TIPS[t.lang].map((x) => `<li>${esc(x)}</li>`).join('')}</ul></section>` : productsBox(t, tt, affLinks(basic))}<!--z:mid-->`
+    : tt
     ? `<nav class="crumb"><a href="${home}">tCamKit</a> › <span>${esc(tt.name)}</span></nav><h1>${esc(tt.h1)}</h1><p class="lead">${esc(tt.lead)}</p><!--z:top-->
 <section class="box tool" id="tool">${toolBox(tool, u)}</section>
 <p class="rights">${ic('shield-check')}<span>${esc(t.local)} ${esc(t.rights)}</span></p>
 <section class="box"><h2>${ic('circle-help')}${esc(t.howH)}</h2><ol class="steps">${tt.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></section>${tool.js === 'rtsp' ? brandTable(t) : ''}<!--z:mid-->`
     : `<h1><span class="app"><b>t</b>CamKit</span> • ${esc(t.h1)}</h1><p class="lead">${esc(t.lead)}</p><!--z:top-->
 <section class="box"><h2>${ic('layout-grid')}${esc(t.toolsH)}</h2><div class="grid">${cards}</div></section><!--z:mid-->`;
-  const cta = tt ? tt.cta : '';
+  const cta = tool ? tt.cta : '';
   return `<!doctype html>
 <html lang="${t.lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title><meta name="description" content="${esc(desc)}"><meta name="robots" content="index,follow,max-image-preview:large">
@@ -351,7 +399,7 @@ export function renderPage(lang, slug = '') {
 <nav class="eco-ics"><a class="eco-ic" href="${other}" hreflang="${t.lang === 'en' ? 'vi' : 'en'}" title="${esc(t.langBtn)}" aria-label="${esc(t.langBtn)}">${ic('languages')}</a><button class="eco-ic" id="th" type="button" title="${esc(t.theme)}" aria-label="${esc(t.theme)}">${ic('sun')}</button><a class="eco-ic" href="${intro}" title="${esc(t.about)}" aria-label="${esc(t.about)}">${ic('info')}</a></nav></header>
 <main>${body}
 ${tt ? `<section class="box"><h2>${ic('layout-grid')}${esc(t.toolsH)}</h2><div class="grid">${cards}</div></section>` : ''}
-<section class="box faq" id="faq"><h2>${ic('circle-help')}${esc(t.faqH)}</h2>${faq.map(([q, a], i) => `<details${i === 0 && tt ? ' open' : ''}><summary><span>${esc(q)}</span>${ic('chevron-down')}</summary><p>${esc(a)}</p></details>`).join('')}</section>
+<section class="box faq" id="faq"><h2>${ic('circle-help')}${esc(t.faqH)}</h2>${faq.map(([q, a], i) => `<details${(i === 0 && tt) || pg?.kind === 'faq' ? ' open' : ''}><summary><span>${esc(q)}</span>${ic('chevron-down')}</summary><p>${esc(a)}</p></details>`).join('')}</section>
 <section class="box desk"><h2>${ic('laptop')}${esc(t.deskH)}</h2>${cta ? `<p>${esc(cta)}</p>` : ''}<ul>${t.desk.map((x) => '<li>' + esc(x) + '</li>').join('')}</ul>
 <div class="row"><a class="btn pri" href="${DOWNLOAD_URL}" rel="noopener">${ic('download')}<span>${esc(t.deskBtn)}</span></a><a class="btn" href="${intro}">${ic('info')}<span>${esc(t.about)}</span></a><span class="note">${esc(t.deskNote)}</span></div></section><!--z:foot--></main>
 <footer><a href="https://tinsoftware.net">tinsoftware</a> · <a href="${home}">${esc(t.home)}</a> · <a href="/privacy">${esc(t.privacy)}</a> · <a href="/terms">${esc(t.terms)}</a></footer>

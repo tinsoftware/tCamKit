@@ -106,6 +106,14 @@ begin
   WriteLn(_('Mật khẩu camera lưu mã hóa trong thư mục dữ liệu, chỉ đọc được trên máy này.'));
 end;
 
+{ đọc danh sách; không giải mã được (máy khác / mất cam.key) thì báo – lần lưu sau giữ tệp cũ thành .locked-… }
+function LoadCamsCli: TCameras;
+begin
+  Result := LoadCams;
+  if CamsLocked then
+    WriteLn(StdErr, _('Không mở được danh sách camera đã lưu (mã hóa trên máy khác hoặc mất cam.key). Tệp cũ sẽ được giữ lại khi lưu.'));
+end;
+
 { camera theo tên / mã, hoặc tạo tạm từ URL }
 function FindCam(const Key: string; out C: TCamera): Boolean;
 var
@@ -122,7 +130,7 @@ begin
     C.Ch := 1;
     Exit(True);
   end;
-  a := LoadCams;
+  a := LoadCamsCli;
   for i := 0 to High(a) do
     if (a[i].Id = Key) or SameText(a[i].Name, Key) then
     begin
@@ -171,7 +179,7 @@ var
   a: TCameras;
   i: Integer;
 begin
-  a := LoadCams;
+  a := LoadCamsCli;
   if Flag('--json') then
   begin
     Write('[');
@@ -208,7 +216,7 @@ begin
   end;
   // không ghi --user: dùng tài khoản mặc định của hãng (như --rtsp-url) – có mật khẩu mà thiếu tài khoản thì đường dẫn mất mật khẩu
   c.User := Opt('--user', BRANDS[BrandIndex(c.Brand)].User);
-  a := LoadCams;
+  a := LoadCamsCli;
   SetLength(a, Length(a) + 1);
   a[High(a)] := c;
   SaveCams(a);
@@ -221,7 +229,7 @@ var
   a: TCameras;
   i, j: Integer;
 begin
-  a := LoadCams;
+  a := LoadCamsCli;
   for i := 0 to High(a) do
     if (a[i].Id = Pos1(1)) or SameText(a[i].Name, Pos1(1)) then
     begin
@@ -246,7 +254,7 @@ begin
     WriteLn(StdErr, _('Không có tệp: ') + Pos1(1));
     Exit(2);
   end;
-  a := LoadCams;
+  a := LoadCamsCli;
   n := ImportCamsEx(Pos1(1), a, np);
   if n = 0 then
   begin
@@ -264,7 +272,7 @@ function CmdExport: Integer;
 begin
   if Pos1(1) = '' then
     Exit(2);
-  ExportCams(LoadCams, Pos1(1));
+  ExportCams(LoadCamsCli, Pos1(1));
   WriteLn(Pos1(1));
   Result := 0;
 end;

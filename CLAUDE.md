@@ -21,10 +21,15 @@
   khoản; người dùng gõ lại mật khẩu). tScan chỉ đọc – không thử mật khẩu, không đổi cấu hình thiết bị. Nhắc người dùng chỉ xem camera
   mình sở hữu / được phép (`RightsNote`). **Không đưa dữ liệu thật** (tên thiết bị, IP, số sê-ri, tệp xuất của khách) vào repo, kiểm thử,
   ảnh chụp – dùng dữ liệu giả (192.168.1.64, 1A2B3C4PAZ00000…).
-- **Mật khẩu camera:** chỉ ở `DataDir/cameras.json`, mã hóa `tc1:` (`tcc_cams.Protect`): khoá = SHA-256("tCamKit-cam-v1" | `DataDir/cam.key`
-  (32 byte ngẫu nhiên, quyền 600) | `KitRawMachineId`), dòng khoá SHA-256(khoá | nonce | khối) XOR, kiểm toàn vẹn 16 byte. Chép sang máy
-  khác / mất `cam.key` → giải không được → để trống, app nhắc nhập lại. Xuất danh sách (.tcc / .m3u / `--export`) **không kèm mật khẩu**;
-  hiển thị luôn qua `MaskUrl`.
+- **Thông tin camera là dữ liệu cá nhân (đã chốt):** cả danh sách (tên, địa chỉ, tài khoản, mật khẩu) lưu `DataDir/cameras.json` bản 2
+  `{ "version": 2, "enc": "tc1:…" }` – mã hóa toàn bộ (`tcc_cams.Protect`, bên trong mật khẩu còn mã hóa riêng lần nữa). Khoá =
+  SHA-256("tCamKit-cam-v1" | `DataDir/cam.key` (32 byte ngẫu nhiên, quyền 600) | `KitRawMachineId`); dòng khoá SHA-256 XOR + kiểm toàn vẹn
+  16 byte. Không có tệp nào lưu chữ thường. Chép sang máy khác / mất `cam.key` → `CamsLocked`: danh sách rỗng + báo, lần lưu sau đổi tên
+  tệp cũ thành `.locked-…` (không ghi đè). **Mật khẩu chỉ ghi, không đọc lại được:** hộp thoại Sửa để trống ô mật khẩu (trống = giữ nguyên),
+  không có nút hiện mật khẩu, mọi chỗ hiển thị / dòng lệnh / nhật ký dùng `MaskUrl`, xuất danh sách không kèm mật khẩu; app chỉ giải mã trong
+  bộ nhớ lúc dựng đường dẫn để ffmpeg kết nối. Giới hạn đã biết: đường dẫn có mật khẩu nằm trong tham số dòng lệnh của tiến trình ffmpeg
+  (chỉ tài khoản Windows / người dùng đó và quản trị viên xem được). Giao diện tô dữ liệu cá nhân xanh lá (`ClrMy`): tên camera trên lưới,
+  ô tên / địa chỉ / tài khoản trong hộp thoại.
 - **Giấy phép:** ffmpeg / ffprobe / ffplay chạy như **chương trình riêng**, app tự tải về `tools/` (Linux: gói hệ thống) – không đóng gói,
   không liên kết vào exe.
 
@@ -48,7 +53,7 @@ Kế hoạch và lộ trình: `docs/prd.md`.
 | `tcc_kitlink` | tKit Link: `KitRegisterSelf('tcc', …, TCC_CAPS)`; **`tcc` chưa có trong `KIT_APPS`** (bản gốc tFolderAudit) → ghi danh / tìm app chưa chạy cho tới khi thêm dòng tCamKit ở bản gốc rồi chép `tkit_link.pas` + skill sang mọi app | không |
 | `tcc_view` | `TModeView` – khung chung mỗi chế độ: thanh nút (`FitButtonBar`), dòng trạng thái, một việc nền (`RunFF` / `RunWork`), `NeedFF` | có |
 | `tcc_live` | tLive – `TLiveGrid` (ô: ảnh giữ tỉ lệ, tên, trạng thái, REC, viền chọn), `TLiveView` (chỉ camera trang đang hiện mới kết nối; lưới > 1 ô dùng luồng phụ), chụp ảnh / ghi hình vào `DefaultOutputDir/<tên camera>` | có |
-| `tcc_camdlg` | hộp thoại Thêm / Sửa camera (Kiểm tra luồng, Lấy từ ONVIF – luồng nền + đồng hồ) | có |
+| `tcc_camdlg` | hộp thoại Thêm / Sửa camera (Kiểm tra luồng, Lấy từ ONVIF – luồng nền + đồng hồ); ô mật khẩu chỉ ghi (`FOldPass`) | có |
 | `tcc_scan` | tScan – dò, bảng kết quả, `OnAddCamera` → tLive `AddPrepared` | có |
 | `tcc_rec` | tRec – tệp đã ghi / chụp, xem (ffplay), cắt đoạn (`-c copy`), xoá | có |
 | `tcc_tool` | tTool – tạo đường dẫn RTSP + kiểm tra luồng; tính dung lượng ổ ghi | có |
@@ -67,6 +72,11 @@ Kế hoạch và lộ trình: `docs/prd.md`.
   `<script id="tcc-ui">`), `brandTable` (bảng đường dẫn RTSP mọi hãng – nội dung tĩnh cho SEO). `src/worker.js`: định tuyến, sitemap,
   robots, ads.txt, `/privacy` `/terms` → tinsoftware.net, `Permissions-Policy: camera=(self)` (Kiểm tra webcam). `src/basic.js`: quản trị
   từ tVietCalendar › Quản trị › tCamKit (`/api/site?id=tcc`).
+- Trang nội dung `PAGES` (nội dung ở `src/guides.js`): **Mẹo & hỏi đáp xem camera** (`/meo-xem-camera` – `CAM_FAQ`, `CAM_TIPS`, FAQPage) ·
+  **Gợi ý chọn camera** (`/goi-y-camera` – `CAM_LINES` theo loại, id cố định). Liên kết tiếp thị **không ghi trong mã**: lấy từ Quản trị
+  (tVietCalendar › Quản trị › tCamKit › Thiết lập → `basic.aff` = `{ "<id>": "https://…" }` hoặc `[{ id, url }]`, chỉ nhận https://) →
+  nút *Xem giá* `rel="sponsored nofollow"` + dòng công bố liên kết tiếp thị; chưa có link thì nút trỏ trang chính thức của hãng, không nhãn
+  tiếp thị. Nội dung trang là nội dung công khai – không đưa thông tin nội bộ (kế hoạch kinh doanh, dữ liệu khách) vào `guides.js`.
 - Công cụ: `public/js/rtsp.js` (`/tao-link-rtsp`), `storage.js` (`/tinh-o-cung-camera`), `webcam.js` (`/kiem-tra-webcam`), `list.js`
   (`/chuyen-danh-sach-camera`). **`cam-core.js` là bản JS của `tcc_cams.pas`** (mẫu hãng, `buildUrl`, `maskUrl`, công thức ổ cứng,
   đọc tệp xuất SmartPSS / DSS – không đọc mật khẩu) – **sửa một bên thì sửa cả hai**; kiểm thử `web/test` dùng đúng giá trị của
@@ -95,7 +105,7 @@ Kế hoạch và lộ trình: `docs/prd.md`.
 - Linux: `lazbuild --ws=gtk2 tcc.lpi`; dòng lệnh `fpc -O2 -dTCC_CONSOLE -Fusrc -FUlib/cli -FEbin tcccli.lpr` (đổi tên `bin/tcccli` → `tCamKit-cli`).
 - Luồng giả để thử (không cần camera): `ffmpeg -re -f lavfi -i testsrc2=s=960x540:r=15 -c:v libx264 -preset ultrafast -f mpegts -listen 1 http://127.0.0.1:8201/live.ts`
   (một kết nối mỗi lần chạy) rồi `tCamKit-cli --add Thu --url http://127.0.0.1:8201/live.ts`.
-- Ảnh giao diện: `TCC_DATA=<thư mục tạm> TCC_LANG=vi TCC_OPEN=tlive|tscan|trec|ttool xvfb-run ./bin/tCamKit` (mỗi lần một thư mục dữ liệu –
+- Ảnh giao diện: `TCC_DATA=<thư mục tạm> TCC_LANG=vi TCC_OPEN=tlive|tscan|trec|ttool xvfb-run ./bin/tCamKit` (`TCC_DLG=cam`: hộp thoại Sửa camera đầu tiên) (mỗi lần một thư mục dữ liệu –
   khoá một phiên). `TCC_DATA` cũng tắt tự kiểm tra cập nhật.
 - Giao diện: thử ở **1400×1000** và **1280×620**, cỡ 90–175% (tGKIT mục 1).
 - CI: `.github/workflows/build.yml` – assets, web, Linux (build + chạy thử CLI: URL theo hãng, so với web, nhập .xml giả, mã hóa mật khẩu,

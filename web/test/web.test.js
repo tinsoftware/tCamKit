@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../src/worker.js';
-import { SLUGS, SITE } from '../src/page.js';
+import { SLUGS, SITE, TOOLS, PAGES, renderPage } from '../src/page.js';
 import * as C from '../public/js/cam-core.js';
 
 const get = (path) => worker.fetch(new Request('https://tcamkit.tinsoftware.net' + path), {});
@@ -25,8 +25,8 @@ test('trang chủ vi / en: canonical, hreflang, liên kết mọi công cụ, n�
 
 test('trang công cụ: tiêu đề riêng, HowTo, nạp đúng file JS, chữ giao diện', async () => {
   const js = { 'tao-link-rtsp': 'rtsp', 'tinh-o-cung-camera': 'storage', 'kiem-tra-webcam': 'webcam', 'chuyen-danh-sach-camera': 'list' };
-  assert.deepEqual([...SLUGS].sort(), Object.keys(js).sort());
-  for (const s of SLUGS) {
+  assert.deepEqual(TOOLS.map((x) => x.slug).sort(), Object.keys(js).sort());
+  for (const s of Object.keys(js)) {
     for (const pre of ['', '/en']) {
       const r = await get(`${pre}/${s}`);
       assert.equal(r.status, 200, s);
@@ -99,4 +99,34 @@ test('chuyển danh sách: tệp xuất Dahua (mẫu giả), M3U, CSV – không
   const M = C.parseCamList('#EXTM3U\n#EXTINF:-1,Sân\nrtsp://u:p@10.1.1.1/live\n');
   assert.deepEqual([M[0].name, M[0].url, M[0].user], ['Sân', 'rtsp://10.1.1.1/live', 'u']);
   assert.equal(C.parseCamList('ten,url\nCửa,rtsp://10.0.0.2/s1\n')[0].name, 'Cửa');
+});
+
+test('trang Mẹo & hỏi đáp, Gợi ý chọn camera: FAQPage, không nạp JS công cụ', async () => {
+  for (const pg of PAGES) {
+    for (const pre of ['', '/en']) {
+      const r = await get(`${pre}/${pg.slug}`);
+      assert.equal(r.status, 200, pg.slug);
+      const h = await r.text();
+      assert.ok(h.includes(`<link rel="canonical" href="${SITE}${pre}/${pg.slug}">`));
+      assert.ok(h.includes('"@type":"BreadcrumbList"'));
+      assert.ok(!h.includes('type="module"'), 'trang nội dung không nạp công cụ');
+    }
+  }
+  const faq = await (await get('/meo-xem-camera')).text();
+  assert.ok(faq.includes('"@type":"FAQPage"') && faq.includes('Xem camera trên máy tính bằng cách nào?'));
+  assert.ok(faq.includes('Thủ thuật nhanh'));
+  const home = await (await get('/')).text();
+  for (const pg of PAGES) assert.ok(home.includes(`href="/${pg.slug}"`));
+});
+
+test('Gợi ý chọn camera: chưa cấu hình → chỉ trang hãng, không nhãn tiếp thị; có basic.aff → Xem giá rel=sponsored + công bố', () => {
+  const plain = renderPage('vi', 'goi-y-camera', {});
+  assert.ok(!plain.includes('sponsored') && !plain.includes('liên kết tiếp thị:'));
+  assert.ok(plain.includes('https://www.hikvision.com'));
+  const withAff = renderPage('vi', 'goi-y-camera', { aff: { 'nvr-kit': 'https://example.com/aff?x=1', 'indoor-ptz': 'javascript:alert(1)' } });
+  assert.ok(withAff.includes('href="https://example.com/aff?x=1" rel="sponsored nofollow noopener"'));
+  assert.ok(!withAff.includes('javascript:'), 'chỉ nhận https://');
+  assert.ok(withAff.includes('liên kết tiếp thị'));
+  const arr = renderPage('en', 'goi-y-camera', { aff: [{ id: 'poe-ip', url: 'https://example.com/p' }] });
+  assert.ok(arr.includes('See price') && arr.includes('affiliate links'));
 });

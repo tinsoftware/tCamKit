@@ -10,7 +10,8 @@
     "directory": "./public",
     "binding": "ASSETS",
     "run_worker_first": ["/", "/en", "/en/*", "/api/*", "/privacy", "/terms", "/sitemap.xml", "/robots.txt", "/ads.txt",
-      "/tao-link-rtsp", "/tinh-o-cung-camera", "/kiem-tra-webcam", "/chuyen-danh-sach-camera"]
+      "/tao-link-rtsp", "/tinh-o-cung-camera", "/kiem-tra-webcam", "/chuyen-danh-sach-camera",
+      "/meo-xem-camera", "/goi-y-camera"]
   },
   "observability": { "enabled": true }
 }

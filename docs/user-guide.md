@@ -54,8 +54,12 @@ Inside a mode, the **header** has buttons to jump to tLive, tScan, tRec, tTool �
 - Multi-tile grids use the **sub stream** (light) to spare the network and CPU; a 1-tile grid uses the **main stream** (sharp).
 - On disconnect the tile shows why (wrong password, wrong URL, camera off…) and **reconnects automatically**. With a wrong password it
   waits 60 seconds between tries so the camera does not lock the account.
-- **Passwords** are stored in `cameras.json` in the data folder, **encrypted with tCamKit's own scheme** (key bound to this install and
-  computer): copied to another computer they cannot be read – enter them again.
+- **Camera details are personal data:** the whole list (names, addresses, usernames, passwords) is **encrypted with tCamKit's own scheme**
+  (key bound to this install and computer) – nothing is stored in plain text; copied to another computer it cannot be read, the app keeps the
+  old file and asks you to add the cameras again.
+- **Saved passwords are never shown again**, not even inside the app: the Edit dialog leaves the password box empty (empty = keep, type to
+  replace), URLs always show as `admin:***@…`, exports and the command line never include passwords. Forgot it? Reset it on the camera.
+  Camera names, addresses and usernames (personal data) are shown in green.
 - **Import from SmartPSS / DSS (Dahua):** in that software choose *Devices › Export* to an `.xml` file and drop it on tCamKit.
   The app takes names, addresses and usernames; **passwords in that file are encrypted by the other software, so they are left empty** –
   select each tile, click **Edit** and enter the password (tCamKit re-encrypts it with its own scheme). Devices added by **serial number (P2P)**

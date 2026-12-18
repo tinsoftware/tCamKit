@@ -53,8 +53,11 @@ Khi đang ở một chế độ, **thanh đầu** có nút chuyển thẳng sang
 - Lưới nhiều ô dùng **luồng phụ** (nhẹ) cho đỡ tốn mạng và máy; lưới 1 ô dùng **luồng chính** (nét).
 - Mất kết nối: ô báo lý do (sai mật khẩu, sai đường dẫn, camera tắt…) và **tự nối lại**. Sai mật khẩu thì 60 giây mới thử lại –
   tránh camera khoá tài khoản.
-- **Mật khẩu** lưu trong `cameras.json` ở thư mục dữ liệu, **mã hóa theo cách riêng của tCamKit** (khoá gắn với bản cài và máy này):
-  chép tệp sang máy khác thì không đọc được – nhập lại mật khẩu.
+- **Thông tin camera là dữ liệu cá nhân:** cả danh sách (tên, địa chỉ, tài khoản, mật khẩu) được **mã hóa theo cách riêng của tCamKit**
+  (khoá gắn với bản cài và máy này) – không tệp nào lưu chữ thường; chép sang máy khác thì không đọc được, app giữ lại tệp cũ và nhắc thêm lại.
+- **Mật khẩu đã lưu không hiện lại ở bất cứ đâu**, kể cả trong app: hộp thoại Sửa để trống ô mật khẩu (để trống = giữ nguyên, gõ mới = thay),
+  đường dẫn luôn hiện dạng `admin:***@…`, xuất danh sách và dòng lệnh không bao giờ kèm mật khẩu. Quên mật khẩu thì đặt lại trên camera.
+  Tên camera, địa chỉ, tài khoản (dữ liệu cá nhân) hiện màu xanh lá.
 - **Nhập từ SmartPSS / DSS / KBiVMS (Dahua, KBVision):** trong phần mềm đó chọn *Thiết bị › Xuất* ra tệp `.xml`, rồi kéo thả vào tCamKit.
   App lấy tên, địa chỉ, tài khoản; **mật khẩu trong tệp đã bị phần mềm kia mã hóa nên để trống** – chọn từng ô, bấm **Sửa** và nhập
   lại mật khẩu (app mã hóa lại bằng cách riêng). Thiết bị thêm bằng **số sê-ri (P2P)** cần nhập địa chỉ IP trong mạng nội bộ.

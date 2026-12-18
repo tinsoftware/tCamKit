@@ -143,7 +143,7 @@ const
 var
   UiZoom: Integer = UI_ZOOM_DEFAULT;   // cỡ chữ & giao diện (%) – đặt trước khi dựng cửa sổ
   ClrNavy, ClrNavy2, ClrInk, ClrText, ClrMuted, ClrLine, ClrSoft, ClrPrimary, ClrWarn, ClrDanger, ClrOk,
-  ClrTDark, ClrBlue, ClrBg, ClrAccentFile: TColor;
+  ClrTDark, ClrBlue, ClrBg, ClrAccentFile, ClrMy: TColor;
 
 implementation
 
@@ -1024,6 +1024,7 @@ initialization
   ClrBlue := HexToColor(HexBlue);
   ClrBg := HexToColor('#F8FAFC');
   ClrAccentFile := HexToColor('#64748B');
+  ClrMy := HexToColor(HexMy);   // dữ liệu cá nhân – xanh lá
 
 finalization
   GIconCache.Free;

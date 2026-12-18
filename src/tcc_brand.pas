@@ -31,7 +31,7 @@ const
   Developer    = 'tinsoftware';
   DeveloperUrl = 'https://tinsoftware.net';
   DeveloperEmail = 'tinsoftware89@gmail.com';
-  PrivacyNote  = 'tCamKit kết nối thẳng từ máy này tới camera. Hình ảnh, video ghi, danh sách camera và mật khẩu không được gửi về tinsoftware.';
+  PrivacyNote  = 'tCamKit kết nối thẳng từ máy này tới camera. Danh sách camera và mật khẩu được mã hóa trên máy này, mật khẩu không hiện lại kể cả trong app; không gì được gửi về tinsoftware.';
   RightsNote   = 'Chỉ xem và ghi hình camera bạn sở hữu hoặc được phép truy cập. Ghi hình nơi có người khác cần tuân thủ quy định về bảo vệ dữ liệu cá nhân.';
 
   { Bộ màu nhận diện (hex) }

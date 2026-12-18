@@ -3,7 +3,7 @@
 const
   EMB_LANGS = 'en';
 
-  EMB_EN: array[0..807] of string = (
+  EMB_EN: array[0..813] of string = (
     '  (portable – cạnh file exe)',
     '  (portable – next to the exe)',
     '% thời gian có ghi',
@@ -314,6 +314,10 @@ const
     'Could not grab the frame.',
     'Không mở được %s (%s).',
     'Could not open %s (%s).',
+    'Không mở được danh sách camera đã lưu (mã hóa trên máy khác hoặc mất cam.key). Tệp cũ sẽ được giữ lại khi lưu.',
+    'Cannot open the saved camera list (encrypted on another computer or cam.key is missing). The old file will be kept when saving.',
+    'Không mở được danh sách camera đã lưu: tệp được mã hóa trên máy khác hoặc khoá mã hóa (cam.key) đã mất. Tệp cũ được giữ lại; thêm lại camera để dùng tiếp.',
+    'Cannot open the saved camera list: it was encrypted on another computer or the encryption key (cam.key) is missing. The old file is kept; add the cameras again to continue.',
     'Không phải mã kích hoạt %s (phải bắt đầu bằng %s hoặc mã trọn bộ tKit %s).',
     'This is not a %s activation key (it must start with %s or, for a tKit Suite key, %s).',
     'Không phải mã kích hoạt %s (phải bắt đầu bằng %s1- hoặc TKS1-).',
@@ -666,8 +670,8 @@ const
     'tCamKit uses open-source tools that run on this computer. It downloads ffmpeg (camera streams, snapshots, recording) the first time it is needed.',
     'tCamKit dùng ffmpeg để đọc luồng camera, chụp ảnh và ghi hình. Máy này chưa có – tải về ngay (khoảng 130 MB, một lần)?',
     'tCamKit uses ffmpeg to read camera streams, take snapshots and record. It is not on this computer – download it now (about 130 MB, once)?',
-    'tCamKit kết nối thẳng từ máy này tới camera. Hình ảnh, video ghi, danh sách camera và mật khẩu không được gửi về tinsoftware.',
-    'tCamKit connects straight from this computer to your cameras. Images, recordings, camera lists and passwords are never sent to tinsoftware.',
+    'tCamKit kết nối thẳng từ máy này tới camera. Danh sách camera và mật khẩu được mã hóa trên máy này, mật khẩu không hiện lại kể cả trong app; không gì được gửi về tinsoftware.',
+    'tCamKit connects straight from this computer to your cameras. The camera list and passwords are encrypted on this computer, passwords are never shown again even inside the app; nothing is sent to tins''oftware.',
     'tCamKit đang chạy.',
     'tCamKit is already running.',
     'tCamKit – Xem, tìm, ghi hình camera mọi hãng trên một màn hình',
@@ -756,6 +760,8 @@ const
     'Pro activated for %s. Thank you for supporting tinsoftware!',
     'Đã kích hoạt online cho máy này.',
     'Activated online for this computer.',
+    'Đã lưu mật khẩu (mã hóa, không hiện lại). Để trống để giữ nguyên, gõ mới để thay.',
+    'Password saved (encrypted, never shown). Leave empty to keep it, type a new one to replace it.',
     'Đã lấy %d luồng từ ONVIF.',
     'Got %d streams from ONVIF.',
     'Đã mở bằng %s. Các file không hợp chế độ này được bỏ qua:',
