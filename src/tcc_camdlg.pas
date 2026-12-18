@@ -27,6 +27,12 @@ type
     Streams: TOnvifStreams;
     OnvifErr: string;
     Done: Boolean;
+    // dò kênh (MaxCh > 0)
+    Cam: TCamera;
+    MaxCh, Prog: Integer;
+    Cancel: Boolean;
+    Found: TChanFound;
+    function UrlOf(Ch: Integer): string;
   protected
     procedure Execute; override;
   end;
@@ -36,10 +42,10 @@ type
     FCam: TCamera;
     FHd: TTccHeader;
     FFoot, FBody: TPanel;
-    EName, EHost, EPort, ECh, EUser, EPass, EUrl, EUrlSub: TEdit;
+    EName, EHost, EPort, ECh, EChans, EUser, EPass, EUrl, EUrlSub: TEdit;
     CBrand: TTccCombo;
     LNote, LUrl, LTest, LUrlCap, LUrlSubCap: TLabel;
-    BTest, BOnvif, BSave, BCancel: TTccButton;
+    BTest, BOnvif, BDetect, BSave, BCancel: TTccButton;
     FThread: TProbeThread;
     FOldPass: string;
     LPassHint: TLabel;
@@ -50,6 +56,7 @@ type
     procedure BrandChanged(Sender: TObject);
     procedure TestClick(Sender: TObject);
     procedure OnvifClick(Sender: TObject);
+    procedure DetectClick(Sender: TObject);
     procedure SaveClick(Sender: TObject);
     procedure CancelClick(Sender: TObject);
     procedure Tick(Sender: TObject);
@@ -62,12 +69,19 @@ type
     property Cam: TCamera read FCam;
   end;
 
+function TProbeThread.UrlOf(Ch: Integer): string;
+begin
+  Result := StreamUrlCh(Cam, Ch, False);
+end;
+
 procedure TProbeThread.Execute;
 var
   e: string;
 begin
   try
-    if XAddr <> '' then
+    if MaxCh > 0 then
+      Found := DetectChannels(@UrlOf, MaxCh, Prog, Cancel)
+    else if XAddr <> '' then
     begin
       if not OnvifStreams(XAddr, User, Pass, Streams, e) then
         OnvifErr := e;
@@ -163,8 +177,11 @@ begin
   CBrand.DropDownCount := 18;
   FY := FY + S(66);
   EHost := Field(_('Địa chỉ IP / tên miền'), S(24), half, FY);
-  EPort := Field(_('Cổng RTSP'), x2, (half - S(12)) div 2, FY);
-  ECh := Field(_('Kênh'), x2 + (half - S(12)) div 2 + S(12), (half - S(12)) div 2, FY);
+  EPort := Field(_('Cổng RTSP'), x2, (half - S(24)) div 3, FY);
+  ECh := Field(_('Kênh'), x2 + (half - S(24)) div 3 + S(12), (half - S(24)) div 3, FY);
+  EChans := Field(_('Số kênh'), x2 + 2 * ((half - S(24)) div 3 + S(12)), (half - S(24)) div 3, FY);
+  EChans.Hint := _('Đầu ghi: số kênh (4, 8, 16, 32…) – mỗi kênh một ô trên lưới. Camera lẻ: để 1.');
+  EChans.ShowHint := True;
   FY := FY + S(66);
   EUser := Field(_('Tài khoản'), S(24), half, FY);
   EPass := Field(_('Mật khẩu'), x2, half, FY);
@@ -204,6 +221,16 @@ begin
   BOnvif.FitWidth;
   BOnvif.SetBounds(BTest.Left + BTest.Width + S(10), S(12), BOnvif.Width, S(36));
   BOnvif.OnClick := @OnvifClick;
+  BDetect := TTccButton.Create(Self);
+  BDetect.Parent := FFoot;
+  BDetect.Caption := _('Dò kênh');
+  BDetect.Icon := 'scan-search';
+  BDetect.Kind := bkLight;
+  BDetect.FitWidth;
+  BDetect.SetBounds(BOnvif.Left + BOnvif.Width + S(10), S(12), BDetect.Width, S(36));
+  BDetect.Hint := _('Thử từng kênh của đầu ghi (tối đa 32) để biết kênh nào có hình');
+  BDetect.ShowHint := True;
+  BDetect.OnClick := @DetectClick;
   BCancel := TTccButton.Create(Self);
   BCancel.Parent := FFoot;
   BCancel.Caption := _('Hủy');
@@ -234,6 +261,7 @@ begin
   EHost.Text := C.Host;
   EPort.Text := IntToStr(C.Port);
   ECh.Text := IntToStr(Max(1, C.Ch));
+  EChans.Text := IntToStr(Max(1, C.Chans));
   EUser.Text := C.User;
   // mật khẩu đã lưu không bao giờ hiện lại (kể cả trong app): ô để trống, để trống khi lưu = giữ mật khẩu cũ
   EPass.Text := '';
@@ -265,6 +293,7 @@ destructor TCamDlg.Destroy;
 begin
   if FThread <> nil then
   begin
+    FThread.Cancel := True;
     FThread.WaitFor;
     FreeAndNil(FThread);
   end;
@@ -302,6 +331,10 @@ begin
   FCam.Host := Trim(EHost.Text);
   FCam.Port := StrToIntDef(Trim(EPort.Text), 0);
   FCam.Ch := Max(1, StrToIntDef(Trim(ECh.Text), 1));
+  FCam.Chans := Max(0, Min(MAX_CHANS, StrToIntDef(Trim(EChans.Text), 1)));
+  if FCam.Chans <= 1 then
+    FCam.Chans := 0;
+  ECh.Enabled := FCam.Chans <= 1;
   FCam.User := Trim(EUser.Text);
   if EPass.Text <> '' then
     FCam.Pass := EPass.Text
@@ -378,20 +411,75 @@ begin
   FTimer.Enabled := True;
 end;
 
+procedure TCamDlg.DetectClick(Sender: TObject);
+begin
+  if FThread <> nil then
+    Exit;
+  ReadBack;
+  if (FCam.Host = '') or (BrandIndex(FCam.Brand) < 0) or (BRANDS[BrandIndex(FCam.Brand)].Main = '') then
+  begin
+    LTest.Font.Color := ClrDanger;
+    LTest.Caption := _('Dò kênh cần hãng có mẫu đường dẫn (Hikvision, Dahua, KBVision, Uniview…) và địa chỉ IP.');
+    Exit;
+  end;
+  FThread := TProbeThread.Create(True);
+  FThread.Cam := FCam;
+  FThread.MaxCh := Max(4, Min(32, Max(FCam.Chans, StrToIntDef(Trim(EChans.Text), 16))));
+  if FThread.MaxCh < 16 then
+    FThread.MaxCh := 16;
+  FThread.Start;
+  LTest.Font.Color := ClrText;
+  LTest.Caption := Format(_('Đang dò %d kênh…'), [FThread.MaxCh]);
+  FTimer.Enabled := True;
+end;
+
 procedure TCamDlg.Tick(Sender: TObject);
 var
   t: TProbeThread;
   sch, u, p, h, path: string;
-  port: Integer;
+  port, i, last, n: Integer;
 begin
-  if (FThread = nil) or not FThread.Done then
+  if FThread = nil then
     Exit;
+  if not FThread.Done then
+  begin
+    if FThread.MaxCh > 0 then
+      LTest.Caption := Format(_('Đang dò %d kênh… %d%%'), [FThread.MaxCh, FThread.Prog]);
+    Exit;
+  end;
   FTimer.Enabled := False;
   t := FThread;
   t.WaitFor;
   FThread := nil;
   try
-    if t.XAddr <> '' then
+    if t.MaxCh > 0 then
+    begin
+      last := 0;
+      n := 0;
+      for i := 0 to High(t.Found) do
+        if t.Found[i] then
+        begin
+          last := i + 1;
+          Inc(n);
+        end;
+      if last = 0 then
+      begin
+        LTest.Font.Color := ClrDanger;
+        LTest.Caption := _('Không kênh nào trả về hình (kiểm tra tài khoản, mật khẩu, RTSP).');
+      end
+      else
+      begin
+        EChans.Text := IntToStr(last);
+        FCam.ChHide := nil;
+        for i := 0 to last - 1 do
+          if not t.Found[i] then
+            SetChanHidden(FCam, i + 1, True);
+        LTest.Font.Color := ClrOk;
+        LTest.Caption := Format(_('Tìm thấy %d kênh có hình (kênh cao nhất: %d). Kênh không có hình được ẩn khỏi lưới.'), [n, last]);
+        Changed(nil);
+      end;
+    end
+    else if t.XAddr <> '' then
     begin
       if Length(t.Streams) = 0 then
       begin

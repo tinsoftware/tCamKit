@@ -1,7 +1,11 @@
-{ tCamKit – tLive: xem trực tiếp nhiều camera trên một lưới (1 / 4 / 9 / 16 ô, chia trang).
-  Mỗi ô một TCamStream (ffmpeg → MJPEG, luồng phụ khi lưới nhiều ô, luồng chính khi 1 ô); chỉ camera đang hiện mới kết nối.
-  Bấm chọn ô · bấm đúp / Enter xem toàn màn hình (ffplay) · Chụp ảnh (luồng chính, độ phân giải gốc) · Ghi hình (MP4 15 phút
-  một tệp vào <Video>/tCamKit/<tên camera>). Danh sách camera: DataDir/cameras.json (tcc_cams). }
+{ tCamKit – tLive: xem trực tiếp theo bố cục phần mềm CCTV.
+  - Trái: cây thiết bị (Tất cả thiết bị › đầu ghi / camera › kênh) + nút Thêm · Sửa · Xóa · Nhập · Xuất; kéo thả thiết bị để sắp xếp
+    (hoặc menu Lên / Xuống); chuột phải: xem tất cả kênh, chọn kênh hiển thị, dò kênh, đổi tên / ẩn kênh, ghi hình cả đầu ghi…
+  - Giữa: lưới kênh của thiết bị đang chọn (hoặc mọi thiết bị) – Tự động / 1 / 4 / 9 / 16 / 25 / 36 ô, chia trang; bấm đúp (Enter)
+    phóng to một ô trong lưới; chuột phải ô: toàn màn hình, luồng chính / phụ, chụp ảnh, ghi hình, xem lại / tải đoạn ghi trên đầu ghi,
+    thông tin luồng, kết nối lại, đổi tên / ẩn kênh, sao chép đường dẫn (không mật khẩu), sửa thiết bị, trang quản trị.
+  Mỗi ô một TCamStream (ffmpeg → MJPEG); chỉ kênh đang hiện mới kết nối; đổi lưới / trang thì giữ luồng trùng đường dẫn (không nối lại).
+  Thiết bị, kênh là dữ liệu cá nhân – chữ xanh lá (tGKIT / TS-SKILL). }
 unit tcc_live;
 
 {$mode objfpc}{$H+}
@@ -9,13 +13,18 @@ unit tcc_live;
 interface
 
 uses
-  Classes, SysUtils, Math, Controls, Graphics, ExtCtrls, StdCtrls, Forms, Dialogs, LCLType, Menus, Types,
+  Classes, SysUtils, Math, Controls, Graphics, ExtCtrls, StdCtrls, ComCtrls, Forms, Dialogs, LCLType, Menus, Types,
   tcc_ui, tcc_menu, tcc_modes, tcc_view, tcc_cams, tcc_stream;
 
 type
+  TSlot = record
+    Cam, Ch: Integer;      // chỉ số trong FCams, số kênh thật
+  end;
+
   TTile = record
-    Cam: Integer;          // chỉ số trong FCams, -1 = ô trống
+    Slot: Integer;         // chỉ số trong FSlots, -1 = ô trống
     Stream: TCamStream;
+    Url: string;
     Seq: Integer;
     Bmp: TBitmap;
     FrameW, FrameH: Integer;
@@ -23,7 +32,7 @@ type
 
   TLiveView = class;
 
-  { TLiveGrid – vẽ các ô camera }
+  { TLiveGrid – vẽ các ô kênh }
   TLiveGrid = class(TCustomControl)
   private
     FView: TLiveView;
@@ -39,27 +48,68 @@ type
   TLiveView = class(TModeView)
   private
     FCams: TCameras;
+    FSlots: array of TSlot;    // kênh của chế độ xem hiện tại (đã bỏ kênh ẩn)
     FTiles: array of TTile;
     FGrid: TLiveGrid;
-    FCols: Integer;            // 1, 2, 3, 4
+    FTree: TTreeView;
+    FLeft: TPanel;
+    FIcons: TImageList;
+    FViewCam: Integer;         // -1 = tất cả thiết bị
+    FColsSet: Integer;         // 0 = tự động
+    FCols: Integer;
     FPage: Integer;
     FSel: Integer;             // ô đang chọn
-    FRec: array of TCamRecorder;   // theo chỉ số camera
+    FSolo: Integer;            // slot đang phóng to trong lưới, -1 = không
+    FMainOn: TStringList;      // "camId#ch" ô được bật luồng chính
+    FRecs: TStringList;        // "camId#ch" → TCamRecorder
     FTimer: TTimer;
-    FGridMenu: TTccPopup;
-    FSnapUrl, FSnapFile, FSnapErr: string;
-    BtnRec, BtnPrev, BtnNext: TTccButton;
+    FGridMenu, FTileMenu, FTreeMenu: TTccPopup;
+    FMenuSlot: Integer;
+    FMenuCam, FMenuCh: Integer;
+    FSnapUrl, FSnapFile, FSnapErr, FInfoUrl, FInfoText: string;
+    FCutUrl, FCutFile: string;
+    FCutSec: Integer;
+    FDetCam: TCamera;
+    FDetIdx, FDetProg: Integer;
+    FDetFound: TChanFound;
+    FDetCancel, FLoading: Boolean;
+    BtnRec, BtnPrev, BtnNext, BtnGrid: TTccButton;
     procedure LoadList;
+    procedure FillTree;
+    procedure BuildSlots;
     procedure Rebuild;
     procedure StopAll;
     procedure Tick(Sender: TObject);
-    function SelCam: Integer;
     function PageCount: Integer;
+    function PerPage: Integer;
     function OutRoot: string;
-    function CamBlocked(const C: TCamera): string;
+    function SlotKey(const Sl: TSlot): string;
+    function SlotTitle(const Sl: TSlot; WithDevice: Boolean): string;
+    function SlotDir(const Sl: TSlot): string;
+    function SelSlot(out Sl: TSlot): Boolean;
+    function RecOf(const Sl: TSlot): TCamRecorder;
+    function TileOfSlot(SlotIdx: Integer): Integer;
+    function NodeCam(N: TTreeNode; out Ch: Integer): Integer;
+    procedure SaveList;
+    procedure ShowDevice(CamIdx: Integer);
+    procedure FocusChannel(CamIdx, Ch: Integer; Solo: Boolean);
+    // thanh nút trái
+    function LeftBtn(const Hint_, AIcon: string; X: Integer; Ev: TNotifyEvent): TTccButton;
     procedure AddClick(Sender: TObject);
     procedure EditClick(Sender: TObject);
     procedure DelClick(Sender: TObject);
+    procedure ImportClick(Sender: TObject);
+    procedure ExportClick(Sender: TObject);
+    // cây
+    procedure TreeClick(Sender: TObject);
+    procedure TreeDbl(Sender: TObject);
+    procedure TreeDragOver(Sender, Source: TObject; X, Y: Integer; State: TDragState; var Accept: Boolean);
+    procedure TreeDragDrop(Sender, Source: TObject; X, Y: Integer);
+    procedure TreeMouseUp(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+    procedure TreeDraw(Sender: TCustomTreeView; Node: TTreeNode; State: TCustomDrawState; Stage: TCustomDrawStage;
+      var PaintImages, DefaultDraw: Boolean);
+    procedure MoveDevice(From, ToIdx: Integer);
+    // thanh nút trên
     procedure GridClick(Sender: TObject);
     procedure GridPick(Sender: TObject);
     procedure PrevClick(Sender: TObject);
@@ -67,11 +117,27 @@ type
     procedure SnapClick(Sender: TObject);
     procedure RecClick(Sender: TObject);
     procedure FullClick(Sender: TObject);
-    procedure ImportClick(Sender: TObject);
-    procedure ExportClick(Sender: TObject);
+    procedure PlaybackClick(Sender: TObject);
     procedure FolderClick(Sender: TObject);
+    // menu chuột phải
+    procedure TileMenuPick(Sender: TObject);
+    procedure TreeMenuPick(Sender: TObject);
+    procedure DoTileAction(Act: Integer);
+    procedure DoDeviceAction(Act: Integer);
+    procedure ToggleRec(const Sl: TSlot);
+    procedure Playback(const Sl: TSlot; SaveToFile: Boolean);
+    procedure RenameChannel(CamIdx, Ch: Integer);
+    procedure PickChannels(CamIdx: Integer);
+    procedure StartDetect(CamIdx: Integer);
+    function DetUrl(Ch: Integer): string;
+    procedure WorkDetect;
+    procedure DetectDone(Ok: Boolean; const Err: string);
     procedure WorkSnap;
     procedure SnapDone(Ok: Boolean; const Err: string);
+    procedure WorkInfo;
+    procedure InfoDone(Ok: Boolean; const Err: string);
+    procedure WorkCut;
+    procedure CutDone(Ok: Boolean; const Err: string);
     procedure StartLive(Sender: TObject);
     procedure UpdateButtons;
     procedure ImportFile(const FN: string);
@@ -82,8 +148,10 @@ type
     function HandleKey(Key: Word; Shift: TShiftState): Boolean; override;
     function CanLeave: Boolean; override;
     procedure SelectTile(I: Integer);
+    procedure ToggleSolo;
     procedure OpenFull;
-    { thêm camera đã chuẩn bị sẵn (từ tScan) – mở hộp thoại để người dùng kiểm tra rồi lưu }
+    procedure TileMenu(I: Integer; X, Y: Integer);
+    { thêm camera đã chuẩn bị sẵn (từ tScan / tTool) – mở hộp thoại để người dùng kiểm tra rồi lưu }
     procedure AddPrepared(const C: TCamera);
     { kiểm thử (TCC_DLG=cam): Sửa camera đầu tiên, chưa có thì Thêm camera }
     procedure TestEditFirst;
@@ -92,10 +160,18 @@ type
 implementation
 
 uses
-  StrUtils, tcc_brand, tcc_i18n, tcc_sys, tcc_tools, tcc_camdlg, tcc_recent;
+  StrUtils, DateUtils, Clipbrd, CheckLst, tcc_brand, tcc_i18n, tcc_sys, tcc_tools, tcc_camdlg, tcc_recent, tcc_media;
 
 const
-  GRID_COLS: array[0..3] of Integer = (1, 2, 3, 4);
+  GRID_OPTS: array[0..6] of Integer = (0, 1, 2, 3, 4, 5, 6);   // 0 = tự động
+  AUTO_MAX_COLS = 4;                                            // tự động tối đa 16 ô / trang
+
+  // hành động menu ô (Tag)
+  TA_FULL = 1; TA_SOLO = 2; TA_MAIN = 3; TA_SNAP = 4; TA_REC = 5; TA_PLAY = 6; TA_CUT = 7; TA_DIR = 8; TA_INFO = 9;
+  TA_RECON = 10; TA_RENAME = 11; TA_HIDE = 12; TA_COPY = 13; TA_EDIT = 14; TA_WEB = 15;
+  // hành động menu cây
+  DA_VIEW = 1; DA_PICK = 2; DA_DETECT = 3; DA_RENAME = 4; DA_HIDE = 5; DA_EDIT = 6; DA_DEL = 7; DA_RECON = 8;
+  DA_WEB = 9; DA_RECALL = 10; DA_STOPALL = 11; DA_UP = 12; DA_DOWN = 13; DA_SHOW = 14;
 
 { ───────── TLiveGrid ───────── }
 
@@ -103,8 +179,8 @@ function TLiveGrid.TileRect(I: Integer): TRect;
 var
   c, w, h, gap: Integer;
 begin
-  c := FView.FCols;
-  gap := S(4);
+  c := Max(1, FView.FCols);
+  gap := S(3);
   w := (ClientWidth - gap * (c + 1)) div c;
   h := (ClientHeight - gap * (c + 1)) div c;
   Result := Types.Rect(gap + (I mod c) * (w + gap), gap + (I div c) * (h + gap), 0, 0);
@@ -123,51 +199,69 @@ begin
 end;
 
 procedure TLiveGrid.MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+var
+  i: Integer;
+  p: TPoint;
 begin
   inherited MouseDown(Button, Shift, X, Y);
-  SetFocus;
-  FView.SelectTile(TileAt(X, Y));
+  if CanFocus then
+    SetFocus;
+  i := TileAt(X, Y);
+  FView.SelectTile(i);
+  if (Button = mbRight) and (i >= 0) then
+  begin
+    p := ClientToScreen(Types.Point(X, Y));
+    FView.TileMenu(i, p.X, p.Y);
+  end;
 end;
 
 procedure TLiveGrid.DblClick;
 begin
   inherited DblClick;
-  FView.OpenFull;
+  FView.ToggleSolo;
 end;
 
 procedure TLiveGrid.Paint;
 var
-  i, ci, tw, th, dw, dh: Integer;
+  i, tw, th, dw, dh: Integer;
   r, d: TRect;
   t: TTile;
+  sl: TSlot;
   c: TCamera;
-  msg, camName: string;
+  msg, title: string;
   st: TStreamState;
   ts: TTextStyle;
+  rec: TCamRecorder;
 begin
   Canvas.Brush.Color := HexToColor('#0B1220');
   Canvas.FillRect(ClientRect);
-  if Length(FView.FCams) = 0 then
+  if Length(FView.FSlots) = 0 then
   begin
-    Canvas.Font.Name := UIFontHead;
-    Canvas.Font.Size := FS(14);
-    Canvas.Font.Style := [fsBold];
-    Canvas.Font.Color := clWhite;
     ts := Canvas.TextStyle;
     ts.Alignment := taCenter;
     ts.Layout := tlCenter;
     ts.Wordbreak := True;
     ts.SingleLine := False;
-    r := Types.Rect(S(40), 0, ClientWidth - S(40), ClientHeight div 2);
     Canvas.Brush.Style := bsClear;
-    Canvas.TextRect(r, r.Left, r.Top, _('Chưa có camera nào'), ts);
+    Canvas.Font.Name := UIFontHead;
+    Canvas.Font.Size := FS(14);
+    Canvas.Font.Style := [fsBold];
+    Canvas.Font.Color := clWhite;
+    r := Types.Rect(S(40), 0, ClientWidth - S(40), ClientHeight div 2);
+    if Length(FView.FCams) = 0 then
+      Canvas.TextRect(r, r.Left, r.Top, _('Chưa có camera nào'), ts)
+    else
+      Canvas.TextRect(r, r.Left, r.Top, _('Không có kênh nào để hiện'), ts);
     Canvas.Font.Name := UIFontBody;
     Canvas.Font.Style := [];
     Canvas.Font.Size := FS(10);
     Canvas.Font.Color := HexToColor('#94A3B8');
-    r := Types.Rect(S(40), ClientHeight div 2 - S(10), ClientWidth - S(40), ClientHeight div 2 + S(80));
+    r := Types.Rect(S(40), ClientHeight div 2 - S(10), ClientWidth - S(40), ClientHeight div 2 + S(90));
     ts.Layout := tlTop;
-    Canvas.TextRect(r, r.Left, r.Top, _('Bấm Thêm camera, kéo thả danh sách camera (.tcc, .m3u, .csv, tệp xuất thiết bị Dahua .xml) vào đây, hoặc sang tScan để dò camera trong mạng.'), ts);
+    if Length(FView.FCams) = 0 then
+      Canvas.TextRect(r, r.Left, r.Top, _('Bấm Thêm camera, kéo thả danh sách camera (.tcc, .m3u, .csv, tệp xuất thiết bị Dahua .xml) vào đây, hoặc sang tScan để dò camera trong mạng.'), ts)
+    else
+      Canvas.TextRect(r, r.Left, r.Top, _('Mọi kênh của thiết bị này đang ẩn – chuột phải thiết bị bên trái › Chọn kênh hiển thị.'), ts);
     Canvas.Brush.Style := bsSolid;
     Exit;
   end;
@@ -177,11 +271,10 @@ begin
     t := FView.FTiles[i];
     Canvas.Brush.Color := HexToColor('#111827');
     Canvas.FillRect(r);
-    ci := t.Cam;
-    if ci < 0 then
+    if t.Slot < 0 then
       Continue;
-    c := FView.FCams[ci];
-    // hình – giữ tỉ lệ, căn giữa
+    sl := FView.FSlots[t.Slot];
+    c := FView.FCams[sl.Cam];
     if (t.Bmp <> nil) and (t.FrameW > 0) and (t.FrameH > 0) then
     begin
       tw := r.Right - r.Left;
@@ -201,17 +294,21 @@ begin
       d.Bottom := d.Top + dh;
       Canvas.StretchDraw(d, t.Bmp);
     end;
-    // trạng thái
-    msg := FView.CamBlocked(c);
-    if (msg = '') and (t.Stream <> nil) then
+    msg := '';
+    if (c.Host = '') and (c.Url = '') and (c.Serial <> '') then
+      msg := _('Thiết bị P2P – cần địa chỉ IP trong mạng nội bộ để xem bằng RTSP. Bấm Sửa để nhập.')
+    else if (c.User <> '') and (c.Pass = '') then
+      msg := _('Cần nhập mật khẩu – bấm Sửa.')
+    else if t.Url = '' then
+      msg := _('Chưa có đường dẫn luồng – bấm Sửa.')
+    else if t.Stream <> nil then
     begin
       st := t.Stream.State;
       if (t.Bmp = nil) or (st in [ssRetry, ssAuth, ssError]) then
         case st of
           ssConnecting: msg := _('Đang kết nối…');
           ssRetry: msg := t.Stream.ErrText + ' ' + _('Đang thử lại…');
-          ssAuth: msg := t.Stream.ErrText;
-          ssError: msg := t.Stream.ErrText;
+          ssAuth, ssError: msg := t.Stream.ErrText;
         end;
     end;
     Canvas.Brush.Style := bsClear;
@@ -227,33 +324,39 @@ begin
       ts.Wordbreak := True;
       ts.SingleLine := False;
       d := r;
-      InflateRect(d, -S(14), -S(14));
+      InflateRect(d, -S(12), -S(12));
       Canvas.TextRect(d, d.Left, d.Top, msg, ts);
     end;
-    // tên camera trên dải tối
-    camName := c.Name;
+    // tên kênh – dữ liệu cá nhân, dải xanh lá
+    title := FView.SlotTitle(sl, FView.FViewCam < 0);
     Canvas.Font.Name := UIFontBody;
     Canvas.Font.Size := FS(9);
     Canvas.Font.Style := [fsBold];
     Canvas.Brush.Style := bsSolid;
-    Canvas.Brush.Color := ClrMy;   // tên camera là dữ liệu cá nhân – nền xanh lá
-    d := Types.Rect(r.Left, r.Top, Min(r.Right, r.Left + Canvas.TextWidth(camName) + S(20)), r.Top + Canvas.TextHeight('Ag') + S(8));
+    Canvas.Brush.Color := ClrMy;
+    d := Types.Rect(r.Left, r.Top, Min(r.Right, r.Left + Canvas.TextWidth(title) + S(18)), r.Top + Canvas.TextHeight('Ag') + S(6));
     Canvas.FillRect(d);
     Canvas.Font.Color := clWhite;
     Canvas.Brush.Style := bsClear;
-    Canvas.TextOut(d.Left + S(8), d.Top + S(4), camName);
-    // đang ghi hình
-    if (ci <= High(FView.FRec)) and (FView.FRec[ci] <> nil) and FView.FRec[ci].Running then
+    Canvas.TextRect(d, d.Left + S(7), d.Top + S(3), title);
+    rec := FView.RecOf(sl);
+    if (rec <> nil) and rec.Running then
     begin
       Canvas.Brush.Style := bsSolid;
       Canvas.Brush.Color := HexToColor(HexLive);
       Canvas.Pen.Color := HexToColor(HexLive);
-      Canvas.Ellipse(r.Right - S(56), r.Top + S(9), r.Right - S(46), r.Top + S(19));
+      Canvas.Ellipse(r.Right - S(52), r.Top + S(8), r.Right - S(42), r.Top + S(18));
       Canvas.Brush.Style := bsClear;
       Canvas.Font.Color := clWhite;
-      Canvas.TextOut(r.Right - S(42), r.Top + S(5), 'REC');   {noi18n}
+      Canvas.TextOut(r.Right - S(38), r.Top + S(4), 'REC');   {noi18n}
     end;
-    // ô đang chọn
+    if FView.FMainOn.IndexOf(FView.SlotKey(sl)) >= 0 then
+    begin
+      Canvas.Brush.Style := bsClear;
+      Canvas.Font.Color := HexToColor('#FDE047');
+      Canvas.Font.Size := FS(8);
+      Canvas.TextOut(r.Left + S(6), r.Bottom - Canvas.TextHeight('Ag') - S(4), 'HD');   {noi18n}
+    end;
     if i = FView.FSel then
     begin
       Canvas.Brush.Style := bsClear;
@@ -270,25 +373,92 @@ end;
 
 constructor TLiveView.Create(AOwner: TComponent; AMode: TMode);
 var
-  b: TTccButton;
+  hd: TPanel;
+  lbl: TLabel;
+  sp: TSplitter;
+  x: Integer;
 begin
   inherited Create(AOwner, AMode);
-  AddBtn(_('Thêm camera'), 'plus', bkPrimary, @AddClick);
-  AddBtn(_('Sửa'), 'pencil', bkLight, @EditClick);
-  AddBtn(_('Xóa'), 'trash-2', bkLight, @DelClick);
-  AddGap;
-  b := AddBtn(_('Lưới'), 'grid-2x2', bkLight, @GridClick);
-  b.Hint := _('Số ô trên lưới: 1, 4, 9, 16');
+  BtnGrid := AddBtn(_('Lưới'), 'grid-2x2', bkLight, @GridClick);
+  BtnGrid.Hint := _('Số ô trên lưới: tự động, 1, 4, 9, 16, 25, 36');
   BtnPrev := AddBtn(_('Trang trước'), 'chevron-left', bkLight, @PrevClick, True);
   BtnNext := AddBtn(_('Trang sau'), 'chevron-right', bkLight, @NextClick, True);
   AddGap;
   AddBtn(_('Chụp ảnh'), 'camera', bkLight, @SnapClick);
   BtnRec := AddBtn(_('Ghi hình'), 'circle-dot', bkLight, @RecClick);
+  AddBtn(_('Xem lại'), 'history', bkLight, @PlaybackClick);
   AddBtn(_('Toàn màn hình'), 'maximize', bkLight, @FullClick);
   AddGap;
-  AddBtn(_('Nhập danh sách'), 'file-down', bkLight, @ImportClick);
-  AddBtn(_('Xuất danh sách'), 'file-up', bkLight, @ExportClick);
   AddBtn(_('Thư mục ghi'), 'folder-open', bkLight, @FolderClick);
+
+  FMainOn := TStringList.Create;
+  FMainOn.Sorted := True;
+  FRecs := TStringList.Create;
+  FRecs.Sorted := True;
+  FRecs.OwnsObjects := True;
+
+  // ── trái: cây thiết bị
+  FLeft := TPanel.Create(Self);
+  FLeft.Parent := Work;
+  FLeft.Align := alLeft;
+  FLeft.Width := S(290);
+  FLeft.BevelOuter := bvNone;
+  FLeft.Color := clWhite;
+  hd := TPanel.Create(Self);
+  hd.Parent := FLeft;
+  hd.Align := alTop;
+  hd.Height := S(92);
+  hd.BevelOuter := bvNone;
+  hd.Color := clWhite;
+  lbl := TLabel.Create(Self);
+  lbl.Parent := hd;
+  lbl.ShowAccelChar := False;
+  lbl.Caption := _('Thiết bị');
+  lbl.Font.Name := UIFontHead;
+  lbl.Font.Style := [fsBold];
+  lbl.Font.Size := FS(11);
+  lbl.Font.Color := ClrInk;
+  lbl.SetBounds(S(12), S(10), S(200), S(24));
+  x := S(10);
+  x := LeftBtn(_('Thêm camera / đầu ghi'), 'plus', x, @AddClick).BoundsRect.Right + S(6);
+  x := LeftBtn(_('Sửa'), 'pencil', x, @EditClick).BoundsRect.Right + S(6);
+  x := LeftBtn(_('Xóa'), 'trash-2', x, @DelClick).BoundsRect.Right + S(6);
+  x := LeftBtn(_('Nhập danh sách'), 'file-down', x, @ImportClick).BoundsRect.Right + S(6);
+  LeftBtn(_('Xuất danh sách'), 'file-up', x, @ExportClick);
+  FIcons := MakeImageList(Self, S(18));
+  AddIconToList(FIcons, 'layout-grid', 'D');   // 0 tất cả
+  AddIconToList(FIcons, 'hard-drive', 'D');    // 1 đầu ghi
+  AddIconToList(FIcons, 'cctv', 'D');          // 2 camera
+  AddIconToList(FIcons, 'video', 'D');         // 3 kênh
+  AddIconToList(FIcons, 'eye-off', 'D');       // 4 kênh ẩn
+  FTree := TTreeView.Create(Self);
+  FTree.Parent := FLeft;
+  FTree.Align := alClient;
+  FTree.BorderSpacing.Left := S(8);
+  FTree.BorderSpacing.Bottom := S(8);
+  FTree.BorderStyle := bsNone;
+  FTree.ReadOnly := True;
+  FTree.RowSelect := True;
+  FTree.HideSelection := False;
+  FTree.ShowRoot := False;
+  FTree.Images := FIcons;
+  FTree.Font.Name := UIFontBody;
+  FTree.Font.Size := FS(9);
+  FTree.Font.Color := ClrMy;   // tên thiết bị, kênh – dữ liệu cá nhân
+  FTree.DefaultItemHeight := S(26);
+  FTree.DragMode := dmAutomatic;
+  FTree.OnClick := @TreeClick;
+  FTree.OnDblClick := @TreeDbl;
+  FTree.OnDragOver := @TreeDragOver;
+  FTree.OnDragDrop := @TreeDragDrop;
+  FTree.OnMouseUp := @TreeMouseUp;
+  FTree.OnAdvancedCustomDrawItem := @TreeDraw;
+  sp := TSplitter.Create(Self);
+  sp.Parent := Work;
+  sp.Align := alLeft;
+  sp.Left := FLeft.Width + 1;
+  sp.Width := S(5);
+  sp.Color := ClrLine;
 
   FGrid := TLiveGrid.Create(Self);
   FGrid.FView := Self;
@@ -297,8 +467,11 @@ begin
   FGrid.DoubleBuffered := True;
   FGrid.TabStop := True;
 
-  FCols := 2;
+  FViewCam := -1;
+  FColsSet := 0;
+  FCols := 1;
   FSel := 0;
+  FSolo := -1;
   FTimer := TTimer.Create(Self);
   FTimer.Interval := 120;
   FTimer.OnTimer := @Tick;
@@ -307,14 +480,30 @@ begin
 end;
 
 destructor TLiveView.Destroy;
-var
-  i: Integer;
 begin
   FTimer.Enabled := False;
+  FDetCancel := True;
   StopAll;
-  for i := 0 to High(FRec) do
-    FreeAndNil(FRec[i]);
+  FRecs.Free;   // TCamRecorder.Destroy dừng ghi, đóng tệp
+  FMainOn.Free;
   inherited Destroy;
+end;
+
+function TLiveView.LeftBtn(const Hint_, AIcon: string; X: Integer; Ev: TNotifyEvent): TTccButton;
+begin
+  Result := TTccButton.Create(Self);
+  Result.Parent := TWinControl(FLeft.Controls[0]);
+  Result.Kind := bkLight;
+  Result.Icon := AIcon;
+  Result.IconOnly := True;
+  Result.Caption := Hint_;
+  Result.Hint := Hint_;
+  Result.ShowHint := True;
+  Result.FitWidth;
+  Result.SetBounds(X, S(44), Result.Width, S(36));
+  Result.OnClick := Ev;
+  if AIcon = 'plus' then
+    Result.Kind := bkPrimary;
 end;
 
 function TLiveView.OutRoot: string;
@@ -322,15 +511,64 @@ begin
   Result := DefaultOutputDir;
 end;
 
-function TLiveView.CamBlocked(const C: TCamera): string;
+function TLiveView.SlotKey(const Sl: TSlot): string;
 begin
-  Result := '';
-  if (C.Host = '') and (C.Url = '') and (C.Serial <> '') then
-    Result := _('Thiết bị P2P – cần địa chỉ IP trong mạng nội bộ để xem bằng RTSP. Bấm Sửa để nhập.')
-  else if (C.User <> '') and (C.Pass = '') then
-    Result := _('Cần nhập mật khẩu – bấm Sửa.')
-  else if StreamUrl(C, True) = '' then
-    Result := _('Chưa có đường dẫn luồng – bấm Sửa.');
+  Result := FCams[Sl.Cam].Id + '#' + IntToStr(Sl.Ch);
+end;
+
+function TLiveView.SlotTitle(const Sl: TSlot; WithDevice: Boolean): string;
+var
+  c: TCamera;
+begin
+  c := FCams[Sl.Cam];
+  if IsNvr(c) then
+  begin
+    Result := ChanName(c, Sl.Ch);
+    if WithDevice then
+      Result := c.Name + ' · ' + Result;
+  end
+  else
+    Result := c.Name;
+end;
+
+function TLiveView.SlotDir(const Sl: TSlot): string;
+begin
+  if IsNvr(FCams[Sl.Cam]) then
+    Result := CamDir(OutRoot, FCams[Sl.Cam].Name + ' - ' + ChanName(FCams[Sl.Cam], Sl.Ch))
+  else
+    Result := CamDir(OutRoot, FCams[Sl.Cam].Name);
+end;
+
+function TLiveView.RecOf(const Sl: TSlot): TCamRecorder;
+var
+  k: Integer;
+begin
+  Result := nil;
+  k := FRecs.IndexOf(SlotKey(Sl));
+  if k >= 0 then
+    Result := TCamRecorder(FRecs.Objects[k]);
+end;
+
+function TLiveView.SelSlot(out Sl: TSlot): Boolean;
+begin
+  Result := (FSel >= 0) and (FSel <= High(FTiles)) and (FTiles[FSel].Slot >= 0);
+  if Result then
+    Sl := FSlots[FTiles[FSel].Slot];
+end;
+
+function TLiveView.TileOfSlot(SlotIdx: Integer): Integer;
+var
+  i: Integer;
+begin
+  for i := 0 to High(FTiles) do
+    if FTiles[i].Slot = SlotIdx then
+      Exit(i);
+  Result := -1;
+end;
+
+procedure TLiveView.SaveList;
+begin
+  SaveCams(FCams);
 end;
 
 procedure TLiveView.LoadList;
@@ -338,17 +576,441 @@ begin
   FCams := LoadCams;
   if CamsLocked then
     Info(_('Không mở được danh sách camera đã lưu: tệp được mã hóa trên máy khác hoặc khoá mã hóa (cam.key) đã mất. Tệp cũ được giữ lại; thêm lại camera để dùng tiếp.'));
-  SetLength(FRec, Length(FCams));
+  if FViewCam > High(FCams) then
+    FViewCam := -1;
   FPage := 0;
+  FillTree;
   Rebuild;
 end;
 
-function TLiveView.PageCount: Integer;
-var
-  n: Integer;
+{ ───────── cây thiết bị ───────── }
+
+function NodeCode(Cam, Ch: Integer): Pointer;
 begin
-  n := FCols * FCols;
-  Result := Max(1, (Length(FCams) + n - 1) div n);
+  Result := Pointer(PtrInt((Cam + 1) * 1000 + Ch));
+end;
+
+function TLiveView.NodeCam(N: TTreeNode; out Ch: Integer): Integer;
+var
+  code: PtrInt;
+begin
+  Ch := 0;
+  Result := -1;
+  if (N = nil) or (N.Data = nil) then
+    Exit;
+  code := PtrInt(N.Data);
+  Result := code div 1000 - 1;
+  Ch := code mod 1000;
+  if Result > High(FCams) then
+    Result := -1;
+end;
+
+procedure TLiveView.FillTree;
+var
+  root, dn, cn: TTreeNode;
+  i, k, ch: Integer;
+  c: TCamera;
+  sel: TTreeNode;
+begin
+  FLoading := True;
+  FTree.Items.BeginUpdate;
+  try
+    FTree.Items.Clear;
+    root := FTree.Items.Add(nil, Format(_('Tất cả thiết bị (%d)'), [Length(FCams)]));
+    root.ImageIndex := 0;
+    root.SelectedIndex := 0;
+    sel := root;
+    for i := 0 to High(FCams) do
+    begin
+      c := FCams[i];
+      if IsNvr(c) then
+        dn := FTree.Items.AddChildObject(root, Format('%s  (%d)', [c.Name, c.Chans]), NodeCode(i, 0))
+      else
+        dn := FTree.Items.AddChildObject(root, c.Name, NodeCode(i, 0));
+      dn.ImageIndex := IfThen(IsNvr(c), 1, 2);
+      dn.SelectedIndex := dn.ImageIndex;
+      if i = FViewCam then
+        sel := dn;
+      if IsNvr(c) then
+      begin
+        for k := 0 to ChanCount(c) - 1 do
+        begin
+          ch := ChanNo(c, k);
+          cn := FTree.Items.AddChildObject(dn, ChanName(c, ch), NodeCode(i, ch));
+          cn.ImageIndex := IfThen(ChanHidden(c, ch), 4, 3);
+          cn.SelectedIndex := cn.ImageIndex;
+        end;
+        if i = FViewCam then
+          dn.Expanded := True;
+      end;
+    end;
+    root.Expanded := True;
+    FTree.Selected := sel;
+  finally
+    FTree.Items.EndUpdate;
+    FLoading := False;
+  end;
+end;
+
+procedure TLiveView.TreeDraw(Sender: TCustomTreeView; Node: TTreeNode; State: TCustomDrawState; Stage: TCustomDrawStage;
+  var PaintImages, DefaultDraw: Boolean);
+var
+  ci, ch, ti, i: Integer;
+  r: TRect;
+  st: TStreamState;
+  clr: TColor;
+begin
+  DefaultDraw := True;
+  if Stage <> cdPostPaint then
+    Exit;
+  ci := NodeCam(Node, ch);
+  if (ci < 0) or ((ch = 0) and IsNvr(FCams[ci])) then
+    Exit;
+  if ch = 0 then
+    ch := ChanNo(FCams[ci], 0);
+  // chấm trạng thái: xanh = đang có hình, cam = đang kết nối, đỏ = lỗi; không vẽ nếu kênh không đang hiện
+  ti := -1;
+  for i := 0 to High(FTiles) do
+    if (FTiles[i].Slot >= 0) and (FSlots[FTiles[i].Slot].Cam = ci) and (FSlots[FTiles[i].Slot].Ch = ch) then
+      ti := i;
+  if (ti < 0) or (FTiles[ti].Stream = nil) then
+    Exit;
+  st := FTiles[ti].Stream.State;
+  case st of
+    ssLive: clr := ClrOk;
+    ssConnecting: clr := ClrWarn;
+  else
+    clr := ClrDanger;
+  end;
+  r := Node.DisplayRect(False);
+  Sender.Canvas.Brush.Color := clr;
+  Sender.Canvas.Pen.Color := clr;
+  Sender.Canvas.Ellipse(r.Right - S(16), (r.Top + r.Bottom) div 2 - S(4), r.Right - S(8), (r.Top + r.Bottom) div 2 + S(4));
+end;
+
+procedure TLiveView.ShowDevice(CamIdx: Integer);
+begin
+  if CamIdx > High(FCams) then
+    CamIdx := -1;
+  FViewCam := CamIdx;
+  FPage := 0;
+  FSel := 0;
+  FSolo := -1;
+  Rebuild;
+end;
+
+procedure TLiveView.FocusChannel(CamIdx, Ch: Integer; Solo: Boolean);
+var
+  i, si: Integer;
+begin
+  si := -1;
+  for i := 0 to High(FSlots) do
+    if (FSlots[i].Cam = CamIdx) and (FSlots[i].Ch = Ch) then
+      si := i;
+  if si < 0 then
+  begin
+    // kênh không nằm trong chế độ xem hiện tại → xem thiết bị đó
+    FViewCam := CamIdx;
+    FSolo := -1;
+    BuildSlots;
+    for i := 0 to High(FSlots) do
+      if (FSlots[i].Cam = CamIdx) and (FSlots[i].Ch = Ch) then
+        si := i;
+    if si < 0 then
+      Exit;   // kênh đang ẩn
+  end;
+  if Solo then
+    FSolo := si
+  else
+  begin
+    FSolo := -1;
+    FPage := si div PerPage;
+  end;
+  Rebuild;
+  i := TileOfSlot(si);
+  if i >= 0 then
+    SelectTile(i);
+end;
+
+procedure TLiveView.TreeClick(Sender: TObject);
+var
+  ci, ch: Integer;
+begin
+  if FLoading or (FTree.Selected = nil) then
+    Exit;
+  ci := NodeCam(FTree.Selected, ch);
+  if (ci >= 0) and (ch > 0) then
+    FocusChannel(ci, ch, False)
+  else if ci <> FViewCam then
+    ShowDevice(ci);
+end;
+
+procedure TLiveView.TreeDbl(Sender: TObject);
+var
+  ci, ch: Integer;
+begin
+  if FTree.Selected = nil then
+    Exit;
+  ci := NodeCam(FTree.Selected, ch);
+  if ci < 0 then
+    Exit;
+  if ch = 0 then
+  begin
+    if IsNvr(FCams[ci]) then
+      Exit;   // mở / đóng nhánh
+    ch := ChanNo(FCams[ci], 0);
+  end;
+  FocusChannel(ci, ch, True);
+end;
+
+procedure TLiveView.TreeDragOver(Sender, Source: TObject; X, Y: Integer; State: TDragState; var Accept: Boolean);
+var
+  n: TTreeNode;
+  ci, ch: Integer;
+begin
+  Accept := False;
+  if (Source <> FTree) or (FTree.Selected = nil) then
+    Exit;
+  if (NodeCam(FTree.Selected, ch) < 0) or (ch > 0) then
+    Exit;
+  n := FTree.GetNodeAt(X, Y);
+  ci := NodeCam(n, ch);
+  Accept := (n <> nil) and ((ci >= 0) or (n.Level = 0));
+end;
+
+procedure TLiveView.TreeDragDrop(Sender, Source: TObject; X, Y: Integer);
+var
+  n: TTreeNode;
+  src, dst, ch: Integer;
+begin
+  src := NodeCam(FTree.Selected, ch);
+  n := FTree.GetNodeAt(X, Y);
+  if (src < 0) or (n = nil) then
+    Exit;
+  dst := NodeCam(n, ch);
+  if dst < 0 then
+    dst := 0;   // thả lên "Tất cả thiết bị" → lên đầu
+  MoveDevice(src, dst);
+end;
+
+procedure TLiveView.MoveDevice(From, ToIdx: Integer);
+var
+  c: TCamera;
+  i: Integer;
+begin
+  if (From < 0) or (From > High(FCams)) or (ToIdx < 0) or (ToIdx > High(FCams)) or (From = ToIdx) then
+    Exit;
+  StopAll;
+  c := FCams[From];
+  if From < ToIdx then
+    for i := From to ToIdx - 1 do
+      FCams[i] := FCams[i + 1]
+  else
+    for i := From downto ToIdx + 1 do
+      FCams[i] := FCams[i - 1];
+  FCams[ToIdx] := c;
+  if FViewCam = From then
+    FViewCam := ToIdx
+  else if FViewCam >= 0 then
+    FViewCam := -1;
+  SaveList;
+  FillTree;
+  Rebuild;
+end;
+
+procedure TLiveView.TreeMouseUp(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+var
+  n: TTreeNode;
+  ci, ch: Integer;
+  p: TPoint;
+  c: TCamera;
+
+  procedure It(const Cap, AIcon: string; Act: Integer; En: Boolean = True; Chk: Boolean = False);
+  var
+    mi: TMenuItem;
+  begin
+    mi := TMenuItem.Create(FTreeMenu);
+    mi.Caption := Cap;
+    mi.Tag := Act;
+    mi.Enabled := En;
+    mi.Checked := Chk;
+    mi.OnClick := @TreeMenuPick;
+    FTreeMenu.Items.Add(mi);
+  end;
+
+  procedure Sep;
+  begin
+    It('-', '', 0);
+  end;
+
+begin
+  if Button <> mbRight then
+    Exit;
+  n := FTree.GetNodeAt(X, Y);
+  if n = nil then
+    Exit;
+  FTree.Selected := n;
+  ci := NodeCam(n, ch);
+  if ci < 0 then
+    Exit;
+  c := FCams[ci];
+  FMenuCam := ci;
+  FMenuCh := ch;
+  FreeAndNil(FTreeMenu);
+  FTreeMenu := TTccPopup.Create(Self);
+  if ch > 0 then
+  begin
+    It(_('Xem kênh này'), 'maximize', DA_SHOW);
+    It(_('Đổi tên kênh…'), 'text-cursor-input', DA_RENAME);
+    It(IfThen(ChanHidden(c, ch), _('Hiện kênh trên lưới'), _('Ẩn kênh khỏi lưới')), IfThen(ChanHidden(c, ch), 'eye', 'eye-off'), DA_HIDE);
+    FTreeMenu.SetIcons(['maximize', 'text-cursor-input', IfThen(ChanHidden(c, ch), 'eye', 'eye-off')]);
+  end
+  else
+  begin
+    It(_('Xem tất cả kênh'), 'layout-grid', DA_VIEW);
+    It(_('Chọn kênh hiển thị…'), 'list-checks', DA_PICK, IsNvr(c));
+    It(_('Dò kênh…'), 'scan-search', DA_DETECT, (c.Host <> '') and (c.Brand <> 'custom') and (c.Brand <> 'onvif'));
+    Sep;
+    It(_('Ghi hình tất cả kênh'), 'circle-dot', DA_RECALL);
+    It(_('Dừng ghi tất cả kênh'), 'square', DA_STOPALL);
+    It(_('Kết nối lại'), 'refresh-cw', DA_RECON);
+    Sep;
+    It(_('Sửa…'), 'pencil', DA_EDIT);
+    It(_('Mở trang quản trị'), 'external-link', DA_WEB, c.Host <> '');
+    It(_('Lên trên'), 'arrow-up', DA_UP, ci > 0);
+    It(_('Xuống dưới'), 'arrow-down', DA_DOWN, ci < High(FCams));
+    Sep;
+    It(_('Xóa…'), 'trash-2', DA_DEL);
+    FTreeMenu.SetIcons(['layout-grid', 'list-checks', 'scan-search', '', 'circle-dot', 'square', 'refresh-cw', '', 'pencil',
+      'external-link', 'arrow-up', 'arrow-down', '', 'trash-2']);
+  end;
+  p := FTree.ClientToScreen(Types.Point(X, Y));
+  FTreeMenu.PopUp(p.X, p.Y);
+end;
+
+procedure TLiveView.TreeMenuPick(Sender: TObject);
+begin
+  DoDeviceAction((Sender as TMenuItem).Tag);
+end;
+
+procedure TLiveView.DoDeviceAction(Act: Integer);
+var
+  ci, ch, k: Integer;
+  c: TCamera;
+  sl: TSlot;
+  err: string;
+  r: TCamRecorder;
+begin
+  ci := FMenuCam;
+  ch := FMenuCh;
+  if (ci < 0) or (ci > High(FCams)) then
+    Exit;
+  c := FCams[ci];
+  case Act of
+    DA_SHOW: FocusChannel(ci, ch, True);
+    DA_VIEW: ShowDevice(ci);
+    DA_PICK: PickChannels(ci);
+    DA_DETECT: StartDetect(ci);
+    DA_RENAME: RenameChannel(ci, ch);
+    DA_HIDE:
+      begin
+        SetChanHidden(FCams[ci], ch, not ChanHidden(c, ch));
+        SaveList;
+        FillTree;
+        Rebuild;
+      end;
+    DA_EDIT:
+      begin
+        FViewCam := ci;
+        FSel := 0;
+        EditClick(nil);
+      end;
+    DA_DEL:
+      begin
+        FViewCam := ci;
+        DelClick(nil);
+      end;
+    DA_RECON:
+      begin
+        StopAll;
+        Rebuild;
+      end;
+    DA_WEB: OpenInShell('http://' + c.Host + '/');
+    DA_UP: MoveDevice(ci, ci - 1);
+    DA_DOWN: MoveDevice(ci, ci + 1);
+    DA_RECALL, DA_STOPALL:
+      begin
+        for k := 0 to ChanCount(c) - 1 do
+        begin
+          sl.Cam := ci;
+          sl.Ch := ChanNo(c, k);
+          if ChanHidden(c, sl.Ch) then
+            Continue;
+          r := RecOf(sl);
+          if (Act = DA_STOPALL) and (r <> nil) then
+            FRecs.Delete(FRecs.IndexOf(SlotKey(sl)))
+          else if (Act = DA_RECALL) and ((r = nil) or not r.Running) then
+          begin
+            if r <> nil then
+              FRecs.Delete(FRecs.IndexOf(SlotKey(sl)));
+            r := TCamRecorder.Create;
+            if r.Start(StreamUrlCh(c, sl.Ch, True), SlotDir(sl), err) then
+              FRecs.AddObject(SlotKey(sl), r)
+            else
+              r.Free;
+          end;
+        end;
+        UpdateButtons;
+        FGrid.Invalidate;
+      end;
+  end;
+end;
+
+{ ───────── danh sách kênh & lưới ───────── }
+
+procedure TLiveView.BuildSlots;
+var
+  i, n: Integer;
+
+  procedure AddCam(Ci: Integer);
+  var
+    k, ch: Integer;
+  begin
+    for k := 0 to ChanCount(FCams[Ci]) - 1 do
+    begin
+      ch := ChanNo(FCams[Ci], k);
+      if ChanHidden(FCams[Ci], ch) then
+        Continue;
+      SetLength(FSlots, n + 1);
+      FSlots[n].Cam := Ci;
+      FSlots[n].Ch := ch;
+      Inc(n);
+    end;
+  end;
+
+begin
+  FSlots := nil;
+  n := 0;
+  if (FViewCam >= 0) and (FViewCam <= High(FCams)) then
+    AddCam(FViewCam)
+  else
+  begin
+    FViewCam := -1;
+    for i := 0 to High(FCams) do
+      AddCam(i);
+  end;
+end;
+
+function TLiveView.PerPage: Integer;
+begin
+  Result := Max(1, FCols * FCols);
+end;
+
+function TLiveView.PageCount: Integer;
+begin
+  if FSolo >= 0 then
+    Exit(1);
+  Result := Max(1, (Length(FSlots) + PerPage - 1) div PerPage);
 end;
 
 procedure TLiveView.StopAll;
@@ -356,10 +1018,8 @@ var
   i: Integer;
 begin
   for i := 0 to High(FTiles) do
-  begin
     if FTiles[i].Stream <> nil then
       FTiles[i].Stream.Stop;
-  end;
   for i := 0 to High(FTiles) do
   begin
     FreeAndNil(FTiles[i].Stream);
@@ -376,53 +1036,109 @@ end;
 
 procedure TLiveView.Rebuild;
 var
-  n, i, ci: Integer;
-  url: string;
+  old: array of TTile;
+  i, j, n, si: Integer;
+  sl: TSlot;
   c: TCamera;
+  main: Boolean;
+  url: string;
 begin
-  StopAll;
-  n := FCols * FCols;
+  BuildSlots;
+  if FSolo > High(FSlots) then
+    FSolo := -1;
+  // số cột: đặt tay, hoặc tự động theo số kênh (tối đa 4 × 4 mỗi trang)
+  if FSolo >= 0 then
+    FCols := 1
+  else if FColsSet > 0 then
+    FCols := FColsSet
+  else
+  begin
+    FCols := 1;
+    while (FCols < AUTO_MAX_COLS) and (FCols * FCols < Length(FSlots)) do
+      Inc(FCols);
+  end;
   if FPage >= PageCount then
     FPage := PageCount - 1;
+  if FPage < 0 then
+    FPage := 0;
+  old := FTiles;
+  FTiles := nil;
+  n := PerPage;
   SetLength(FTiles, n);
   for i := 0 to n - 1 do
   begin
     FTiles[i] := Default(TTile);
-    ci := FPage * n + i;
-    if ci <= High(FCams) then
-    begin
-      FTiles[i].Cam := ci;
-      c := FCams[ci];
-      if (CamBlocked(c) = '') and FFmpegReady then
-      begin
-        // 1 ô: luồng chính, nét; nhiều ô: luồng phụ cho nhẹ máy
-        url := StreamUrl(c, FCols = 1);
-        if url = '' then
-          url := StreamUrl(c, True);
-        if FCols = 1 then
-          FTiles[i].Stream := TCamStream.Create(url, 10, 1280)
-        else
-          FTiles[i].Stream := TCamStream.Create(url, IfThen(FCols <= 2, 6, 3), IfThen(FCols <= 2, 960, 640));
-      end;
-    end
+    FTiles[i].Slot := -1;
+    if FSolo >= 0 then
+      si := IfThen(i = 0, FSolo, -1)
     else
-      FTiles[i].Cam := -1;
+      si := FPage * n + i;
+    if (si < 0) or (si > High(FSlots)) then
+      Continue;
+    FTiles[i].Slot := si;
+    sl := FSlots[si];
+    c := FCams[sl.Cam];
+    if ((c.User <> '') and (c.Pass = '')) or ((c.Host = '') and (c.Url = '')) then
+      Continue;
+    // 1 ô / phóng to / bật HD: luồng chính; nhiều ô: luồng phụ cho nhẹ máy
+    main := (FCols = 1) or (FMainOn.IndexOf(SlotKey(sl)) >= 0);
+    url := StreamUrlCh(c, sl.Ch, main);
+    if url = '' then
+      url := StreamUrlCh(c, sl.Ch, True);
+    FTiles[i].Url := url;
+    if (url = '') or not FFmpegReady then
+      Continue;
+    // giữ luồng cũ cùng đường dẫn (đổi lưới / trang không nối lại)
+    for j := 0 to High(old) do
+      if (old[j].Stream <> nil) and (old[j].Url = url) then
+      begin
+        FTiles[i].Stream := old[j].Stream;
+        FTiles[i].Bmp := old[j].Bmp;
+        FTiles[i].FrameW := old[j].FrameW;
+        FTiles[i].FrameH := old[j].FrameH;
+        FTiles[i].Seq := old[j].Seq;
+        old[j].Stream := nil;
+        old[j].Bmp := nil;
+        Break;
+      end;
+    if FTiles[i].Stream = nil then
+    begin
+      if main then
+        FTiles[i].Stream := TCamStream.Create(url, 10, 1280)
+      else
+        FTiles[i].Stream := TCamStream.Create(url, IfThen(FCols <= 2, 6, 3), IfThen(FCols <= 2, 960, 640));
+    end;
   end;
-  if FSel >= n then
+  for j := 0 to High(old) do
+    if old[j].Stream <> nil then
+      old[j].Stream.Stop;
+  for j := 0 to High(old) do
+  begin
+    FreeAndNil(old[j].Stream);
+    FreeAndNil(old[j].Bmp);
+  end;
+  if FSel > High(FTiles) then
     FSel := 0;
   UpdateButtons;
   FGrid.Invalidate;
-  SetStatus(Format(_('%d camera · trang %d/%d · lưới %d ô'), [Length(FCams), FPage + 1, PageCount, n]));
+  FTree.Invalidate;
+  if FViewCam >= 0 then
+    SetStatus(Format(_('%s · %d kênh · trang %d/%d · lưới %d ô'), [FCams[FViewCam].Name, Length(FSlots), FPage + 1, PageCount, PerPage]))
+  else
+    SetStatus(Format(_('%d thiết bị · %d kênh · trang %d/%d · lưới %d ô'), [Length(FCams), Length(FSlots), FPage + 1, PageCount, PerPage]));
 end;
 
 procedure TLiveView.UpdateButtons;
 var
-  ci: Integer;
+  sl: TSlot;
+  r: TCamRecorder;
 begin
   BtnPrev.Enabled := FPage > 0;
   BtnNext.Enabled := FPage < PageCount - 1;
-  ci := SelCam;
-  if (ci >= 0) and (ci <= High(FRec)) and (FRec[ci] <> nil) and FRec[ci].Running then
+  r := nil;
+  if SelSlot(sl) then
+    r := RecOf(sl);
+  if (r <> nil) and r.Running then
   begin
     BtnRec.Caption := _('Dừng ghi');
     BtnRec.Icon := 'square';
@@ -474,29 +1190,47 @@ begin
         dirty := True;
       end;
     end;
-  // trạng thái kết nối đổi cũng vẽ lại (thưa – 1 lần / giây)
   if dirty or (GetTickCount64 mod 1000 < FTimer.Interval) then
     FGrid.Invalidate;
-end;
-
-function TLiveView.SelCam: Integer;
-begin
-  if (FSel >= 0) and (FSel <= High(FTiles)) then
-    Result := FTiles[FSel].Cam
-  else
-    Result := -1;
+  if GetTickCount64 mod 1000 < FTimer.Interval then
+    FTree.Invalidate;   // chấm trạng thái kênh
 end;
 
 procedure TLiveView.SelectTile(I: Integer);
+var
+  sl: TSlot;
 begin
   if I < 0 then
     Exit;
   FSel := I;
   UpdateButtons;
   FGrid.Invalidate;
-  if SelCam >= 0 then
-    SetStatus(FCams[SelCam].Name + ' · ' + BrandName(FCams[SelCam].Brand) + ' · ' + MaskUrl(StreamUrl(FCams[SelCam], True)));
+  if SelSlot(sl) then
+    SetStatus(SlotTitle(sl, True) + ' · ' + BrandName(FCams[sl.Cam].Brand) + ' · ' + MaskUrl(FTiles[FSel].Url));
 end;
+
+procedure TLiveView.ToggleSolo;
+var
+  sl: TSlot;
+  si: Integer;
+begin
+  if FSolo >= 0 then
+  begin
+    si := FSolo;
+    FSolo := -1;
+    FPage := si div PerPage;
+    Rebuild;
+    SelectTile(TileOfSlot(si));
+  end
+  else if SelSlot(sl) then
+  begin
+    FSolo := FTiles[FSel].Slot;
+    Rebuild;
+    SelectTile(0);
+  end;
+end;
+
+{ ───────── thêm / sửa / xoá / nhập / xuất ───────── }
 
 procedure TLiveView.AddPrepared(const C: TCamera);
 var
@@ -509,10 +1243,12 @@ begin
   begin
     SetLength(FCams, Length(FCams) + 1);
     FCams[High(FCams)] := cam;
-    SetLength(FRec, Length(FCams));
-    SaveCams(FCams);
-    FPage := (Length(FCams) - 1) div (FCols * FCols);
-    FSel := (Length(FCams) - 1) mod (FCols * FCols);
+    SaveList;
+    FViewCam := High(FCams);
+    FPage := 0;
+    FSel := 0;
+    FSolo := -1;
+    FillTree;
     Rebuild;
   end;
 end;
@@ -523,7 +1259,7 @@ begin
     AddClick(nil)
   else
   begin
-    FSel := 0;
+    FViewCam := 0;
     EditClick(nil);
   end;
 end;
@@ -540,187 +1276,68 @@ begin
   AddPrepared(c);
 end;
 
+{ thiết bị đang chọn: ô đang chọn, không thì thiết bị đang xem, không thì nút trên cây }
+function CurDevice(V: TLiveView): Integer;
+var
+  sl: TSlot;
+  ch: Integer;
+begin
+  if V.SelSlot(sl) then
+    Exit(sl.Cam);
+  if V.FViewCam >= 0 then
+    Exit(V.FViewCam);
+  Result := V.NodeCam(V.FTree.Selected, ch);
+end;
+
 procedure TLiveView.EditClick(Sender: TObject);
 var
-  ci: Integer;
+  ci, ch: Integer;
   c: TCamera;
 begin
-  ci := SelCam;
+  // nút trên cây được ưu tiên khi bấm từ thanh nút trái
+  ci := NodeCam(FTree.Selected, ch);
+  if (Sender = nil) or (ci < 0) then
+    ci := CurDevice(Self);
   if ci < 0 then
   begin
-    Info(_('Chọn một ô camera trước.'));
+    Info(_('Chọn một thiết bị bên trái (hoặc một ô camera) trước.'));
     Exit;
   end;
   c := FCams[ci];
   if EditCamera(GetParentForm(Self), c, False) then
   begin
+    StopAll;
     FCams[ci] := c;
-    SaveCams(FCams);
+    SaveList;
+    FillTree;
     Rebuild;
   end;
 end;
 
 procedure TLiveView.DelClick(Sender: TObject);
 var
-  ci, j: Integer;
+  ci, ch, j, k: Integer;
 begin
-  ci := SelCam;
+  ci := NodeCam(FTree.Selected, ch);
+  if (Sender = nil) or (ci < 0) then
+    ci := CurDevice(Self);
   if ci < 0 then
     Exit;
-  if MessageDlg(AppName, Format(_('Xóa camera "%s" khỏi danh sách? (Video đã ghi vẫn giữ.)'), [FCams[ci].Name]),
+  if MessageDlg(AppName, Format(_('Xóa "%s" khỏi danh sách? (Video đã ghi vẫn giữ.)'), [FCams[ci].Name]),
     mtConfirmation, [mbYes, mbNo], 0) <> mrYes then
     Exit;
   StopAll;
-  FreeAndNil(FRec[ci]);
+  for k := FRecs.Count - 1 downto 0 do
+    if StartsStr(FCams[ci].Id + '#', FRecs[k]) then
+      FRecs.Delete(k);
   for j := ci to High(FCams) - 1 do
-  begin
     FCams[j] := FCams[j + 1];
-    FRec[j] := FRec[j + 1];
-  end;
   SetLength(FCams, Length(FCams) - 1);
-  SetLength(FRec, Length(FCams));
-  SaveCams(FCams);
+  SaveList;
+  FViewCam := -1;
+  FSolo := -1;
+  FillTree;
   Rebuild;
-end;
-
-procedure TLiveView.GridClick(Sender: TObject);
-var
-  i: Integer;
-  mi: TMenuItem;
-  b: TControl;
-  p: TPoint;
-begin
-  if FGridMenu = nil then
-  begin
-    FGridMenu := TTccPopup.Create(Self);
-    for i := 0 to High(GRID_COLS) do
-    begin
-      mi := TMenuItem.Create(FGridMenu);
-      mi.Caption := Format(_('%d ô'), [GRID_COLS[i] * GRID_COLS[i]]);
-      mi.Tag := GRID_COLS[i];
-      mi.OnClick := @GridPick;
-      FGridMenu.Items.Add(mi);
-    end;
-  end;
-  b := Sender as TControl;
-  p := b.ClientToScreen(Types.Point(0, b.Height));
-  FGridMenu.PopUp(p.X, p.Y);
-end;
-
-procedure TLiveView.GridPick(Sender: TObject);
-var
-  first: Integer;
-begin
-  first := SelCam;
-  FCols := (Sender as TMenuItem).Tag;
-  if first >= 0 then
-  begin
-    FPage := first div (FCols * FCols);
-    FSel := first mod (FCols * FCols);
-  end
-  else
-    FPage := 0;
-  Rebuild;
-end;
-
-procedure TLiveView.PrevClick(Sender: TObject);
-begin
-  if FPage > 0 then
-  begin
-    Dec(FPage);
-    Rebuild;
-  end;
-end;
-
-procedure TLiveView.NextClick(Sender: TObject);
-begin
-  if FPage < PageCount - 1 then
-  begin
-    Inc(FPage);
-    Rebuild;
-  end;
-end;
-
-procedure TLiveView.WorkSnap;
-begin
-  if not Snapshot(FSnapUrl, FSnapFile, FSnapErr) then
-    raise Exception.Create(FSnapErr);
-end;
-
-procedure TLiveView.SnapDone(Ok: Boolean; const Err: string);
-begin
-  if Ok then
-  begin
-    SetStatus(_('Đã chụp: ') + FSnapFile);
-    RecentAdd(mdRec, FSnapFile);
-  end
-  else
-    Fail(Err);
-end;
-
-procedure TLiveView.SnapClick(Sender: TObject);
-var
-  ci: Integer;
-begin
-  ci := SelCam;
-  if (ci < 0) or (CamBlocked(FCams[ci]) <> '') then
-  begin
-    Info(_('Chọn một ô camera đang xem được trước.'));
-    Exit;
-  end;
-  FSnapUrl := StreamUrl(FCams[ci], True);
-  FSnapFile := IncludeTrailingPathDelimiter(CamDir(OutRoot, FCams[ci].Name)) + 'snap_' + FormatDateTime('yyyy-mm-dd_hh-nn-ss', Now) + '.jpg';
-  RunWork(@WorkSnap, Format(_('Đang chụp ảnh %s'), [FCams[ci].Name]), @SnapDone);
-end;
-
-procedure TLiveView.RecClick(Sender: TObject);
-var
-  ci: Integer;
-  err: string;
-begin
-  ci := SelCam;
-  if (ci < 0) or (CamBlocked(FCams[ci]) <> '') then
-  begin
-    Info(_('Chọn một ô camera đang xem được trước.'));
-    Exit;
-  end;
-  if (FRec[ci] <> nil) and FRec[ci].Running then
-  begin
-    FRec[ci].Stop;
-    FreeAndNil(FRec[ci]);
-    SetStatus(Format(_('Đã dừng ghi %s'), [FCams[ci].Name]));
-  end
-  else
-  begin
-    FreeAndNil(FRec[ci]);
-    FRec[ci] := TCamRecorder.Create;
-    if not FRec[ci].Start(StreamUrl(FCams[ci], True), CamDir(OutRoot, FCams[ci].Name), err) then
-    begin
-      FreeAndNil(FRec[ci]);
-      Fail(err);
-      Exit;
-    end;
-    SetStatus(Format(_('Đang ghi %s → %s'), [FCams[ci].Name, CamDir(OutRoot, FCams[ci].Name)]));
-  end;
-  UpdateButtons;
-  FGrid.Invalidate;
-end;
-
-procedure TLiveView.OpenFull;
-var
-  ci: Integer;
-  err: string;
-begin
-  ci := SelCam;
-  if (ci < 0) or (CamBlocked(FCams[ci]) <> '') then
-    Exit;
-  if not OpenFullView(StreamUrl(FCams[ci], True), FCams[ci].Name + ' – ' + AppName, err) then
-    Fail(err);
-end;
-
-procedure TLiveView.FullClick(Sender: TObject);
-begin
-  OpenFull;
 end;
 
 procedure TLiveView.ImportFile(const FN: string);
@@ -733,8 +1350,8 @@ begin
     Fail(_('Không đọc được camera nào trong tệp.'));
     Exit;
   end;
-  SetLength(FRec, Length(FCams));
-  SaveCams(FCams);
+  SaveList;
+  FillTree;
   Rebuild;
   if np > 0 then
     Info(Format(_('Đã thêm %d camera. %d camera cần nhập lại mật khẩu: chọn ô rồi bấm Sửa. Mật khẩu chỉ lưu trên máy này, đã mã hóa.'), [n, np]))
@@ -763,11 +1380,616 @@ begin
   end;
 end;
 
-procedure TLiveView.FolderClick(Sender: TObject);
+{ ───────── lưới, trang ───────── }
+
+procedure TLiveView.GridClick(Sender: TObject);
+var
+  i: Integer;
+  mi: TMenuItem;
+  b: TControl;
+  p: TPoint;
 begin
-  ForceDirectories(OutRoot);
-  OpenInShell(OutRoot);
+  FreeAndNil(FGridMenu);
+  FGridMenu := TTccPopup.Create(Self);
+  for i := 0 to High(GRID_OPTS) do
+  begin
+    mi := TMenuItem.Create(FGridMenu);
+    if GRID_OPTS[i] = 0 then
+      mi.Caption := _('Tự động')
+    else
+      mi.Caption := Format(_('%d ô'), [GRID_OPTS[i] * GRID_OPTS[i]]);
+    mi.Tag := GRID_OPTS[i];
+    mi.Checked := GRID_OPTS[i] = FColsSet;
+    mi.OnClick := @GridPick;
+    FGridMenu.Items.Add(mi);
+  end;
+  b := Sender as TControl;
+  p := b.ClientToScreen(Types.Point(0, b.Height));
+  FGridMenu.PopUp(p.X, p.Y);
 end;
+
+procedure TLiveView.GridPick(Sender: TObject);
+var
+  si: Integer;
+begin
+  si := -1;
+  if (FSel >= 0) and (FSel <= High(FTiles)) then
+    si := FTiles[FSel].Slot;
+  FColsSet := (Sender as TMenuItem).Tag;
+  FSolo := -1;
+  Rebuild;
+  if si >= 0 then
+  begin
+    FPage := si div PerPage;
+    Rebuild;
+    SelectTile(TileOfSlot(si));
+  end;
+end;
+
+procedure TLiveView.PrevClick(Sender: TObject);
+begin
+  if FPage > 0 then
+  begin
+    Dec(FPage);
+    Rebuild;
+  end;
+end;
+
+procedure TLiveView.NextClick(Sender: TObject);
+begin
+  if FPage < PageCount - 1 then
+  begin
+    Inc(FPage);
+    Rebuild;
+  end;
+end;
+
+{ ───────── chụp ảnh / ghi hình / xem lại ───────── }
+
+procedure TLiveView.WorkSnap;
+begin
+  if not Snapshot(FSnapUrl, FSnapFile, FSnapErr) then
+    raise Exception.Create(FSnapErr);
+end;
+
+procedure TLiveView.SnapDone(Ok: Boolean; const Err: string);
+begin
+  if Ok then
+  begin
+    SetStatus(_('Đã chụp: ') + FSnapFile);
+    RecentAdd(mdRec, FSnapFile);
+  end
+  else
+    Fail(Err);
+end;
+
+procedure TLiveView.SnapClick(Sender: TObject);
+var
+  sl: TSlot;
+begin
+  if not SelSlot(sl) or (FTiles[FSel].Url = '') then
+  begin
+    Info(_('Chọn một ô camera đang xem được trước.'));
+    Exit;
+  end;
+  FSnapUrl := StreamUrlCh(FCams[sl.Cam], sl.Ch, True);
+  FSnapFile := IncludeTrailingPathDelimiter(SlotDir(sl)) + 'snap_' + FormatDateTime('yyyy-mm-dd_hh-nn-ss', Now) + '.jpg';
+  RunWork(@WorkSnap, Format(_('Đang chụp ảnh %s'), [SlotTitle(sl, True)]), @SnapDone);
+end;
+
+procedure TLiveView.ToggleRec(const Sl: TSlot);
+var
+  r: TCamRecorder;
+  err: string;
+begin
+  r := RecOf(Sl);
+  if (r <> nil) and r.Running then
+  begin
+    FRecs.Delete(FRecs.IndexOf(SlotKey(Sl)));
+    SetStatus(Format(_('Đã dừng ghi %s'), [SlotTitle(Sl, True)]));
+  end
+  else
+  begin
+    if r <> nil then
+      FRecs.Delete(FRecs.IndexOf(SlotKey(Sl)));
+    r := TCamRecorder.Create;
+    if not r.Start(StreamUrlCh(FCams[Sl.Cam], Sl.Ch, True), SlotDir(Sl), err) then
+    begin
+      r.Free;
+      Fail(err);
+      Exit;
+    end;
+    FRecs.AddObject(SlotKey(Sl), r);
+    SetStatus(Format(_('Đang ghi %s → %s'), [SlotTitle(Sl, True), SlotDir(Sl)]));
+  end;
+  UpdateButtons;
+  FGrid.Invalidate;
+end;
+
+procedure TLiveView.RecClick(Sender: TObject);
+var
+  sl: TSlot;
+begin
+  if not SelSlot(sl) or (FTiles[FSel].Url = '') then
+  begin
+    Info(_('Chọn một ô camera đang xem được trước.'));
+    Exit;
+  end;
+  ToggleRec(sl);
+end;
+
+procedure TLiveView.OpenFull;
+var
+  sl: TSlot;
+  err: string;
+begin
+  if not SelSlot(sl) or (FTiles[FSel].Url = '') then
+    Exit;
+  if not OpenFullView(StreamUrlCh(FCams[sl.Cam], sl.Ch, True), SlotTitle(sl, True) + ' – ' + AppName, err) then
+    Fail(err);
+end;
+
+procedure TLiveView.FullClick(Sender: TObject);
+begin
+  OpenFull;
+end;
+
+function AskStart(var T0: TDateTime; var Mins: Integer): Boolean;
+var
+  v: string;
+  fs: TFormatSettings;
+begin
+  Result := False;
+  v := FormatDateTime('yyyy-mm-dd hh:nn', T0);
+  if not AskText(AppName, _('Xem lại từ thời điểm (năm-tháng-ngày giờ:phút, theo giờ của đầu ghi):'), v) then
+    Exit;
+  fs := DefaultFormatSettings;
+  fs.DateSeparator := '-';
+  fs.ShortDateFormat := 'yyyy-mm-dd';
+  fs.TimeSeparator := ':';
+  if not TryStrToDateTime(Trim(v), T0, fs) then
+  begin
+    MessageDlg(AppName, _('Thời gian không hợp lệ.'), mtError, [mbOK], 0);
+    Exit;
+  end;
+  v := IntToStr(Mins);
+  if not AskText(AppName, _('Độ dài (phút):'), v) then
+    Exit;
+  Mins := Max(1, Min(24 * 60, StrToIntDef(Trim(v), Mins)));
+  Result := True;
+end;
+
+procedure TLiveView.WorkCut;
+var
+  o: string;
+begin
+  if RunCapture(FFmpegExe, ['-hide_banner', '-loglevel', 'error', '-y', '-rtsp_transport', 'tcp', '-i', FCutUrl,
+    '-t', IntToStr(FCutSec), '-map', '0:v:0', '-map', '0:a:0?', '-c:v', 'copy', '-c:a', 'aac', '-movflags', '+faststart', FCutFile],
+    o, (FCutSec + 90) * 1000) <> 0 then
+    raise Exception.Create(FriendlyErr(o));
+end;
+
+procedure TLiveView.CutDone(Ok: Boolean; const Err: string);
+begin
+  if Ok then
+  begin
+    SetStatus(_('Đã tải đoạn ghi: ') + FCutFile);
+    RecentAdd(mdRec, FCutFile);
+  end
+  else
+    Fail(Err);
+end;
+
+procedure TLiveView.Playback(const Sl: TSlot; SaveToFile: Boolean);
+var
+  t0: TDateTime;
+  mins: Integer;
+  url, err: string;
+  c: TCamera;
+begin
+  c := FCams[Sl.Cam];
+  if not CanPlayback(c) then
+  begin
+    Info(_('Xem lại qua RTSP hiện hỗ trợ đầu ghi / camera Hikvision, Ezviz, Dahua, Imou, KBVision, Uniview có địa chỉ IP. Hãng khác: dùng phần mềm của hãng hoặc thẻ nhớ.'));
+    Exit;
+  end;
+  t0 := IncHour(Now, -1);
+  mins := IfThen(SaveToFile, 5, 60);
+  if not AskStart(t0, mins) then
+    Exit;
+  url := PlaybackUrl(c, Sl.Ch, t0, IncMinute(t0, mins));
+  if SaveToFile then
+  begin
+    if not FFmpegReady then
+    begin
+      Fail(_('Chưa có ffmpeg – mở tLive để tải tự động, hoặc cài ffmpeg.'));
+      Exit;
+    end;
+    FCutUrl := url;
+    FCutSec := mins * 60;
+    FCutFile := IncludeTrailingPathDelimiter(SlotDir(Sl)) + 'playback_' + FormatDateTime('yyyy-mm-dd_hh-nn', t0) + '.mp4';
+    ForceDirectories(SlotDir(Sl));
+    RunWork(@WorkCut, Format(_('Đang tải đoạn ghi %s'), [SlotTitle(Sl, True)]), @CutDone);
+  end
+  else if not OpenFullView(url, SlotTitle(Sl, True) + ' · ' + FormatDateTime('yyyy-mm-dd hh:nn', t0) + ' – ' + AppName, err) then
+    Fail(err);
+end;
+
+procedure TLiveView.PlaybackClick(Sender: TObject);
+var
+  sl: TSlot;
+begin
+  if not SelSlot(sl) then
+  begin
+    Info(_('Chọn một ô camera trước.'));
+    Exit;
+  end;
+  Playback(sl, False);
+end;
+
+procedure TLiveView.FolderClick(Sender: TObject);
+var
+  sl: TSlot;
+  d: string;
+begin
+  if SelSlot(sl) and DirectoryExists(SlotDir(sl)) then
+    d := SlotDir(sl)
+  else
+    d := OutRoot;
+  ForceDirectories(d);
+  OpenInShell(d);
+end;
+
+{ ───────── menu chuột phải ô ───────── }
+
+procedure TLiveView.TileMenu(I: Integer; X, Y: Integer);
+var
+  sl: TSlot;
+  c: TCamera;
+  r: TCamRecorder;
+  icons: array of string;
+
+  procedure It(const Cap, AIcon: string; Act: Integer; En: Boolean = True; Chk: Boolean = False);
+  var
+    mi: TMenuItem;
+  begin
+    mi := TMenuItem.Create(FTileMenu);
+    mi.Caption := Cap;
+    mi.Tag := Act;
+    mi.Enabled := En;
+    mi.Checked := Chk;
+    mi.OnClick := @TileMenuPick;
+    FTileMenu.Items.Add(mi);
+    SetLength(icons, Length(icons) + 1);
+    icons[High(icons)] := AIcon;
+  end;
+
+begin
+  if (I < 0) or (FTiles[I].Slot < 0) then
+    Exit;
+  sl := FSlots[FTiles[I].Slot];
+  c := FCams[sl.Cam];
+  r := RecOf(sl);
+  FMenuSlot := FTiles[I].Slot;
+  FreeAndNil(FTileMenu);
+  FTileMenu := TTccPopup.Create(Self);
+  icons := nil;
+  It(_('Toàn màn hình (cửa sổ riêng)'), 'maximize', TA_FULL, FTiles[I].Url <> '');
+  It(IfThen(FSolo >= 0, _('Thu về lưới'), _('Phóng to trong lưới')), 'grid-2x2', TA_SOLO);
+  It(_('Luồng chính (nét)'), 'monitor-play', TA_MAIN, FCols > 1, (FCols = 1) or (FMainOn.IndexOf(SlotKey(sl)) >= 0));
+  It('-', '', 0);
+  It(_('Chụp ảnh'), 'camera', TA_SNAP, FTiles[I].Url <> '');
+  It(IfThen((r <> nil) and r.Running, _('Dừng ghi'), _('Ghi hình')), IfThen((r <> nil) and r.Running, 'square', 'circle-dot'), TA_REC, FTiles[I].Url <> '');
+  It(_('Xem lại trên đầu ghi…'), 'history', TA_PLAY, CanPlayback(c));
+  It(_('Tải đoạn ghi về máy…'), 'download', TA_CUT, CanPlayback(c));
+  It(_('Mở thư mục ghi'), 'folder-open', TA_DIR);
+  It('-', '', 0);
+  It(_('Thông tin luồng'), 'info', TA_INFO, FTiles[I].Url <> '');
+  It(_('Kết nối lại'), 'refresh-cw', TA_RECON, FTiles[I].Url <> '');
+  It(_('Đổi tên kênh…'), 'text-cursor-input', TA_RENAME, IsNvr(c));
+  It(_('Ẩn kênh khỏi lưới'), 'eye-off', TA_HIDE, IsNvr(c));
+  It(_('Sao chép đường dẫn (không mật khẩu)'), 'copy', TA_COPY, FTiles[I].Url <> '');
+  It('-', '', 0);
+  It(_('Sửa thiết bị…'), 'pencil', TA_EDIT);
+  It(_('Mở trang quản trị'), 'external-link', TA_WEB, c.Host <> '');
+  FTileMenu.SetIcons(icons);
+  FTileMenu.PopUp(X, Y);
+end;
+
+procedure TLiveView.TileMenuPick(Sender: TObject);
+begin
+  DoTileAction((Sender as TMenuItem).Tag);
+end;
+
+procedure TLiveView.WorkInfo;
+var
+  inf: TStreamInfo;
+begin
+  inf := ProbeStream(FInfoUrl);
+  if not inf.Ok then
+    raise Exception.Create(inf.Err);
+  FInfoText := Format(_('Mã hóa: %s · %d×%d · %s khung hình/giây'), [inf.Codec, inf.Width, inf.Height, FormatFloat('0.#', inf.Fps)]);
+  if inf.Audio <> '' then
+    FInfoText := FInfoText + ' · ' + _('có tiếng') + ' (' + inf.Audio + ')';
+end;
+
+procedure TLiveView.InfoDone(Ok: Boolean; const Err: string);
+begin
+  if Ok then
+    Info(FInfoText + LineEnding + MaskUrl(FInfoUrl))
+  else
+    Fail(Err);
+end;
+
+procedure TLiveView.DoTileAction(Act: Integer);
+var
+  sl: TSlot;
+  key: string;
+  k, ti: Integer;
+begin
+  if (FMenuSlot < 0) or (FMenuSlot > High(FSlots)) then
+    Exit;
+  sl := FSlots[FMenuSlot];
+  ti := TileOfSlot(FMenuSlot);
+  if ti >= 0 then
+    FSel := ti;
+  key := SlotKey(sl);
+  case Act of
+    TA_FULL: OpenFull;
+    TA_SOLO: ToggleSolo;
+    TA_MAIN:
+      begin
+        k := FMainOn.IndexOf(key);
+        if k >= 0 then
+          FMainOn.Delete(k)
+        else
+          FMainOn.Add(key);
+        Rebuild;
+      end;
+    TA_SNAP: SnapClick(nil);
+    TA_REC: ToggleRec(sl);
+    TA_PLAY: Playback(sl, False);
+    TA_CUT: Playback(sl, True);
+    TA_DIR: FolderClick(nil);
+    TA_INFO:
+      begin
+        FInfoUrl := StreamUrlCh(FCams[sl.Cam], sl.Ch, (FCols = 1) or (FMainOn.IndexOf(key) >= 0));
+        RunWork(@WorkInfo, _('Đang kiểm tra luồng'), @InfoDone);
+      end;
+    TA_RECON:
+      if ti >= 0 then
+      begin
+        if FTiles[ti].Stream <> nil then
+          FTiles[ti].Stream.Stop;
+        FreeAndNil(FTiles[ti].Stream);
+        FTiles[ti].Url := '';   // Rebuild tạo luồng mới
+        Rebuild;
+      end;
+    TA_RENAME: RenameChannel(sl.Cam, sl.Ch);
+    TA_HIDE:
+      begin
+        SetChanHidden(FCams[sl.Cam], sl.Ch, True);
+        SaveList;
+        FSolo := -1;
+        FillTree;
+        Rebuild;
+      end;
+    TA_COPY:
+      begin
+        Clipboard.AsText := MaskUrl(StreamUrlCh(FCams[sl.Cam], sl.Ch, True));
+        SetStatus(_('Đã sao chép đường dẫn (mật khẩu đã ẩn).'));
+      end;
+    TA_EDIT:
+      begin
+        FMenuCam := sl.Cam;
+        FMenuCh := 0;
+        DoDeviceAction(DA_EDIT);
+      end;
+    TA_WEB: OpenInShell('http://' + FCams[sl.Cam].Host + '/');
+  end;
+end;
+
+procedure TLiveView.RenameChannel(CamIdx, Ch: Integer);
+var
+  v: string;
+begin
+  if (CamIdx < 0) or not IsNvr(FCams[CamIdx]) then
+    Exit;
+  v := ChanName(FCams[CamIdx], Ch);
+  if not AskText(AppName, Format(_('Tên kênh %d (VD: Cổng trước, Kho, Quầy thu ngân):'), [Ch]), v) then
+    Exit;
+  SetChanName(FCams[CamIdx], Ch, v);
+  SaveList;
+  FillTree;
+  FGrid.Invalidate;
+end;
+
+{ chọn kênh hiển thị – danh sách tích (kênh bỏ tích = ẩn khỏi lưới) }
+type
+  TPickHelper = class
+    Form: TForm;
+    List: TCheckListBox;
+    procedure AllClick(Sender: TObject);
+    procedure NoneClick(Sender: TObject);
+    procedure OkClick(Sender: TObject);
+    procedure CancelClick(Sender: TObject);
+  end;
+
+procedure TPickHelper.AllClick(Sender: TObject);
+begin
+  List.CheckAll(cbChecked, False, False);
+end;
+
+procedure TPickHelper.NoneClick(Sender: TObject);
+begin
+  List.CheckAll(cbUnchecked, False, False);
+end;
+
+procedure TPickHelper.OkClick(Sender: TObject);
+begin
+  Form.ModalResult := mrOk;
+end;
+
+procedure TPickHelper.CancelClick(Sender: TObject);
+begin
+  Form.ModalResult := mrCancel;
+end;
+
+procedure TLiveView.PickChannels(CamIdx: Integer);
+var
+  f: TForm;
+  lb: TCheckListBox;
+  ft: TPanel;
+  h: TPickHelper;
+  k, ch: Integer;
+  c: TCamera;
+
+  function FootBtn(const Cap: string; K_: TBtnKind; Ev: TNotifyEvent): TTccButton;
+  begin
+    Result := TTccButton.Create(f);
+    Result.Parent := ft;
+    Result.Kind := K_;
+    Result.Caption := Cap;
+    Result.FitWidth;
+    Result.Height := S(36);
+    Result.Top := S(12);
+    Result.OnClick := Ev;
+  end;
+
+var
+  bAll, bNone, bOk, bCancel: TTccButton;
+begin
+  if (CamIdx < 0) or not IsNvr(FCams[CamIdx]) then
+    Exit;
+  c := FCams[CamIdx];
+  f := TForm.CreateNew(nil);
+  h := TPickHelper.Create;
+  try
+    f.Caption := _('Chọn kênh hiển thị') + ' – ' + c.Name;
+    f.Position := poOwnerFormCenter;
+    f.BorderStyle := bsSizeable;
+    f.Font.Name := UIFontBody;
+    f.Font.Size := FS(9);
+    f.Color := clWhite;
+    f.ClientWidth := S(440);
+    f.ClientHeight := Min(S(560), Screen.WorkAreaHeight - S(80));
+    ft := TPanel.Create(f);
+    ft.Parent := f;
+    ft.Align := alBottom;
+    ft.Height := S(60);
+    ft.BevelOuter := bvNone;
+    ft.Color := ClrSoft;
+    lb := TCheckListBox.Create(f);
+    lb.Parent := f;
+    lb.Align := alClient;
+    lb.BorderSpacing.Around := S(12);
+    lb.Font.Color := ClrMy;
+    for k := 0 to ChanCount(c) - 1 do
+    begin
+      ch := ChanNo(c, k);
+      lb.Items.Add(Format('%d · %s', [ch, ChanName(c, ch)]));
+      lb.Checked[k] := not ChanHidden(c, ch);
+    end;
+    h.Form := f;
+    h.List := lb;
+    bAll := FootBtn(_('Chọn hết'), bkLight, @h.AllClick);
+    bAll.Left := S(12);
+    bNone := FootBtn(_('Bỏ hết'), bkLight, @h.NoneClick);
+    bNone.Left := bAll.Left + bAll.Width + S(8);
+    bOk := FootBtn(_('Lưu'), bkPrimary, @h.OkClick);
+    bOk.Upper := True;
+    bOk.Left := ft.ClientWidth - bOk.Width - S(12);
+    bCancel := FootBtn(_('Hủy'), bkGhost, @h.CancelClick);
+    bCancel.Left := bOk.Left - bCancel.Width - S(8);
+    if f.ShowModal = mrOk then
+    begin
+      for k := 0 to ChanCount(c) - 1 do
+        SetChanHidden(FCams[CamIdx], ChanNo(c, k), not lb.Checked[k]);
+      SaveList;
+      FillTree;
+      FSolo := -1;
+      Rebuild;
+    end;
+  finally
+    h.Free;
+    f.Free;
+  end;
+end;
+
+{ ───────── dò kênh ───────── }
+
+function TLiveView.DetUrl(Ch: Integer): string;
+begin
+  Result := StreamUrlCh(FDetCam, Ch, False);
+end;
+
+procedure TLiveView.WorkDetect;
+begin
+  FDetFound := DetectChannels(@DetUrl, FDetCam.Chans, FDetProg, FDetCancel);
+end;
+
+procedure TLiveView.DetectDone(Ok: Boolean; const Err: string);
+var
+  i, last, n: Integer;
+  c: TCamera;
+begin
+  if not Ok then
+  begin
+    Fail(Err);
+    Exit;
+  end;
+  if (FDetIdx < 0) or (FDetIdx > High(FCams)) or (FCams[FDetIdx].Id <> FDetCam.Id) then
+    Exit;
+  last := 0;
+  n := 0;
+  for i := 0 to High(FDetFound) do
+    if FDetFound[i] then
+    begin
+      last := i + 1;
+      Inc(n);
+    end;
+  if last = 0 then
+  begin
+    Fail(_('Không kênh nào trả về hình (kiểm tra tài khoản, mật khẩu, RTSP).'));
+    Exit;
+  end;
+  c := FCams[FDetIdx];
+  if last > 1 then
+    c.Chans := last
+  else
+    c.Chans := 0;
+  // kênh trống (chưa gắn camera) giữa chừng → ẩn khỏi lưới; hiện lại bằng Chọn kênh hiển thị
+  c.ChHide := nil;
+  for i := 0 to last - 1 do
+    if not FDetFound[i] then
+      SetChanHidden(c, i + 1, True);
+  StopAll;
+  FCams[FDetIdx] := c;
+  SaveList;
+  FViewCam := FDetIdx;
+  FillTree;
+  Rebuild;
+  Info(Format(_('Tìm thấy %d kênh có hình (kênh cao nhất: %d). Kênh không có hình được ẩn khỏi lưới.'), [n, last]));
+end;
+
+procedure TLiveView.StartDetect(CamIdx: Integer);
+var
+  v: string;
+begin
+  if Busy or (CamIdx < 0) then
+    Exit;
+  v := IntToStr(Max(16, FCams[CamIdx].Chans));
+  if not AskText(AppName, _('Dò tối đa bao nhiêu kênh? (đầu ghi 4 / 8 / 16 / 32 kênh)'), v) then
+    Exit;
+  FDetCam := FCams[CamIdx];
+  FDetCam.Chans := Max(1, Min(MAX_CHANS, StrToIntDef(Trim(v), 16)));
+  FDetIdx := CamIdx;
+  FDetCancel := False;
+  FDetProg := 0;
+  RunWork(@WorkDetect, Format(_('Đang dò kênh %s'), [FCams[CamIdx].Name]), @DetectDone);
+end;
+
+{ ───────── khác ───────── }
 
 procedure TLiveView.OpenFile(const FN: string);
 begin
@@ -776,14 +1998,26 @@ begin
 end;
 
 function TLiveView.HandleKey(Key: Word; Shift: TShiftState): Boolean;
+var
+  n: Integer;
 begin
   Result := True;
+  if (Key = VK_ESCAPE) and (FSolo >= 0) then
+  begin
+    ToggleSolo;
+    Exit;
+  end;
+  n := Max(1, FCols);
   case Key of
-    VK_RETURN: OpenFull;
-    VK_F5: Rebuild;
+    VK_RETURN: if ssCtrl in Shift then OpenFull else ToggleSolo;
+    VK_F11: OpenFull;
+    VK_F5: begin StopAll; Rebuild; end;
     VK_PRIOR: PrevClick(nil);
     VK_NEXT: NextClick(nil);
-    VK_DELETE: DelClick(nil);
+    VK_LEFT: if FSel > 0 then SelectTile(FSel - 1);
+    VK_RIGHT: if FSel < High(FTiles) then SelectTile(FSel + 1);
+    VK_UP: if FSel - n >= 0 then SelectTile(FSel - n);
+    VK_DOWN: if FSel + n <= High(FTiles) then SelectTile(FSel + n);
   else
     Result := inherited HandleKey(Key, Shift);
   end;
@@ -794,8 +2028,8 @@ var
   i, n: Integer;
 begin
   n := 0;
-  for i := 0 to High(FRec) do
-    if (FRec[i] <> nil) and FRec[i].Running then
+  for i := 0 to FRecs.Count - 1 do
+    if TCamRecorder(FRecs.Objects[i]).Running then
       Inc(n);
   Result := (n = 0) or (MessageDlg(AppName, Format(_('Đang ghi hình %d camera – vẫn ghi tiếp khi rời màn hình này. Tiếp tục?'), [n]),
     mtConfirmation, [mbYes, mbNo], 0) = mrYes);

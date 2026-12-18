@@ -14,7 +14,7 @@ function RunCli: Integer;
 implementation
 
 uses
-  Classes, SysUtils, StrUtils, DateUtils, tcc_brand, tcc_sys, tcc_i18n, tcc_modes, tcc_cams, tcc_onvif, tcc_stream,
+  Classes, SysUtils, Math, StrUtils, DateUtils, tcc_brand, tcc_sys, tcc_i18n, tcc_modes, tcc_cams, tcc_onvif, tcc_stream,
   tcc_tools, tkit_link, tcc_kitlink;
 
 const
@@ -34,7 +34,7 @@ begin
   for i := 0 to High(CMDS) do
     if a = CMDS[i] then
       Exit(True);
-  Result := a = '--record';
+  Result := (a = '--record') or (a = '--channels') or (a = '--playback');
 end;
 
 { giá trị của --tên (tìm từ tham số thứ From) }
@@ -69,7 +69,7 @@ begin
   begin
     if StartsStr('--', Arg(i)) then
     begin
-      if (Arg(i) <> '--sub') and (Arg(i) <> '--json') and (Arg(i) <> '--main') then
+      if (Arg(i) <> '--sub') and (Arg(i) <> '--json') and (Arg(i) <> '--main') and (Arg(i) <> '--save') and (Arg(i) <> '--print-url') then
         Inc(i);
     end
     else
@@ -91,12 +91,14 @@ begin
   WriteLn('  tCamKit-cli --brands');   {noi18n}
   WriteLn('  tCamKit-cli --rtsp-url <hãng> <IP> [--user U] [--pass P] [--port N] [--ch N] [--sub]');   {noi18n}
   WriteLn('  tCamKit-cli --list [--json]');   {noi18n}
-  WriteLn('  tCamKit-cli --add <tên> --brand <hãng> --host <IP> [--user U] [--pass P] [--ch N] | --url <rtsp://…>');   {noi18n}
+  WriteLn('  tCamKit-cli --add <tên> --brand <hãng> --host <IP> [--user U] [--pass P] [--ch N | --chans 16] | --url <rtsp://…>');   {noi18n}
   WriteLn('  tCamKit-cli --remove <tên | mã>');   {noi18n}
   WriteLn('  tCamKit-cli --import <tệp.tcc|m3u|csv|xml>  ·  --export <tệp.tcc|m3u>');   {noi18n}
   WriteLn('  tCamKit-cli --scan [--prefix 192.168.1] [--json]');   {noi18n}
   WriteLn('  tCamKit-cli --onvif <IP | http://…/onvif/device_service> [--user U] [--pass P]');   {noi18n}
-  WriteLn('  tCamKit-cli --probe <rtsp://… | tên camera>');   {noi18n}
+  WriteLn('  tCamKit-cli --channels <tên đầu ghi> [--max 16] [--save]');   {noi18n}
+  WriteLn('  tCamKit-cli --playback <tên đầu ghi> [--ch N] --from "2026-01-31 08:30" [--minutes 5] <đoạn.mp4>');   {noi18n}
+  WriteLn('  tCamKit-cli --probe <rtsp://… | tên camera> [--ch N]');   {noi18n}
   WriteLn('  tCamKit-cli --snapshot <rtsp://… | tên camera> <ảnh.jpg>');   {noi18n}
   WriteLn('  tCamKit-cli --record <rtsp://… | tên camera> <thư mục> [--minutes N | --seconds N]');   {noi18n}
   WriteLn('  tCamKit-cli --storage [--res 0..6] [--codec h264|h264+|h265|h265+] [--fps 25] [--cams 4] [--hours 24] [--days 30] [--motion 100] [--hdd TB]');   {noi18n}
@@ -137,6 +139,17 @@ begin
       C := a[i];
       Exit(True);
     end;
+end;
+
+{ đường dẫn của camera C theo --ch (đầu ghi) – mặc định kênh đầu tiên }
+function CamUrl(const C: TCamera; Main: Boolean): string;
+var
+  ch: Integer;
+begin
+  ch := StrToIntDef(Opt('--ch', '0'), 0);
+  if ch <= 0 then
+    ch := ChanNo(C, 0);
+  Result := StreamUrlCh(C, ch, Main);
 end;
 
 function CmdBrands: Integer;
@@ -191,7 +204,8 @@ begin
   end
   else
     for i := 0 to High(a) do
-      WriteLn(a[i].Id, #9, a[i].Name, #9, BrandName(a[i].Brand), #9, MaskUrl(StreamUrl(a[i], True)));
+      WriteLn(a[i].Id, #9, a[i].Name, #9, BrandName(a[i].Brand), #9, MaskUrl(StreamUrlCh(a[i], ChanNo(a[i], 0), True)),
+        IfThen(IsNvr(a[i]), #9 + Format(_('%d kênh'), [a[i].Chans]), ''));
   Result := 0;
 end;
 
@@ -209,6 +223,7 @@ begin
   c.Port := StrToIntDef(Opt('--port', '0'), 0);
   c.Pass := Opt('--pass', '');
   c.Ch := StrToIntDef(Opt('--ch', '1'), 1);
+  c.Chans := Min(MAX_CHANS, StrToIntDef(Opt('--chans', '0'), 0));
   if (c.Name = '') or (BrandIndex(c.Brand) < 0) or ((c.Url = '') and (c.Host = '')) then
   begin
     WriteLn(StdErr, _('Cần tên, --brand và --host (hoặc --url).'));
@@ -340,7 +355,7 @@ begin
     WriteLn(StdErr, _('Không có camera này.'));
     Exit(2);
   end;
-  inf := ProbeStream(StreamUrl(c, not Flag('--sub')));
+  inf := ProbeStream(CamUrl(c, not Flag('--sub')));
   if not inf.Ok then
   begin
     WriteLn(StdErr, inf.Err);
@@ -358,7 +373,7 @@ var
 begin
   if (Pos1(2) = '') or not FindCam(Pos1(1), c) then
     Exit(2);
-  if not Snapshot(StreamUrl(c, True), Pos1(2), err) then
+  if not Snapshot(CamUrl(c, True), Pos1(2), err) then
   begin
     WriteLn(StdErr, err);
     Exit(1);
@@ -382,7 +397,7 @@ begin
     mins := StrToIntDef(Opt('--seconds', '60'), 60);
   r := TCamRecorder.Create;
   try
-    if not r.Start(StreamUrl(c, True), Pos1(2), err) then
+    if not r.Start(CamUrl(c, True), Pos1(2), err) then
     begin
       WriteLn(StdErr, err);
       Exit(1);
@@ -393,6 +408,123 @@ begin
     r.Stop;
   finally
     r.Free;
+  end;
+  WriteLn(Pos1(2));
+  Result := 0;
+end;
+
+{ --channels <tên> [--max 16] [--save]: dò kênh có hình của đầu ghi }
+type
+  TCliUrl = class
+    C: TCamera;
+    function UrlOf(Ch: Integer): string;
+  end;
+
+function TCliUrl.UrlOf(Ch: Integer): string;
+begin
+  Result := StreamUrlCh(C, Ch, False);
+end;
+
+function CmdChannels: Integer;
+var
+  a: TCameras;
+  i, k, mx, prog, last: Integer;
+  cancel: Boolean;
+  f: TChanFound;
+  u: TCliUrl;
+begin
+  a := LoadCamsCli;
+  k := -1;
+  for i := 0 to High(a) do
+    if (a[i].Id = Pos1(1)) or SameText(a[i].Name, Pos1(1)) then
+      k := i;
+  if k < 0 then
+  begin
+    WriteLn(StdErr, _('Không có camera này.'));
+    Exit(2);
+  end;
+  mx := Max(1, Min(MAX_CHANS, StrToIntDef(Opt('--max', '16'), 16)));
+  u := TCliUrl.Create;
+  try
+    u.C := a[k];
+    u.C.Chans := mx;
+    cancel := False;
+    prog := 0;
+    f := DetectChannels(@u.UrlOf, mx, prog, cancel);
+  finally
+    u.Free;
+  end;
+  last := 0;
+  for i := 0 to High(f) do
+    if f[i] then
+    begin
+      WriteLn(Format(_('Kênh %d'), [i + 1]), #9, 'OK');   {noi18n}
+      last := i + 1;
+    end;
+  if last = 0 then
+  begin
+    WriteLn(StdErr, _('Không kênh nào trả về hình (kiểm tra tài khoản, mật khẩu, RTSP).'));
+    Exit(1);
+  end;
+  if Flag('--save') then
+  begin
+    if last > 1 then
+      a[k].Chans := last
+    else
+      a[k].Chans := 0;
+    SaveCams(a);
+    WriteLn(Format(_('Đã lưu: %d kênh.'), [last]));
+  end;
+  Result := 0;
+end;
+
+{ --playback <tên> [--ch N] --from "yyyy-mm-dd hh:nn[:ss]" [--minutes 5] <tệp.mp4>: tải đoạn ghi trên đầu ghi qua RTSP }
+function CmdPlayback: Integer;
+var
+  c: TCamera;
+  t0: TDateTime;
+  ch, mins: Integer;
+  url, o, sf: string;
+  fs: TFormatSettings;
+begin
+  if (Pos1(2) = '') or not FindCam(Pos1(1), c) then
+    Exit(2);
+  if not CanPlayback(c) then
+  begin
+    WriteLn(StdErr, _('Hãng / thiết bị này chưa hỗ trợ xem lại qua RTSP (Hikvision, Ezviz, Dahua, Imou, KBVision, Uniview).'));
+    Exit(1);
+  end;
+  fs := DotFmt;
+  fs.DateSeparator := '-';
+  fs.ShortDateFormat := 'yyyy-mm-dd';
+  fs.TimeSeparator := ':';
+  fs.LongTimeFormat := 'hh:nn:ss';
+  sf := Trim(StringReplace(Opt('--from', ''), 'T', ' ', []));
+  if not TryStrToDateTime(sf, t0, fs) then
+  begin
+    WriteLn(StdErr, _('Thiếu hoặc sai --from (VD: "2026-01-31 08:30").'));
+    Exit(2);
+  end;
+  mins := Max(1, StrToIntDef(Opt('--minutes', '5'), 5));
+  ch := StrToIntDef(Opt('--ch', '0'), 0);
+  if ch <= 0 then
+    ch := ChanNo(c, 0);
+  url := PlaybackUrl(c, ch, t0, IncMinute(t0, mins));
+  if Flag('--print-url') then
+  begin
+    WriteLn(MaskUrl(url));
+    Exit(0);
+  end;
+  if FFmpegExe = '' then
+  begin
+    WriteLn(StdErr, _('Chưa có ffmpeg.'));
+    Exit(1);
+  end;
+  if RunCapture(FFmpegExe, ['-hide_banner', '-loglevel', 'error', '-y', '-rtsp_transport', 'tcp', '-i', url, '-t', IntToStr(mins * 60),
+    '-map', '0:v:0', '-map', '0:a:0?', '-c:v', 'copy', '-c:a', 'aac', '-movflags', '+faststart', Pos1(2)], o, (mins * 60 + 60) * 1000) <> 0 then
+  begin
+    WriteLn(StdErr, FriendlyErr(o));
+    Exit(1);
   end;
   WriteLn(Pos1(2));
   Result := 0;
@@ -503,6 +635,8 @@ begin
   else if a = '--snapshot' then Result := CmdSnapshot
   else if a = '--record' then Result := CmdRecord
   else if a = '--storage' then Result := CmdStorage
+  else if a = '--channels' then Result := CmdChannels
+  else if a = '--playback' then Result := CmdPlayback
   else
   begin
     WriteLn(StdErr, _('Tham số không hợp lệ – xem --help.'));

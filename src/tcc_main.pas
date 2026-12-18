@@ -978,7 +978,7 @@ begin
   OnShow := nil;
   CleanTemp;
   // tự kiểm tra bản mới khi mở app – tối đa 1 lần / ngày, im lặng nếu lỗi mạng
-  if UpdateCheckDue and (GetEnvironmentVariable('TCC_OPEN') = '') then
+  if UpdateCheckDue and (GetEnvironmentVariable('TCC_OPEN') = '') and (GetEnvironmentVariable('TCC_DLG') = '') then
     StartCheck(True);
   // kiểm thử / ảnh chụp: TCC_OPEN=tlive|tscan|trec|ttool mở sẵn chế độ đó
   if ModeOfKey(GetEnvironmentVariable('TCC_OPEN'), m) then

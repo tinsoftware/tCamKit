@@ -69,6 +69,15 @@ type
     Err: string;
   end;
 
+type
+  TChanFound = array of Boolean;   // chỉ số 0 = kênh 1
+
+{ dò kênh có hình của đầu ghi: thử luồng phụ kênh 1..MaxCh (song song 8 kênh, mỗi kênh tối đa ~10 giây);
+  Progress 0..100, Cancel để dừng. Url(ch) do người gọi dựng (kèm tài khoản). }
+type
+  TChanUrlFunc = function(Ch: Integer): string of object;
+function DetectChannels(UrlOf: TChanUrlFunc; MaxCh: Integer; var Progress: Integer; var Cancel: Boolean): TChanFound;
+
 { chụp một ảnh độ phân giải gốc (luồng chính) → Dst (.jpg) }
 function Snapshot(const Url, Dst: string; out Err: string): Boolean;
 { mở cửa sổ ffplay xem luồng độ trễ thấp (không chờ) }
@@ -84,7 +93,7 @@ implementation
 
 uses
   {$IFDEF UNIX}BaseUnix,{$ENDIF}
-  StrUtils, fpjson, jsonparser, tcc_sys, tcc_tools, tcc_i18n, tcc_cams;
+  Math, StrUtils, fpjson, jsonparser, tcc_sys, tcc_tools, tcc_i18n, tcc_cams;
 
 function InputArgs(const Url: string): TStringArray;
 begin
@@ -454,6 +463,95 @@ begin
       FProc.Terminate(0);
   end;
   FreeAndNil(FProc);
+end;
+
+{ ───────── dò kênh ───────── }
+
+type
+  TChanShared = class
+    Lock: TCriticalSection;
+    Urls: array of string;
+    Found: TChanFound;
+    Next, Done: Integer;
+    CancelPtr: PBoolean;
+  end;
+
+  TChanWorker = class(TThread)
+  private
+    FSh: TChanShared;
+  protected
+    procedure Execute; override;
+  public
+    constructor Create(Sh: TChanShared);
+  end;
+
+constructor TChanWorker.Create(Sh: TChanShared);
+begin
+  FSh := Sh;
+  FreeOnTerminate := False;
+  inherited Create(False);
+end;
+
+procedure TChanWorker.Execute;
+var
+  i: Integer;
+  ok: Boolean;
+begin
+  while not FSh.CancelPtr^ do
+  begin
+    FSh.Lock.Enter;
+    i := FSh.Next;
+    Inc(FSh.Next);
+    FSh.Lock.Leave;
+    if i > High(FSh.Urls) then
+      Break;
+    ok := (FSh.Urls[i] <> '') and ProbeStream(FSh.Urls[i]).Ok;
+    FSh.Lock.Enter;
+    FSh.Found[i] := ok;
+    Inc(FSh.Done);
+    FSh.Lock.Leave;
+  end;
+end;
+
+function DetectChannels(UrlOf: TChanUrlFunc; MaxCh: Integer; var Progress: Integer; var Cancel: Boolean): TChanFound;
+var
+  sh: TChanShared;
+  w: array of TChanWorker;
+  i: Integer;
+  alive: Boolean;
+begin
+  Result := nil;
+  if MaxCh < 1 then
+    Exit;
+  sh := TChanShared.Create;
+  sh.Lock := TCriticalSection.Create;
+  try
+    SetLength(sh.Urls, MaxCh);
+    SetLength(sh.Found, MaxCh);
+    for i := 0 to MaxCh - 1 do
+      sh.Urls[i] := UrlOf(i + 1);
+    sh.CancelPtr := @Cancel;
+    SetLength(w, Min(8, MaxCh));
+    for i := 0 to High(w) do
+      w[i] := TChanWorker.Create(sh);
+    repeat
+      Sleep(150);
+      Progress := sh.Done * 100 div MaxCh;
+      alive := False;
+      for i := 0 to High(w) do
+        if not w[i].Finished then
+          alive := True;
+    until not alive;
+    for i := 0 to High(w) do
+    begin
+      w[i].WaitFor;
+      w[i].Free;
+    end;
+    Result := sh.Found;
+  finally
+    sh.Lock.Free;
+    sh.Free;
+  end;
 end;
 
 { ───────── chụp ảnh / xem toàn màn hình / kiểm tra luồng ───────── }

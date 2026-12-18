@@ -206,6 +206,16 @@ jobs:
           rm -rf out/data && mv out/data-bak out/data && rm -f out/cam.key.bak
           ./bin/tCamKit-cli --export out/xuat.tcc && ! grep -q '"pass"' out/xuat.tcc
           ./bin/tCamKit-cli --remove 'Phòng khách'
+          # đầu ghi nhiều kênh + xem lại trên đầu ghi (đường dẫn RTSP playback theo hãng)
+          ./bin/tCamKit-cli --add 'Đầu ghi xưởng' --brand hikvision --host 192.168.1.70 --pass 'p@ss' --chans 8 >/dev/null
+          ./bin/tCamKit-cli --list | grep -q $'Đầu ghi xưởng\tHikvision / HiLook / HIKMICRO\trtsp://admin:\*\*\*@192.168.1.70/Streaming/Channels/101\t8 kênh'
+          test "$(./bin/tCamKit-cli --playback 'Đầu ghi xưởng' --ch 3 --from '2026-01-31 08:30' --minutes 10 --print-url x.mp4)" = \
+            'rtsp://admin:***@192.168.1.70/Streaming/tracks/301?starttime=20260131T083000Z&endtime=20260131T084000Z'
+          ./bin/tCamKit-cli --add 'NVR Dahua' --brand dahua --host 10.0.0.5 --pass y --chans 16 >/dev/null
+          test "$(./bin/tCamKit-cli --playback 'NVR Dahua' --ch 2 --from '2026-01-31 08:30:15' --print-url x.mp4)" = \
+            'rtsp://admin:***@10.0.0.5/cam/playback?channel=2&subtype=0&starttime=2026_01_31_08_30_15&endtime=2026_01_31_08_35_15'
+          set +e; ./bin/tCamKit-cli --playback 'Phòng khách' --from '2026-01-31 08:30' --print-url x.mp4; rc=$?; set -e; test "$rc" != 0   # Tapo: không hỗ trợ
+          ./bin/tCamKit-cli --remove 'Đầu ghi xưởng' && ./bin/tCamKit-cli --remove 'NVR Dahua'
           # .tcc do công cụ khác ghi (ký tự có dấu dạng \uXXXX, emoji) – fpjson 3.2.2 giải sai nếu không tự đổi trước
           printf '%s' '{"cameras":[{"name":"\ud83d\udcf7 C\u1ed5ng tr\u01b0\u1edbc","url":"rtsp://1.2.3.4/s"}]}' > out/mau/u.tcc
           ./bin/tCamKit-cli --import out/mau/u.tcc

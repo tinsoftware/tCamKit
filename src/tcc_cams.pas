@@ -80,8 +80,30 @@ type
     Onvif: string;        // địa chỉ dịch vụ ONVIF (XAddr) nếu có
     Group: string;
     Serial: string;       // số sê-ri thiết bị (nhập từ phần mềm của hãng – thiết bị P2P chưa có địa chỉ IP)
+    Chans: Integer;       // số kênh của đầu ghi (≤ 1 = một camera, xem kênh Ch); > 1 = đầu ghi, kênh 1..Chans (Ch bỏ qua)
+    ChNames: array of string;   // tên từng kênh (chỉ số 0 = kênh 1; '' = "Kênh n")
+    ChHide: array of Integer;   // kênh ẩn khỏi lưới (danh sách tùy chọn)
   end;
   TCameras = array of TCamera;
+
+const
+  MAX_CHANS = 64;
+
+{ số kênh hiển thị được (đầu ghi: Chans; camera / đường dẫn tự nhập: 1) }
+function ChanCount(const C: TCamera): Integer;
+{ số kênh thật thứ I (0-based) – camera một kênh trả C.Ch }
+function ChanNo(const C: TCamera; I: Integer): Integer;
+function IsNvr(const C: TCamera): Boolean;
+function ChanName(const C: TCamera; Ch: Integer): string;
+procedure SetChanName(var C: TCamera; Ch: Integer; const AName: string);
+function ChanHidden(const C: TCamera; Ch: Integer): Boolean;
+procedure SetChanHidden(var C: TCamera; Ch: Integer; Hide: Boolean);
+{ đường dẫn luồng của kênh Ch }
+function StreamUrlCh(const C: TCamera; Ch: Integer; Main: Boolean): string;
+{ xem lại trên đầu ghi qua RTSP (Hikvision / Ezviz, Dahua / Imou / KBVision, Uniview); '' nếu hãng không hỗ trợ.
+  Giờ tính theo đồng hồ của đầu ghi. }
+function PlaybackUrl(const C: TCamera; Ch: Integer; T0, T1: TDateTime): string;
+function CanPlayback(const C: TCamera): Boolean;
 
 { chỉ số trong BRANDS; -1 nếu không có }
 function BrandIndex(const Key: string): Integer;
@@ -148,7 +170,7 @@ implementation
 
 uses
   {$IFDEF UNIX}BaseUnix,{$ENDIF}
-  StrUtils, fpjson, jsonparser, base64, DOM, XMLRead, tcc_i18n, tcc_sys, tkit_sha256, tkit_license;
+  Math, DateUtils, StrUtils, fpjson, jsonparser, base64, DOM, XMLRead, tcc_i18n, tcc_sys, tkit_sha256, tkit_license;
 
 function BrandIndex(const Key: string): Integer;
 var
@@ -374,6 +396,136 @@ begin
     Result := BuildUrl(C.Brand, C.Host, C.Port, C.User, C.Pass, C.Ch, Main);
 end;
 
+function IsNvr(const C: TCamera): Boolean;
+begin
+  Result := C.Chans > 1;
+end;
+
+function ChanCount(const C: TCamera): Integer;
+begin
+  if C.Chans > 1 then
+    Result := C.Chans
+  else
+    Result := 1;
+end;
+
+function ChanNo(const C: TCamera; I: Integer): Integer;
+begin
+  if C.Chans > 1 then
+    Result := I + 1
+  else
+    Result := Max(1, C.Ch);
+end;
+
+function ChanName(const C: TCamera; Ch: Integer): string;
+begin
+  Result := '';
+  if (Ch >= 1) and (Ch <= Length(C.ChNames)) then
+    Result := Trim(C.ChNames[Ch - 1]);
+  if Result = '' then
+  begin
+    if C.Chans > 1 then
+      Result := Format(_('Kênh %d'), [Ch])
+    else
+      Result := C.Name;
+  end;
+end;
+
+procedure SetChanName(var C: TCamera; Ch: Integer; const AName: string);
+begin
+  if (Ch < 1) or (Ch > MAX_CHANS) then
+    Exit;
+  if Length(C.ChNames) < Ch then
+    SetLength(C.ChNames, Ch);
+  C.ChNames[Ch - 1] := Trim(AName);
+end;
+
+function ChanHidden(const C: TCamera; Ch: Integer): Boolean;
+var
+  i: Integer;
+begin
+  for i := 0 to High(C.ChHide) do
+    if C.ChHide[i] = Ch then
+      Exit(True);
+  Result := False;
+end;
+
+procedure SetChanHidden(var C: TCamera; Ch: Integer; Hide: Boolean);
+var
+  i, j: Integer;
+begin
+  if Hide = ChanHidden(C, Ch) then
+    Exit;
+  if Hide then
+  begin
+    SetLength(C.ChHide, Length(C.ChHide) + 1);
+    C.ChHide[High(C.ChHide)] := Ch;
+  end
+  else
+  begin
+    j := 0;
+    for i := 0 to High(C.ChHide) do
+      if C.ChHide[i] <> Ch then
+      begin
+        C.ChHide[j] := C.ChHide[i];
+        Inc(j);
+      end;
+    SetLength(C.ChHide, j);
+  end;
+end;
+
+function StreamUrlCh(const C: TCamera; Ch: Integer; Main: Boolean): string;
+var
+  x: TCamera;
+begin
+  x := C;
+  x.Ch := Ch;
+  Result := StreamUrl(x, Main);
+end;
+
+function CanPlayback(const C: TCamera): Boolean;
+begin
+  Result := (C.Host <> '') and ((C.Url = '') or (C.Brand <> 'custom')) and
+    ((C.Brand = 'hikvision') or (C.Brand = 'ezviz') or (C.Brand = 'dahua') or (C.Brand = 'imou') or (C.Brand = 'uniview'));
+end;
+
+function PlaybackUrl(const C: TCamera; Ch: Integer; T0, T1: TDateTime): string;
+var
+  b, auth, hp: string;
+  port: Integer;
+begin
+  Result := '';
+  if not CanPlayback(C) then
+    Exit;
+  if Ch < 1 then
+    Ch := 1;
+  auth := '';
+  if C.User <> '' then
+  begin
+    auth := UrlEncodePart(C.User);
+    if C.Pass <> '' then
+      auth := auth + ':' + UrlEncodePart(C.Pass);
+    auth := auth + '@';
+  end;
+  port := C.Port;
+  if port <= 0 then
+    port := 554;
+  hp := C.Host;
+  if port <> 554 then
+    hp := hp + ':' + IntToStr(port);
+  b := C.Brand;
+  if (b = 'hikvision') or (b = 'ezviz') then
+    // ISAPI / RTSP: /Streaming/tracks/<kênh>01?starttime=yyyymmddThhmmssZ (đầu ghi hiểu là giờ của nó)
+    Result := 'rtsp://' + auth + hp + '/Streaming/tracks/' + IntToStr(Ch * 100 + 1) +
+      '?starttime=' + FormatDateTime('yyyymmdd"T"hhnnss"Z"', T0) + '&endtime=' + FormatDateTime('yyyymmdd"T"hhnnss"Z"', T1)
+  else if (b = 'dahua') or (b = 'imou') then
+    Result := 'rtsp://' + auth + hp + '/cam/playback?channel=' + IntToStr(Ch) + '&subtype=0' +
+      '&starttime=' + FormatDateTime('yyyy"_"mm"_"dd"_"hh"_"nn"_"ss', T0) + '&endtime=' + FormatDateTime('yyyy"_"mm"_"dd"_"hh"_"nn"_"ss', T1)
+  else if b = 'uniview' then
+    Result := 'rtsp://' + auth + hp + '/c' + IntToStr(Ch) + '/b' + IntToStr(DateTimeToUnix(T0, False)) +
+      '/e' + IntToStr(DateTimeToUnix(T1, False)) + '/replay/';
+end;
+
 function GuessBrandByPorts(const Ports: array of Integer): string;
 var
   i: Integer;
@@ -559,6 +711,8 @@ begin
 end;
 
 function CamFromJson(o: TJSONObject): TCamera;
+var
+  i: Integer;
 begin
   Result := Default(TCamera);
   Result.Id := o.Get('id', '');
@@ -576,11 +730,31 @@ begin
   Result.Onvif := o.Get('onvif', '');
   Result.Group := o.Get('group', '');
   Result.Serial := o.Get('serial', '');
+  Result.Chans := o.Get('chans', 0);
+  if Result.Chans > MAX_CHANS then
+    Result.Chans := MAX_CHANS;
+  if o.Find('chNames') is TJSONArray then
+    with TJSONArray(o.Find('chNames')) do
+    begin
+      SetLength(Result.ChNames, Count);
+      for i := 0 to Count - 1 do
+        Result.ChNames[i] := Strings[i];
+    end;
+  if o.Find('chHide') is TJSONArray then
+    with TJSONArray(o.Find('chHide')) do
+    begin
+      SetLength(Result.ChHide, Count);
+      for i := 0 to Count - 1 do
+        Result.ChHide[i] := Integers[i];
+    end;
   if Result.Name = '' then
     Result.Name := IfThen(Result.Host <> '', Result.Host, 'Camera');
 end;
 
 function CamToJson(const C: TCamera; WithPass: Boolean): TJSONObject;
+var
+  a: TJSONArray;
+  i: Integer;
 begin
   Result := TJSONObject.Create;
   Result.Add('id', C.Id);
@@ -596,6 +770,21 @@ begin
   if C.Onvif <> '' then Result.Add('onvif', C.Onvif);
   if C.Group <> '' then Result.Add('group', C.Group);
   if C.Serial <> '' then Result.Add('serial', C.Serial);
+  if C.Chans > 1 then Result.Add('chans', C.Chans);
+  if Length(C.ChNames) > 0 then
+  begin
+    a := TJSONArray.Create;
+    for i := 0 to High(C.ChNames) do
+      a.Add(C.ChNames[i]);
+    Result.Add('chNames', a);
+  end;
+  if Length(C.ChHide) > 0 then
+  begin
+    a := TJSONArray.Create;
+    for i := 0 to High(C.ChHide) do
+      a.Add(C.ChHide[i]);
+    Result.Add('chHide', a);
+  end;
 end;
 
 function CodeToUtf8(C: Cardinal): string;
@@ -722,7 +911,7 @@ begin
   Result := GLocked;
 end;
 
-{ cameras.json bản 2: { "app", "version": 2, "enc": "tc1:…" } – cả danh sách (tên, địa chỉ, tài khoản, mật khẩu) là dữ liệu cá nhân,
+{ cameras.json bản 2: ("app", "version": 2, "enc": "tc1:…") – cả danh sách (tên, địa chỉ, tài khoản, mật khẩu) là dữ liệu cá nhân,
   mã hóa toàn bộ; bên trong mật khẩu còn được mã hóa riêng lần nữa. Bản 1 (chỉ mã hóa mật khẩu) vẫn đọc được, lần lưu sau đổi sang bản 2. }
 function LoadCams: TCameras;
 var

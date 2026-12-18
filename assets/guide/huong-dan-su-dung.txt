@@ -16,19 +16,25 @@ P	Nút **Trang chính** (hoặc Esc) để quay lại; mỗi chế độ giữ n
 P	**Thanh đầu** (bên phải): **Ngôn ngữ** (VI / EN) · **Cỡ chữ** (90 – 175 %) · **Hướng dẫn** (F1) · **Giới thiệu** · **Cài đặt** (Ctrl+,).
 P	**Cài đặt** gồm: **Chung** (ngôn ngữ, cỡ chữ, thư mục dữ liệu) · **Công cụ** (tình trạng ffmpeg, ffprobe, ffplay) · **Ứng dụng liên kết** (mở / cài app tinsoftware khác: tFolderAudit, tNetKit, tVideoAuto, tCleanKit, tMediaKit) · **Bản quyền & cập nhật** (mã TCC-… hoặc mã trọn bộ tKit TKS-…, kiểm tra bản mới).
 H2	3-tlive--xem-trực-tiếp	3. tLive – Xem trực tiếp
+P	Màn hình chia 2 phần như phần mềm CCTV: **cây thiết bị** bên trái, **lưới kênh** ở giữa.
+P	**Cây thiết bị (trái)** – *Tất cả thiết bị* › đầu ghi / camera › từng kênh; chấm xanh = đang có hình, cam = đang kết nối, đỏ = lỗi.
+LI	Nút trên cây: **Thêm** · **Sửa** · **Xóa** · **Nhập danh sách** (.tcc, .m3u, .csv, .xml của SmartPSS / DSS) · **Xuất danh sách** (không kèm mật khẩu).
+LI	Bấm *Tất cả thiết bị* = xem mọi kênh của mọi thiết bị; bấm một đầu ghi = xem các kênh của đầu ghi đó; bấm một kênh = chọn ô của kênh; bấm đúp kênh = phóng to kênh đó.
+LI	**Kéo thả** thiết bị để sắp xếp (hoặc chuột phải › Lên trên / Xuống dưới).
+LI	**Chuột phải thiết bị:** Xem tất cả kênh · **Chọn kênh hiển thị…** (tích kênh muốn hiện) · **Dò kênh…** · Ghi hình / Dừng ghi tất cả kênh · Kết nối lại · Sửa · Mở trang quản trị · Lên / Xuống · Xóa. **Chuột phải kênh:** Xem kênh này · Đổi tên kênh · Ẩn / Hiện kênh.
+P	**Thêm đầu ghi:** **Thêm** → chọn hãng, nhập IP, tài khoản, mật khẩu, **Số kênh** (4, 8, 16, 32…) – hoặc bấm **Dò kênh** để app thử từng kênh (tối đa 32) và tự ẩn kênh chưa gắn camera → **Lưu**. Camera lẻ để Số kênh = 1. Camera ONVIF / hãng khác: chọn **ONVIF** → **Lấy từ ONVIF**; có sẵn đường dẫn: **Tự nhập đường dẫn**.
+P	**Lưới kênh (giữa)**
 TR	Việc	Cách làm
-TR	Thêm camera	**Thêm camera** → chọn hãng, nhập IP, kênh, tài khoản, mật khẩu → **Kiểm tra luồng** → **Lưu**
-TR	Đầu ghi nhiều kênh	Thêm mỗi kênh một camera (cùng IP, **Kênh** 1, 2, 3…)
-TR	Camera ONVIF / hãng khác	Chọn hãng **ONVIF**, nhập IP, tài khoản → **Lấy từ ONVIF** (app hỏi camera đường dẫn luồng)
-TR	Có sẵn đường dẫn	Chọn **Tự nhập đường dẫn**, dán `rtsp://…` (luồng phụ không bắt buộc)
-TR	Đổi lưới	**Lưới** → 1, 4, 9, 16 ô; nhiều camera hơn thì **Trang trước / sau** (Page Up / Page Down)
-TR	Xem nét toàn màn hình	Bấm đúp ô (hoặc chọn ô rồi Enter / **Toàn màn hình**) – mở cửa sổ ffplay độ trễ thấp
-TR	Chụp ảnh	Chọn ô → **Chụp ảnh**: ảnh JPG độ phân giải gốc ở `Video\tCamKit\<tên camera>\`
-TR	Ghi hình	Chọn ô → **Ghi hình**; bấm lại (**Dừng ghi**) để dừng. Mỗi 15 phút một tệp MP4, hình chép nguyên không nén lại
-TR	Sửa / xóa	Chọn ô → **Sửa** / **Xóa** (xóa khỏi danh sách, video đã ghi vẫn giữ)
-TR	Nhập / xuất danh sách	**Nhập danh sách** (.tcc, .m3u, .csv, .xml của SmartPSS / DSS) · **Xuất danh sách** (.tcc / .m3u, không kèm mật khẩu)
+TR	Đổi số ô	**Lưới** → Tự động (vừa số kênh, tối đa 16 ô / trang), 1, 4, 9, 16, 25, 36; nhiều kênh hơn thì **Trang trước / sau** (Page Up / Page Down)
+TR	Phóng to một ô	Bấm đúp ô (hoặc Enter); bấm đúp / Esc để thu về lưới
+TR	Di chuyển ô chọn	Phím mũi tên
+TR	Toàn màn hình	Ctrl+Enter / F11 / **Toàn màn hình** – cửa sổ ffplay độ trễ thấp, luồng chính
+TR	Chụp ảnh	**Chụp ảnh** – JPG độ phân giải gốc ở `Video\tCamKit\<thiết bị> - <kênh>\`
+TR	Ghi hình	**Ghi hình** / **Dừng ghi** – mỗi 15 phút một tệp MP4, hình chép nguyên không nén lại
+TR	Xem lại trên đầu ghi	**Xem lại** – nhập thời điểm (giờ của đầu ghi) và số phút; Hikvision, Ezviz, Dahua, Imou, KBVision, Uniview
 /T
-LI	Lưới nhiều ô dùng **luồng phụ** (nhẹ) cho đỡ tốn mạng và máy; lưới 1 ô dùng **luồng chính** (nét).
+P	**Chuột phải một ô:** Toàn màn hình · Phóng to / Thu về lưới · **Luồng chính (nét)** cho riêng ô đó · Chụp ảnh · Ghi hình / Dừng ghi · **Xem lại trên đầu ghi…** · **Tải đoạn ghi về máy…** (MP4) · Mở thư mục ghi · **Thông tin luồng** (mã hóa, độ phân giải, FPS) · Kết nối lại · Đổi tên kênh · Ẩn kênh khỏi lưới · Sao chép đường dẫn (không mật khẩu) · Sửa thiết bị · Mở trang quản trị.
+LI	Lưới nhiều ô dùng **luồng phụ** (nhẹ); 1 ô / phóng to / bật *Luồng chính* dùng **luồng chính** (nét). Đổi lưới hay trang không ngắt các kênh đang xem.
 LI	Mất kết nối: ô báo lý do (sai mật khẩu, sai đường dẫn, camera tắt…) và **tự nối lại**. Sai mật khẩu thì 60 giây mới thử lại – tránh camera khoá tài khoản.
 LI	**Thông tin camera là dữ liệu cá nhân:** cả danh sách (tên, địa chỉ, tài khoản, mật khẩu) được **mã hóa theo cách riêng của tCamKit** (khoá gắn với bản cài và máy này) – không tệp nào lưu chữ thường; chép sang máy khác thì không đọc được, app giữ lại tệp cũ và nhắc thêm lại.
 LI	**Mật khẩu đã lưu không hiện lại ở bất cứ đâu**, kể cả trong app: hộp thoại Sửa để trống ô mật khẩu (để trống = giữ nguyên, gõ mới = thay), đường dẫn luôn hiện dạng `admin:***@…`, xuất danh sách và dòng lệnh không bao giờ kèm mật khẩu. Quên mật khẩu thì đặt lại trên camera. Tên camera, địa chỉ, tài khoản (dữ liệu cá nhân) hiện màu xanh lá.
@@ -62,11 +68,13 @@ P	`tCamKit-cli` (cùng thư mục với `tCamKit.exe`) – dùng cho script, má
 TR	Lệnh	Việc
 TR	`--brands`	danh sách hãng và mẫu đường dẫn
 TR	`--rtsp-url <hãng> <IP> [--user U] [--pass P] [--port N] [--ch N] [--sub]`	in đường dẫn RTSP
-TR	`--list [--json]` · `--add <tên> --brand <hãng> --host <IP> …` · `--remove <tên>`	quản lý danh sách camera
+TR	`--list [--json]` · `--add <tên> --brand <hãng> --host <IP> [--chans 16] …` · `--remove <tên>`	quản lý danh sách camera
 TR	`--import <tệp>` · `--export <tệp.tcc|m3u>`	nhập (.tcc, .m3u, .csv, .xml SmartPSS / DSS) / xuất (không mật khẩu)
 TR	`--scan [--prefix 192.168.1] [--json]`	dò camera trong mạng
 TR	`--onvif <IP> [--user U] [--pass P]`	hỏi camera ONVIF: hãng, model, đường dẫn luồng
-TR	`--probe <rtsp://… | tên camera>`	kiểm tra luồng
+TR	`--channels <tên đầu ghi> [--max 16] [--save]`	dò kênh có hình
+TR	`--playback <tên đầu ghi> [--ch N] --from "2026-01-31 08:30" [--minutes 5] <đoạn.mp4>`	tải đoạn ghi trên đầu ghi
+TR	`--probe <rtsp://… | tên camera> [--ch N]`	kiểm tra luồng (kênh N của đầu ghi)
 TR	`--snapshot <rtsp://… | tên camera> <ảnh.jpg>`	chụp ảnh
 TR	`--record <rtsp://… | tên camera> <thư mục> [--minutes N]`	ghi hình N phút
 TR	`--storage [--res 1080p] [--codec h265] [--fps 15] [--cams 8] [--days 30] [--hdd 4]`	tính dung lượng ổ ghi

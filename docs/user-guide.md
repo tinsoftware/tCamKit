@@ -38,20 +38,36 @@ Inside a mode, the **header** has buttons to jump to tLive, tScan, tRec, tTool �
 
 ## 3. tLive – Live view
 
+The screen is laid out like CCTV software: the **device tree** on the left, the **channel grid** in the middle.
+
+**Device tree (left)** – *All devices* › NVR / camera › each channel; green dot = video, orange = connecting, red = error.
+- Buttons: **Add** · **Edit** · **Delete** · **Import list** (.tcc, .m3u, .csv, SmartPSS / DSS .xml) · **Export list** (no passwords).
+- Click *All devices* = every channel of every device; click an NVR = its channels; click a channel = select its tile; double-click a channel = enlarge it.
+- **Drag and drop** devices to reorder (or right-click › Move up / Move down).
+- **Right-click a device:** View all channels · **Choose visible channels…** · **Detect channels…** · Record / Stop recording all channels ·
+  Reconnect · Edit · Open web admin · Move up / down · Delete. **Right-click a channel:** View this channel · Rename channel · Hide / Show channel.
+
+**Add an NVR:** **Add** → pick the brand, enter IP, username, password, **Channels** (4, 8, 16, 32…) – or click **Detect channels** to try each
+channel (up to 32) and hide channels without cameras → **Save**. Single camera: Channels = 1. ONVIF / other brands: pick **ONVIF** → **Get from ONVIF**;
+have a URL: **Custom URL**.
+
+**Channel grid (middle)**
+
 | Task | How |
 |---|---|
-| Add a camera | **Add camera** → pick the brand, enter IP, channel, username, password → **Check stream** → **Save** |
-| Multi-channel NVR | Add one camera per channel (same IP, **Channel** 1, 2, 3…) |
-| ONVIF / other brands | Pick **ONVIF**, enter IP and login → **Get from ONVIF** (the app asks the camera for its stream URLs) |
-| You have a URL | Pick **Custom URL** and paste `rtsp://…` (sub stream optional) |
-| Grid size | **Grid** → 1, 4, 9, 16 tiles; with more cameras use **Previous / Next page** (Page Up / Page Down) |
-| Full screen | Double-click a tile (or select it and press Enter / **Full screen**) – opens a low-latency ffplay window |
-| Snapshot | Select a tile → **Snapshot**: full-resolution JPG in `Videos\tCamKit\<camera name>\` |
-| Record | Select a tile → **Record**; click again (**Stop recording**) to stop. One MP4 every 15 minutes, video copied without re-encoding |
-| Edit / delete | Select a tile → **Edit** / **Delete** (removes it from the list; recordings are kept) |
-| Import / export | **Import list** (.tcc, .m3u, .csv, SmartPSS / DSS .xml) · **Export list** (.tcc / .m3u, without passwords) |
+| Grid size | **Grid** → Auto (fits the channel count, up to 16 tiles per page), 1, 4, 9, 16, 25, 36; more channels: **Previous / Next page** (Page Up / Page Down) |
+| Enlarge a tile | Double-click (or Enter); double-click / Esc to go back |
+| Move the selection | Arrow keys |
+| Full screen | Ctrl+Enter / F11 / **Full screen** – low-latency ffplay window, main stream |
+| Snapshot | **Snapshot** – full-resolution JPG in `Videos\tCamKit\<device> - <channel>\` |
+| Record | **Record** / **Stop recording** – one MP4 every 15 minutes, video copied without re-encoding |
+| Recorder playback | **Playback** – enter the start (recorder time) and minutes; Hikvision, Ezviz, Dahua, Imou, Uniview |
 
-- Multi-tile grids use the **sub stream** (light) to spare the network and CPU; a 1-tile grid uses the **main stream** (sharp).
+**Right-click a tile:** Full screen · Enlarge / Back to grid · **Main stream (sharp)** for that tile · Snapshot · Record / Stop recording ·
+**Play back from recorder…** · **Download clip from recorder…** (MP4) · Open recordings folder · **Stream info** (codec, resolution, FPS) · Reconnect ·
+Rename channel · Hide channel from grid · Copy URL (without password) · Edit device · Open web admin.
+
+- Multi-tile grids use the **sub stream** (light); 1 tile / enlarged / *Main stream* uses the **main stream** (sharp). Changing grid or page keeps running channels.
 - On disconnect the tile shows why (wrong password, wrong URL, camera off…) and **reconnects automatically**. With a wrong password it
   waits 60 seconds between tries so the camera does not lock the account.
 - **Camera details are personal data:** the whole list (names, addresses, usernames, passwords) is **encrypted with tCamKit's own scheme**
@@ -111,11 +127,13 @@ Estimates use an average bitrate – busy scenes and noisy nights need more.
 |---|---|
 | `--brands` | brands and URL templates |
 | `--rtsp-url <brand> <IP> [--user U] [--pass P] [--port N] [--ch N] [--sub]` | print the RTSP URL |
-| `--list [--json]` · `--add <name> --brand <brand> --host <IP> …` · `--remove <name>` | manage the camera list |
+| `--list [--json]` · `--add <name> --brand <brand> --host <IP> [--chans 16] …` · `--remove <name>` | manage the camera list |
 | `--import <file>` · `--export <file.tcc\|m3u>` | import (.tcc, .m3u, .csv, SmartPSS / DSS .xml) / export (no passwords) |
 | `--scan [--prefix 192.168.1] [--json]` | discover cameras on the network |
 | `--onvif <IP> [--user U] [--pass P]` | ask an ONVIF camera: maker, model, stream URLs |
-| `--probe <rtsp://… \| camera name>` | check a stream |
+| `--channels <NVR name> [--max 16] [--save]` | detect channels with video |
+| `--playback <NVR name> [--ch N] --from "2026-01-31 08:30" [--minutes 5] <clip.mp4>` | download a recorded clip from the NVR |
+| `--probe <rtsp://… \| camera name> [--ch N]` | check a stream (channel N of an NVR) |
 | `--snapshot <rtsp://… \| camera name> <image.jpg>` | take a snapshot |
 | `--record <rtsp://… \| camera name> <folder> [--minutes N]` | record N minutes |
 | `--storage [--res 1080p] [--codec h265] [--fps 15] [--cams 8] [--days 30] [--hdd 4]` | storage calculator |
