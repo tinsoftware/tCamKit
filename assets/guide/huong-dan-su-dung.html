@@ -176,6 +176,16 @@ footer{margin-top:48px;padding-top:14px;border-top:1px solid var(--line);color:v
 <tr><td><code>--capabilities</code> · <code>--find-app &lt;khoá&gt;</code> · <code>--detect &lt;file…&gt;</code> · <code>--version</code></td><td>tKit Link, chẩn đoán</td></tr>
 </tbody></table></div>
 <p>Mã thoát: 0 được · 1 lỗi / không có · 2 sai tham số.</p>
+<h3 id="tcam-gateway-từ-05--máy-ghi-luôn-bật-thay-đầu-ghi">tCam Gateway (từ 0.5) – máy ghi luôn bật thay đầu ghi</h3>
+<p><code>tCamKit-cli --gateway</code> chạy nền không giao diện trên một máy luôn bật (mini PC, PC cũ, Raspberry Pi 4/5 – bản <code>tCamKit-cli-linux-arm64</code>, NAS chạy Linux): <strong>ghi hình 24/7 hoặc theo lịch</strong>, <strong>phát hiện chuyển động</strong> (gửi ảnh qua <strong>Telegram</strong>), <strong>tự xoá bản ghi cũ</strong>, và một <strong>trang web cho điện thoại</strong> (xem trực tiếp, xem lại, tải đoạn ghi). Dùng chung danh sách camera đã mã hóa và thư mục ghi với app – tRec (thanh thời gian) đọc được bản ghi của Gateway.</p>
+<ol>
+<li>Thêm camera (app tLive, hoặc <code>--add</code>), rồi chọn kênh cần ghi: <code>tCamKit-cli --gateway channel &quot;Cổng trước&quot; --record always --motion on</code> · <code>--record schedule --hours &quot;1-5 08:00-18:00; 6 08:00-12:00&quot;</code> (1 = thứ Hai … 7 = Chủ nhật) · <code>--record motion</code> (chỉ ghi khi có chuyển động, ghi tiếp 60 giây) · <code>--sensitivity 0.02</code> (nhỏ = nhạy hơn) · <code>--remove</code>.</li>
+<li>Giữ bao lâu: <code>tCamKit-cli --gateway set --keep-days 30 --max-use 90</code> (quá 30 ngày, hoặc ổ dùng quá 90% thì xoá đoạn cũ nhất trước).</li>
+<li>Web cho điện thoại: <code>tCamKit-cli --gateway web-pass</code> (mật khẩu ≥ 8 ký tự, chỉ lưu bản băm) → mở <code>http://&lt;IP máy Gateway&gt;:8787</code>. Xem từ xa: cài <strong>Tailscale</strong> (hoặc WireGuard) trên máy Gateway và điện thoại – <strong>không mở cổng ra Internet</strong>.</li>
+<li>Cảnh báo Telegram: tạo bot bằng @BotFather, lấy mã cuộc trò chuyện, rồi <code>tCamKit-cli --gateway telegram --chat &lt;mã&gt;</code> (nhập token – token được mã hóa như mật khẩu camera) · <code>--gateway telegram-test</code>.</li>
+<li>Chạy: <code>tCamKit-cli --gateway run</code> (Ctrl+C để dừng) · tự chạy khi bật máy: <code>tCamKit-cli --gateway install</code> (Linux: dịch vụ systemd; Windows: in lệnh tạo tác vụ khi đăng nhập) · <code>--gateway status</code> · <code>--gateway cleanup</code>.</li>
+</ol>
+<p>Cần: ffmpeg, curl. Mỗi kênh ghi chép nguyên hình (không nén lại) nên CPU rất nhẹ; phát hiện chuyển động dùng luồng phụ thu nhỏ 2 hình / giây.</p>
 <h2 id="8-câu-hỏi-thường-gặp">8. Câu hỏi thường gặp</h2>
 <p><strong>Camera hiện "Sai tài khoản hoặc mật khẩu"?</strong> Kiểm tra lại trong app của hãng. Ezviz dùng mã xác minh trên tem, Imou dùng Safety Code, Tapo cần <em>Tài khoản camera</em> tạo trong app Tapo (không phải tài khoản TP-Link).</p>
 <p><strong>"Không kết nối được"?</strong> Máy tính và camera phải cùng mạng; kiểm tra IP (tScan), cổng RTSP (thường 554) và đã bật RTSP (Reolink, Ezviz).</p>

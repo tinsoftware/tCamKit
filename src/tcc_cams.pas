@@ -183,6 +183,10 @@ function StorageDays(Kbps, Cams: Integer; HoursPerDay: Double; MotionPct: Intege
 { cỡ ổ thương mại gần nhất ≥ Bytes: "2 TB", "4 TB"… }
 function SuggestHdd(Bytes: Double): string;
 
+{ mã hóa / giải mã chuỗi bí mật bằng khoá của bản cài này (dùng cho mật khẩu camera, token Telegram của Gateway) }
+function Protect(const S: string): string;
+function Unprotect(const S: string): string;
+
 implementation
 
 uses

@@ -14,8 +14,9 @@ function RunCli: Integer;
 implementation
 
 uses
+  {$IFDEF UNIX}BaseUnix,{$ENDIF}{$IFDEF WINDOWS}Windows,{$ENDIF}   // trước tcc_modes: BaseUnix cũng có kiểu TMode
   Classes, SysUtils, fpjson, Math, StrUtils, DateUtils, tcc_brand, tcc_sys, tcc_i18n, tcc_modes, tcc_cams, tcc_onvif, tcc_stream,
-  tcc_tools, tkit_link, tcc_kitlink, tcc_crypto, tcc_timeline;
+  tcc_tools, tkit_link, tcc_kitlink, tcc_crypto, tcc_timeline, tcc_gateway;
 
 const
   CMDS: array[0..17] of string = ('--version', '--help', '-h', '--detect', '--capabilities', '--find-app', '--brands',
@@ -35,7 +36,7 @@ begin
     if a = CMDS[i] then
       Exit(True);
   Result := (a = '--record') or (a = '--channels') or (a = '--playback') or (a = '--backup') or (a = '--restore') or
-    (a = '--selftest-crypto') or (a = '--ptz') or (a = '--timeline') or (a = '--clip');
+    (a = '--selftest-crypto') or (a = '--ptz') or (a = '--timeline') or (a = '--clip') or (a = '--gateway');
 end;
 
 { giá trị của --tên (tìm từ tham số thứ From) }
@@ -105,6 +106,8 @@ begin
   WriteLn('  tCamKit-cli --snapshot <rtsp://… | tên camera> <ảnh.jpg>');   {noi18n}
   WriteLn('  tCamKit-cli --record <rtsp://… | tên camera> <thư mục> [--minutes N | --seconds N]');   {noi18n}
   WriteLn('  tCamKit-cli --timeline <camera | thư mục> [--date 2026-01-31] [--json]  ·  --clip <camera> --from "…" --to "…" <đoạn.mp4> [--dir <thư mục ghi>]');   {noi18n}
+  WriteLn('  tCamKit-cli --gateway status | run | channel <camera> [--ch N] --record always|schedule|motion|off [--hours "1-5 08:00-18:00"] [--motion on] [--sensitivity 0.02] [--remove]');   {noi18n}
+  WriteLn('  tCamKit-cli --gateway set [--keep-days 30] [--max-use 90] [--port 8787] [--bind 0.0.0.0] [--dir …] | web-pass | telegram --chat <id> | telegram-test | cleanup | install');   {noi18n}
   WriteLn('  tCamKit-cli --storage [--res 0..6] [--codec h264|h264+|h265|h265+] [--fps 25] [--cams 4] [--hours 24] [--days 30] [--motion 100] [--hdd TB]');   {noi18n}
   WriteLn('  tCamKit-cli --detect <file…>  ·  --capabilities  ·  --find-app <khoá>  ·  --version');   {noi18n}
   WriteLn;
@@ -689,6 +692,253 @@ begin
   Result := 0;
 end;
 
+{ ───────── tCam Gateway ───────── }
+
+var
+  GwStop: Boolean = False;
+
+{$IFDEF UNIX}
+procedure GwSignal(Sig: cint); cdecl;
+begin
+  GwStop := True;
+end;
+{$ENDIF}
+{$IFDEF WINDOWS}
+function GwCtrl(CtrlType: DWORD): BOOL; stdcall;
+begin
+  GwStop := True;
+  Result := True;
+end;
+{$ENDIF}
+
+function SecretIn(const EnvName, Prompt: string): string;
+begin
+  Result := GetEnvironmentVariable(EnvName);
+  if Result = '' then
+  begin
+    Write(StdErr, Prompt);
+    ReadLn(Result);
+  end;
+  Result := Trim(Result);
+end;
+
+function GwStatus(const G: TGwConfig): Integer;
+var
+  cams: TCameras;
+  i, k: Integer;
+  nm: string;
+begin
+  cams := LoadCamsCli;
+  WriteLn(_('Cấu hình:'), ' ', GwConfigFile);
+  WriteLn(Format(_('Giữ bản ghi %d ngày · ổ dùng tối đa %d%% · thư mục %s'), [G.KeepDays, G.MaxUse, IfThen(G.OutDir <> '', G.OutDir, DefaultOutputDir)]));
+  if G.WebHash <> '' then
+    WriteLn(Format(_('Web: cổng %d, địa chỉ nghe %s, tài khoản %s'), [G.Port, G.Bind, G.WebUser]))
+  else
+    WriteLn(_('Web: tắt (chưa đặt mật khẩu – tCamKit-cli --gateway web-pass)'));
+  if (G.TgToken <> '') and (G.TgChat <> '') then
+    WriteLn(_('Telegram: đã cài đặt'))
+  else
+    WriteLn(_('Telegram: chưa cài đặt'));
+  for i := 0 to High(G.Channels) do
+  begin
+    k := CamIndexOf(cams, G.Channels[i].CamId);
+    if k >= 0 then
+      nm := cams[k].Name
+    else
+      nm := '? ' + G.Channels[i].CamId;
+    WriteLn(nm, #9, _('kênh'), ' ', G.Channels[i].Ch, #9, ModeKey(G.Channels[i].Mode), #9,
+      IfThen(G.Channels[i].Hours <> '', G.Channels[i].Hours, '24/7'), #9,
+      IfThen(G.Channels[i].Motion, _('chuyển động') + ' ' + FmtSecs(G.Channels[i].Sensitivity), '-'));
+  end;
+  Result := 0;
+end;
+
+{ --gateway run | status | channel <camera> … | set … | web-pass | telegram --chat <id> | telegram-test | install }
+function CmdGateway: Integer;
+var
+  g: TGwConfig;
+  sub, v, err, fn: string;
+  c: TCamera;
+  i, k, ch: Integer;
+  m: TGwRecMode;
+  sl: TStringList;
+  fz: Int64;
+begin
+  sub := LowerCase(Pos1(1));
+  g := LoadGwConfig;
+  Result := 0;
+  if (sub = '') or (sub = 'status') then
+    Exit(GwStatus(g));
+  if sub = 'run' then
+  begin
+    {$IFDEF UNIX}
+    FpSignal(SIGINT, @GwSignal);
+    FpSignal(SIGTERM, @GwSignal);
+    {$ENDIF}
+    {$IFDEF WINDOWS}
+    SetConsoleCtrlHandler(@GwCtrl, True);
+    {$ENDIF}
+    if Length(g.Channels) = 0 then
+    begin
+      WriteLn(StdErr, _('Chưa có kênh nào – thêm bằng: tCamKit-cli --gateway channel <camera> --record always'));
+      Exit(1);
+    end;
+    RunGateway(GwStop);
+    Exit(0);
+  end;
+  if sub = 'channel' then
+  begin
+    if not FindCam(Pos1(2), c) or (c.Id = '') then
+    begin
+      WriteLn(StdErr, _('Không thấy camera trong danh sách.'));
+      Exit(1);
+    end;
+    ch := StrToIntDef(Opt('--ch', '0'), 0);
+    if ch <= 0 then
+      ch := ChanNo(c, 0);
+    k := -1;
+    for i := 0 to High(g.Channels) do
+      if (g.Channels[i].CamId = c.Id) and (g.Channels[i].Ch = ch) then
+        k := i;
+    if Flag('--remove') then
+    begin
+      if k >= 0 then
+      begin
+        for i := k to High(g.Channels) - 1 do
+          g.Channels[i] := g.Channels[i + 1];
+        SetLength(g.Channels, Length(g.Channels) - 1);
+      end;
+      SaveGwConfig(g);
+      WriteLn(_('Đã xoá.'));
+      Exit(0);
+    end;
+    if k < 0 then
+    begin
+      SetLength(g.Channels, Length(g.Channels) + 1);
+      k := High(g.Channels);
+      g.Channels[k] := Default(TGwChannel);
+      g.Channels[k].CamId := c.Id;
+      g.Channels[k].Ch := ch;
+      g.Channels[k].Mode := grAlways;
+      g.Channels[k].Sensitivity := 0.02;
+    end;
+    v := Opt('--record', '');
+    if v <> '' then
+      if ParseMode(v, m) then
+        g.Channels[k].Mode := m
+      else
+      begin
+        WriteLn(StdErr, _('--record: always | schedule | motion | off'));
+        Exit(2);
+      end;
+    v := Opt('--hours', #0);
+    if v <> #0 then
+    begin
+      if not ValidSchedule(v) then
+      begin
+        WriteLn(StdErr, _('Sai --hours (VD: "1-5 08:00-18:00; 6 08:00-12:00", 1 = thứ Hai … 7 = Chủ nhật).'));
+        Exit(2);
+      end;
+      g.Channels[k].Hours := v;
+    end;
+    v := LowerCase(Opt('--motion', ''));
+    if v <> '' then
+      g.Channels[k].Motion := (v = 'on') or (v = '1') or (v = 'true');
+    v := Opt('--sensitivity', '');
+    if v <> '' then
+      g.Channels[k].Sensitivity := EnsureRange(StrToFloatDef(v, 0.02, DotFmt), 0.002, 0.5);
+    if g.Channels[k].Mode = grMotion then
+      g.Channels[k].Motion := True;
+    SaveGwConfig(g);
+    Exit(GwStatus(g));
+  end;
+  if sub = 'set' then
+  begin
+    g.KeepDays := Max(0, StrToIntDef(Opt('--keep-days', IntToStr(g.KeepDays)), g.KeepDays));
+    g.MaxUse := EnsureRange(StrToIntDef(Opt('--max-use', IntToStr(g.MaxUse)), g.MaxUse), 0, 99);
+    g.Port := EnsureRange(StrToIntDef(Opt('--port', IntToStr(g.Port)), g.Port), 1, 65535);
+    g.Bind := Opt('--bind', g.Bind);
+    g.OutDir := Opt('--dir', g.OutDir);
+    g.WebUser := Opt('--user', g.WebUser);
+    g.Cooldown := Max(10, StrToIntDef(Opt('--cooldown', IntToStr(g.Cooldown)), g.Cooldown));
+    SaveGwConfig(g);
+    Exit(GwStatus(g));
+  end;
+  if sub = 'web-pass' then
+  begin
+    v := SecretIn('TCC_WEB_PASS', _('Mật khẩu web của Gateway (ít nhất 8 ký tự): '));
+    if Length(v) < 8 then
+    begin
+      WriteLn(StdErr, _('Mật khẩu quá ngắn.'));
+      Exit(2);
+    end;
+    g.WebHash := HashWebPass(v);
+    SaveGwConfig(g);
+    WriteLn(_('Đã đặt mật khẩu web (chỉ lưu bản băm).'));
+    Exit(0);
+  end;
+  if sub = 'telegram' then
+  begin
+    g.TgChat := Opt('--chat', g.TgChat);
+    if Flag('--off') then
+    begin
+      g.TgToken := '';
+      g.TgChat := '';
+    end
+    else
+    begin
+      v := SecretIn('TCC_TELEGRAM_TOKEN', _('Token bot Telegram (từ @BotFather): '));
+      if v = '' then
+        Exit(2);
+      g.TgToken := Protect(v);
+    end;
+    SaveGwConfig(g);
+    WriteLn(_('Đã lưu cài đặt Telegram (token mã hóa).'));
+    Exit(0);
+  end;
+  if sub = 'telegram-test' then
+  begin
+    if TelegramSend(Unprotect(g.TgToken), g.TgChat, _('tCamKit Gateway: thử cảnh báo'), '', err) then
+    begin
+      WriteLn(_('Đã gửi.'));
+      Exit(0);
+    end;
+    WriteLn(StdErr, err);
+    Exit(1);
+  end;
+  if sub = 'cleanup' then
+  begin
+    k := CleanupOld(IfThen(g.OutDir <> '', g.OutDir, Opt('--dir', DefaultOutputDir)), g.KeepDays, g.MaxUse, fz);
+    WriteLn(Format(_('Đã xoá %d đoạn ghi cũ (%s)'), [k, HumanBytes(fz)]));
+    Exit(0);
+  end;
+  if sub = 'install' then
+  begin
+    {$IFDEF WINDOWS}
+    WriteLn(_('Chạy lệnh sau trong cửa sổ quản trị (Gateway tự chạy khi đăng nhập Windows):'));
+    WriteLn('schtasks /Create /TN "tCamKit Gateway" /SC ONLOGON /RL LIMITED /TR ""' + ParamStr(0) + '" --gateway run"');   {noi18n}
+    {$ELSE}
+    fn := IncludeTrailingPathDelimiter(GetEnvironmentVariable('HOME')) + '.config/systemd/user/tcamkit-gateway.service';
+    ForceDirectories(ExtractFileDir(fn));
+    sl := TStringList.Create;
+    try
+      sl.Text := SystemdUnit(ExpandFileName(ParamStr(0)), DataDir);
+      sl.WriteBOM := False;
+      sl.SaveToFile(fn);
+    finally
+      sl.Free;
+    end;
+    WriteLn(_('Đã ghi:'), ' ', fn);
+    WriteLn(_('Bật dịch vụ (tự chạy khi khởi động máy):'));
+    WriteLn('  systemctl --user daemon-reload && systemctl --user enable --now tcamkit-gateway');   {noi18n}
+    WriteLn('  sudo loginctl enable-linger $USER');   {noi18n}
+    WriteLn('  journalctl --user -u tcamkit-gateway -f');   {noi18n}
+    {$ENDIF}
+    Exit(0);
+  end;
+  Result := 2;
+end;
+
 { mật khẩu sao lưu: --password, biến môi trường TCC_BACKUP_PASS, không thì đọc một dòng từ đầu vào chuẩn
   (nên dùng biến môi trường / nhập – tham số dòng lệnh hiện trong danh sách tiến trình) }
 function BackupPassword: string;
@@ -909,6 +1159,7 @@ begin
   else if a = '--ptz' then Result := CmdPtz
   else if a = '--timeline' then Result := CmdTimeline
   else if a = '--clip' then Result := CmdClip
+  else if a = '--gateway' then Result := CmdGateway
   else if a = '--backup' then Result := CmdBackup
   else if a = '--restore' then Result := CmdRestore
   else if a = '--selftest-crypto' then

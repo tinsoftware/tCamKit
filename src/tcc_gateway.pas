@@ -1,0 +1,1385 @@
+{ tCamKit – tCam Gateway (0.5): chạy nền không giao diện trên máy luôn bật (mini PC, Raspberry Pi / ARM64, NAS, PC cũ).
+  - Ghi hình theo lịch 7 × 24 (luôn ghi / theo giờ / khi có chuyển động), MP4 phân mảnh 15 phút – cùng thư mục, cùng tên tệp với tLive
+    nên tRec (thanh thời gian) đọc được ngay.
+  - Phát hiện chuyển động bằng bộ lọc "scene" của ffmpeg trên luồng phụ (ảnh nhỏ 2 hình / giây – nhẹ CPU); có chuyển động: ghi sự kiện,
+    chụp ảnh, gửi Telegram (ảnh + tên kênh), ghi tiếp ít nhất 60 giây nếu kênh đặt "khi có chuyển động".
+  - Xoá bản ghi cũ: quá N ngày hoặc ổ dùng quá X% thì xoá đoạn cũ nhất trước.
+  - Web cho điện thoại: trạng thái, ảnh mới nhất, xem trực tiếp (MJPEG – mọi trình duyệt), xem lại / tải đoạn ghi (hỗ trợ Range để tua),
+    sự kiện. Bắt buộc mật khẩu (Basic Auth, lưu PBKDF2) – xem từ xa nên đi qua VPN (Tailscale / WireGuard), không mở cổng ra Internet.
+  Cấu hình: DataDir/gateway.json (không chứa bí mật dạng chữ thường: token Telegram mã hóa bằng Protect, mật khẩu web chỉ lưu băm). }
+unit tcc_gateway;
+
+{$mode objfpc}{$H+}
+
+interface
+
+uses
+  Classes, SysUtils, Math, DateUtils, StrUtils, SyncObjs, Process, fpjson, jsonparser,
+  fphttpserver, httpdefs, base64,
+  tcc_cams, tcc_stream, tcc_timeline;
+
+type
+  TGwRecMode = (grOff, grAlways, grSchedule, grMotion);
+
+  TGwChannel = record
+    CamId: string;
+    Ch: Integer;
+    Mode: TGwRecMode;
+    Hours: string;          // "1-5 08:00-18:00; 6 08:00-12:00" (1 = thứ Hai … 7 = Chủ nhật); trống = cả ngày
+    Motion: Boolean;        // phát hiện chuyển động + cảnh báo
+    Sensitivity: Double;    // ngưỡng scene 0.005 – 0.2 (nhỏ = nhạy)
+  end;
+  TGwChannels = array of TGwChannel;
+
+  TGwConfig = record
+    Channels: TGwChannels;
+    KeepDays: Integer;      // 0 = không giới hạn ngày
+    MaxUse: Integer;        // % dung lượng ổ tối đa (0 = không giới hạn)
+    OutDir: string;         // trống = thư mục Video mặc định
+    Port: Integer;
+    Bind: string;
+    WebUser, WebHash: string;   // hash = "pbkdf2-sha256$<vòng>$<muối hex>$<băm hex>"
+    TgChat, TgToken: string;    // TgToken đã mã hóa (Protect)
+    Cooldown: Integer;          // giây giữa 2 cảnh báo cùng kênh
+  end;
+
+function GwConfigFile: string;
+function LoadGwConfig: TGwConfig;
+procedure SaveGwConfig(const G: TGwConfig);
+function ModeKey(M: TGwRecMode): string;
+function ParseMode(const S: string; out M: TGwRecMode): Boolean;
+{ lịch dạng "1-5 08:00-18:00; 6-7 09:00-11:30" – trống = luôn đúng }
+function InSchedule(const Spec: string; T: TDateTime): Boolean;
+function ValidSchedule(const Spec: string): Boolean;
+{ băm / kiểm tra mật khẩu web }
+function HashWebPass(const Pass: string): string;
+function CheckWebPass(const Pass, Hash: string): Boolean;
+{ thư mục ghi của một kênh – giống tLive (đầu ghi: "<tên> - <tên kênh>") }
+function ChanRecDir(const Root: string; const C: TCamera; Ch: Integer): string;
+{ xoá đoạn cũ: quá KeepDays ngày, hoặc ổ dùng quá MaxUse % → xoá đoạn cũ nhất tới khi đạt; trả số tệp đã xoá }
+function CleanupOld(const Root: string; KeepDays, MaxUse: Integer; out Freed: Int64): Integer;
+{ gửi tin / ảnh Telegram qua curl (token trong tệp cấu hình tạm quyền 600, không lộ trong danh sách tiến trình) }
+function TelegramSend(const Token, Chat, Text, PhotoFile: string; out Err: string): Boolean;
+{ chạy Gateway tới khi Stop (Ctrl+C / dịch vụ dừng); Log ghi ra stdout }
+procedure RunGateway(var StopFlag: Boolean);
+{ nội dung tệp dịch vụ systemd (Linux) cho đường dẫn tCamKit-cli }
+function SystemdUnit(const CliPath, DataDirPath: string): string;
+
+implementation
+
+uses
+  {$IFDEF UNIX}BaseUnix,{$ENDIF} tcc_sys, tcc_tools, tcc_crypto, tcc_i18n, tcc_brand;
+
+const
+  GW_TICK_MS = 1000;
+  MOTION_POST_S = 60;
+
+{ ───────── cấu hình ───────── }
+
+function GwConfigFile: string;
+begin
+  Result := IncludeTrailingPathDelimiter(DataDir) + 'gateway.json';
+end;
+
+function ModeKey(M: TGwRecMode): string;
+begin
+  case M of
+    grAlways: Result := 'always';
+    grSchedule: Result := 'schedule';
+    grMotion: Result := 'motion';
+  else
+    Result := 'off';
+  end;
+end;
+
+function ParseMode(const S: string; out M: TGwRecMode): Boolean;
+begin
+  Result := True;
+  case LowerCase(S) of
+    'always': M := grAlways;
+    'schedule': M := grSchedule;
+    'motion': M := grMotion;
+    'off': M := grOff;
+  else
+    Result := False;
+  end;
+end;
+
+function DefaultGw: TGwConfig;
+begin
+  Result := Default(TGwConfig);
+  Result.KeepDays := 30;
+  Result.MaxUse := 90;
+  Result.Port := 8787;
+  Result.Bind := '0.0.0.0';
+  Result.WebUser := 'admin';
+  Result.Cooldown := 120;
+end;
+
+function LoadGwConfig: TGwConfig;
+var
+  d: TJSONData;
+  o, c: TJSONObject;
+  a: TJSONArray;
+  i: Integer;
+  ch: TGwChannel;
+  sl: TStringList;
+begin
+  Result := DefaultGw;
+  if not FileExists(GwConfigFile) then
+    Exit;
+  sl := TStringList.Create;
+  try
+    sl.LoadFromFile(GwConfigFile);
+    try
+      d := GetJSON(sl.Text);
+    except
+      Exit;
+    end;
+  finally
+    sl.Free;
+  end;
+  try
+    if not (d is TJSONObject) then
+      Exit;
+    o := TJSONObject(d);
+    Result.KeepDays := o.Get('keepDays', Result.KeepDays);
+    Result.MaxUse := o.Get('maxUsePercent', Result.MaxUse);
+    Result.OutDir := o.Get('dir', '');
+    Result.Port := o.Get('port', Result.Port);
+    Result.Bind := o.Get('bind', Result.Bind);
+    Result.WebUser := o.Get('webUser', Result.WebUser);
+    Result.WebHash := o.Get('webHash', '');
+    Result.TgChat := o.Get('telegramChat', '');
+    Result.TgToken := o.Get('telegramToken', '');
+    Result.Cooldown := o.Get('alertCooldown', Result.Cooldown);
+    if o.Find('channels', a) then
+      for i := 0 to a.Count - 1 do
+        if a.Items[i] is TJSONObject then
+        begin
+          c := TJSONObject(a.Items[i]);
+          ch := Default(TGwChannel);
+          ch.CamId := c.Get('cam', '');
+          ch.Ch := c.Get('ch', 1);
+          if not ParseMode(c.Get('record', 'off'), ch.Mode) then
+            ch.Mode := grOff;
+          ch.Hours := c.Get('hours', '');
+          ch.Motion := c.Get('motion', False);
+          ch.Sensitivity := c.Get('sensitivity', 0.02);
+          if ch.CamId <> '' then
+          begin
+            SetLength(Result.Channels, Length(Result.Channels) + 1);
+            Result.Channels[High(Result.Channels)] := ch;
+          end;
+        end;
+  finally
+    d.Free;
+  end;
+end;
+
+procedure SaveGwConfig(const G: TGwConfig);
+var
+  o, c: TJSONObject;
+  a: TJSONArray;
+  i: Integer;
+  sl: TStringList;
+begin
+  o := TJSONObject.Create;
+  try
+    o.Add('app', 'tCamKit Gateway');
+    o.Add('keepDays', G.KeepDays);
+    o.Add('maxUsePercent', G.MaxUse);
+    o.Add('dir', G.OutDir);
+    o.Add('port', G.Port);
+    o.Add('bind', G.Bind);
+    o.Add('webUser', G.WebUser);
+    o.Add('webHash', G.WebHash);
+    o.Add('telegramChat', G.TgChat);
+    o.Add('telegramToken', G.TgToken);
+    o.Add('alertCooldown', G.Cooldown);
+    a := TJSONArray.Create;
+    for i := 0 to High(G.Channels) do
+    begin
+      c := TJSONObject.Create;
+      c.Add('cam', G.Channels[i].CamId);
+      c.Add('ch', G.Channels[i].Ch);
+      c.Add('record', ModeKey(G.Channels[i].Mode));
+      c.Add('hours', G.Channels[i].Hours);
+      c.Add('motion', G.Channels[i].Motion);
+      c.Add('sensitivity', G.Channels[i].Sensitivity);
+      a.Add(c);
+    end;
+    o.Add('channels', a);
+    ForceDirectories(DataDir);
+    sl := TStringList.Create;
+    try
+      sl.Text := o.FormatJSON;
+      sl.SaveToFile(GwConfigFile);
+    finally
+      sl.Free;
+    end;
+  finally
+    o.Free;
+  end;
+end;
+
+{ ───────── lịch ───────── }
+
+function ParseHM(const S: string; out M: Integer): Boolean;
+var
+  h, mi: Integer;
+begin
+  Result := (Length(S) = 5) and (S[3] = ':') and TryStrToInt(Copy(S, 1, 2), h) and TryStrToInt(Copy(S, 4, 2), mi) and
+    (h >= 0) and (h <= 24) and (mi >= 0) and (mi < 60) and (h * 60 + mi <= 1440);
+  M := 0;
+  if Result then
+    M := h * 60 + mi;
+end;
+
+{ một mục "1-5 08:00-18:00" → ngày (1..7) và phút trong ngày }
+function ParseItem(const Item: string; out D0, D1, M0, M1: Integer): Boolean;
+var
+  days, times: string;
+  p: Integer;
+begin
+  Result := False;
+  p := Pos(' ', Trim(Item));
+  if p = 0 then
+    Exit;
+  days := Copy(Trim(Item), 1, p - 1);
+  times := Trim(Copy(Trim(Item), p + 1, MaxInt));
+  p := Pos('-', days);
+  if p > 0 then
+  begin
+    if not (TryStrToInt(Copy(days, 1, p - 1), D0) and TryStrToInt(Copy(days, p + 1, 9), D1)) then
+      Exit;
+  end
+  else
+  begin
+    if not TryStrToInt(days, D0) then
+      Exit;
+    D1 := D0;
+  end;
+  if (D0 < 1) or (D1 > 7) or (D0 > D1) then
+    Exit;
+  p := Pos('-', times);
+  Result := (p > 0) and ParseHM(Copy(times, 1, p - 1), M0) and ParseHM(Copy(times, p + 1, 9), M1) and (M0 < M1);
+end;
+
+function ValidSchedule(const Spec: string): Boolean;
+var
+  i, d0, d1, m0, m1: Integer;
+  it: string;
+begin
+  Result := True;
+  for i := 1 to WordCount(Spec, [';']) do
+  begin
+    it := Trim(ExtractWord(i, Spec, [';']));
+    if (it <> '') and not ParseItem(it, d0, d1, m0, m1) then
+      Exit(False);
+  end;
+end;
+
+function InSchedule(const Spec: string; T: TDateTime): Boolean;
+var
+  i, d0, d1, m0, m1, dow, mins: Integer;
+  it: string;
+begin
+  if Trim(Spec) = '' then
+    Exit(True);
+  Result := False;
+  dow := DayOfTheWeek(T);   // 1 = thứ Hai … 7 = Chủ nhật (ISO)
+  mins := HourOf(T) * 60 + MinuteOf(T);
+  for i := 1 to WordCount(Spec, [';']) do
+  begin
+    it := Trim(ExtractWord(i, Spec, [';']));
+    if (it <> '') and ParseItem(it, d0, d1, m0, m1) and (dow >= d0) and (dow <= d1) and (mins >= m0) and (mins < m1) then
+      Exit(True);
+  end;
+end;
+
+{ ───────── mật khẩu web ───────── }
+
+function HashWebPass(const Pass: string): string;
+var
+  salt: string;
+begin
+  salt := RandomBytes(16);
+  Result := 'pbkdf2-sha256$100000$' + BinToHexStr(salt) + '$' + BinToHexStr(Pbkdf2Sha256(Pass, salt, 100000, 32));
+end;
+
+function CheckWebPass(const Pass, Hash: string): Boolean;
+var
+  it: Integer;
+  salt, want: string;
+begin
+  Result := False;
+  if (WordCount(Hash, ['$']) <> 4) or (ExtractWord(1, Hash, ['$']) <> 'pbkdf2-sha256') then
+    Exit;
+  it := StrToIntDef(ExtractWord(2, Hash, ['$']), 0);
+  if (it < 1000) or (it > 5000000) then
+    Exit;
+  salt := HexToBin(ExtractWord(3, Hash, ['$']));
+  want := HexToBin(ExtractWord(4, Hash, ['$']));
+  Result := (Length(want) = 32) and SameBytes(Pbkdf2Sha256(Pass, salt, it, 32), want);
+end;
+
+{ ───────── thư mục, xoá cũ ───────── }
+
+function ChanRecDir(const Root: string; const C: TCamera; Ch: Integer): string;
+begin
+  if IsNvr(C) then
+    Result := CamDir(Root, C.Name + ' - ' + ChanName(C, Ch))
+  else
+    Result := CamDir(Root, C.Name);
+end;
+
+function CleanupOld(const Root: string; KeepDays, MaxUse: Integer; out Freed: Int64): Integer;
+var
+  cams: TStrArr;
+  all: TSegs;
+  segs: TSegs;
+  i, k, j: Integer;
+  t: TSeg;
+  limit: TDateTime;
+  fre, total: Int64;
+  inUse: Boolean;
+begin
+  Result := 0;
+  Freed := 0;
+  all := nil;
+  cams := CamFolders(Root);
+  for i := 0 to High(cams) do
+  begin
+    segs := ListSegs(IncludeTrailingPathDelimiter(Root) + cams[i], 0);
+    for k := 0 to High(segs) do
+    begin
+      SetLength(all, Length(all) + 1);
+      all[High(all)] := segs[k];
+    end;
+  end;
+  // cũ nhất trước
+  for i := 1 to High(all) do
+  begin
+    t := all[i];
+    j := i - 1;
+    while (j >= 0) and (all[j].T0 > t.T0) do
+    begin
+      all[j + 1] := all[j];
+      Dec(j);
+    end;
+    all[j + 1] := t;
+  end;
+  limit := 0;
+  if KeepDays > 0 then
+    limit := Now - KeepDays;
+  for i := 0 to High(all) do
+  begin
+    // đoạn đang ghi (sửa trong 2 phút gần đây) không xoá
+    inUse := (Now - all[i].T1) * MinsPerDay < 2;
+    if inUse then
+      Continue;
+    if (limit > 0) and (all[i].T1 < limit) then
+    begin
+      if SysUtils.DeleteFile(all[i].Path) then
+      begin
+        Inc(Result);
+        Inc(Freed, all[i].Size);
+      end;
+      Continue;
+    end;
+    if MaxUse > 0 then
+    begin
+      fre := DiskFreeOf(Root, total);
+      if (total > 0) and (fre >= 0) and ((total - fre) * 100 div total > MaxUse) then
+      begin
+        if SysUtils.DeleteFile(all[i].Path) then
+        begin
+          Inc(Result);
+          Inc(Freed, all[i].Size);
+        end;
+        Continue;
+      end;
+    end;
+    if (limit = 0) or (all[i].T1 >= limit) then
+      if MaxUse <= 0 then
+        Break;
+  end;
+end;
+
+{ ───────── Telegram ───────── }
+
+function CurlExe: string;
+begin
+  {$IFDEF WINDOWS}
+  Result := 'curl.exe';
+  {$ELSE}
+  Result := 'curl';
+  {$ENDIF}
+end;
+
+function TelegramSend(const Token, Chat, Text, PhotoFile: string; out Err: string): Boolean;
+var
+  cfg, o: string;
+  sl: TStringList;
+  args: array of string;
+  rc: Integer;
+begin
+  Err := '';
+  Result := False;
+  if (Token = '') or (Chat = '') then
+  begin
+    Err := _('Chưa cài đặt Telegram (token bot và mã cuộc trò chuyện).');
+    Exit;
+  end;
+  // token nằm trong URL → đưa vào tệp cấu hình curl tạm (quyền 600), không nằm trong tham số dòng lệnh
+  cfg := GetTempFileName(GetTempDir(False), 'tcc') + '.curl';
+  sl := TStringList.Create;
+  try
+    if PhotoFile <> '' then
+      sl.Add('url = "https://api.telegram.org/bot' + Token + '/sendPhoto"')
+    else
+      sl.Add('url = "https://api.telegram.org/bot' + Token + '/sendMessage"');
+    sl.WriteBOM := False;
+    sl.SaveToFile(cfg);
+  finally
+    sl.Free;
+  end;
+  {$IFDEF UNIX}
+  FpChmod(cfg, &600);
+  {$ENDIF}
+  try
+    if PhotoFile <> '' then
+      args := ['-sS', '--max-time', '30', '-K', cfg, '--form-string', 'chat_id=' + Chat, '--form-string', 'caption=' + Text,
+        '-F', 'photo=@' + PhotoFile]
+    else
+      args := ['-sS', '--max-time', '30', '-K', cfg, '--form-string', 'chat_id=' + Chat, '--form-string', 'text=' + Text];
+    rc := RunCapture(CurlExe, args, o, 40000);
+    Result := (rc = 0) and (Pos('"ok":true', o) > 0);
+    if not Result then
+    begin
+      Err := Trim(o);
+      // không bao giờ đưa token ra nhật ký
+      Err := StringReplace(Err, Token, '***', [rfReplaceAll]);
+      if Err = '' then
+        Err := 'curl ' + IntToStr(rc);
+    end;
+  finally
+    SysUtils.DeleteFile(cfg);
+  end;
+end;
+
+{ ───────── phát hiện chuyển động ───────── }
+
+type
+  TMotionWatch = class(TThread)
+  private
+    FUrls: TStrArr;
+    FThresh: Double;
+    FLock: TCriticalSection;
+    FProc: TProcess;
+    FCount: Integer;
+    FLast: TDateTime;
+    FStopFlag: Boolean;
+    FErr: string;
+  protected
+    procedure Execute; override;
+  public
+    constructor Create(const AUrls: TStrArr; AThresh: Double);
+    destructor Destroy; override;
+    procedure Stop;
+    function Events(out LastAt: TDateTime): Integer;
+  end;
+
+constructor TMotionWatch.Create(const AUrls: TStrArr; AThresh: Double);
+begin
+  FUrls := Copy(AUrls);
+  FThresh := EnsureRange(AThresh, 0.002, 0.5);
+  FLock := TCriticalSection.Create;
+  inherited Create(False);
+end;
+
+destructor TMotionWatch.Destroy;
+begin
+  Stop;
+  WaitFor;
+  FLock.Free;
+  inherited Destroy;
+end;
+
+procedure TMotionWatch.Stop;
+begin
+  FStopFlag := True;
+  FLock.Enter;
+  try
+    if (FProc <> nil) and FProc.Running then
+      FProc.Terminate(0);
+  finally
+    FLock.Leave;
+  end;
+end;
+
+function TMotionWatch.Events(out LastAt: TDateTime): Integer;
+begin
+  FLock.Enter;
+  try
+    Result := FCount;
+    LastAt := FLast;
+  finally
+    FLock.Leave;
+  end;
+end;
+
+procedure TMotionWatch.Execute;
+var
+  idx, n, p, wait, k: Integer;
+  buf: array[0..4095] of Char;
+  line, acc: string;
+  sc: Double;
+  p0: TProcess;
+begin
+  idx := 0;
+  wait := 2;
+  while not FStopFlag do
+  begin
+    p0 := TProcess.Create(nil);
+    p0.Executable := FFmpegExe;
+    // luồng phụ, 2 hình / giây, thu nhỏ 320 – chỉ in khung có điểm "scene" vượt ngưỡng
+    p0.Parameters.AddStrings(['-hide_banner', '-nostats', '-loglevel', 'info']);
+    if StartsText('rtsp://', FUrls[idx]) then
+      p0.Parameters.AddStrings(['-rtsp_transport', 'tcp']);
+    p0.Parameters.AddStrings(['-i', FUrls[idx], '-an', '-vf',
+      'fps=2,scale=320:-2,select=gt(scene\,' + FmtSecs(FThresh) + '),metadata=print', '-f', 'null', '-']);
+    p0.Options := [poUsePipes, poStderrToOutPut, poNoConsole];
+    FLock.Enter;
+    FProc := p0;
+    FLock.Leave;
+    try
+      p0.Execute;
+      acc := '';
+      while (not FStopFlag) and (p0.Running or (p0.Output.NumBytesAvailable > 0)) do
+      begin
+        n := p0.Output.NumBytesAvailable;
+        if n = 0 then
+        begin
+          Sleep(100);
+          Continue;
+        end;
+        n := p0.Output.Read(buf, Min(n, SizeOf(buf)));
+        if n <= 0 then
+          Continue;
+        acc := acc + Copy(buf, 0, n);
+        repeat
+          p := Pos(#10, acc);
+          if p = 0 then
+            Break;
+          line := Copy(acc, 1, p - 1);
+          Delete(acc, 1, p);
+          k := Pos('lavfi.scene_score=', line);
+          if k > 0 then
+          begin
+            sc := StrToFloatDef(Trim(Copy(line, k + 18, 20)), 0, DotFmt);
+            if sc >= FThresh then
+            begin
+              FLock.Enter;
+              Inc(FCount);
+              FLast := Now;
+              FLock.Leave;
+            end;
+          end
+          else if (Pos('Error', line) > 0) or (Pos('error', line) > 0) or (Pos('401', line) > 0) then
+            FErr := Trim(line);
+        until False;
+        if Length(acc) > 65536 then
+          acc := '';
+      end;
+    except
+      on E: Exception do
+        FErr := E.Message;
+    end;
+    FLock.Enter;
+    try
+      if p0.Running then
+        p0.Terminate(0);
+      FProc := nil;
+    finally
+      FLock.Leave;
+    end;
+    p0.Free;
+    if FStopFlag then
+      Break;
+    // đường hỏng → đường kế (LAN → DDNS → VPN), hết vòng thì chờ tăng dần
+    idx := (idx + 1) mod Max(1, Length(FUrls));
+    if idx = 0 then
+    begin
+      for k := 1 to wait * 10 do
+        if FStopFlag then
+          Break
+        else
+          Sleep(100);
+      wait := Min(wait * 2, 60);
+    end;
+  end;
+end;
+
+{ ───────── Gateway ───────── }
+
+type
+  TGwChan = class
+    Cfg: TGwChannel;
+    Cam: TCamera;
+    Dir, Title: string;
+    Rec: TCamRecorder;
+    RecErr: string;
+    RecNext: TDateTime;     // lần thử ghi lại tiếp theo (sau lỗi)
+    Watch: TMotionWatch;
+    SeenEvents: Integer;
+    LastMotion, LastAlert: TDateTime;
+    Live: TCamStream;       // ảnh / MJPEG cho web – bật khi có người xem
+    LiveUsed: QWord;
+    MotionToday: Integer;
+    destructor Destroy; override;
+  end;
+
+  TGateway = class
+  private
+    FCfg: TGwConfig;
+    FRoot: string;
+    FChans: array of TGwChan;
+    FLock: TCriticalSection;   // FChans[i].Live, sự kiện
+    FEvents: TStringList;      // dòng JSON, mới nhất cuối
+    FServer: TFPHttpServer;
+    FServerThread: TThread;
+    FStarted: TDateTime;
+    FToken: string;
+    procedure Log(const S: string);
+    procedure AddEvent(Ch: TGwChan; const Kind, Snap: string);
+    procedure TickChan(C: TGwChan);
+    procedure HandleRequest(Sender: TObject; var ARequest: TFPHTTPConnectionRequest; var AResponse: TFPHTTPConnectionResponse);
+    function LiveFrame(I: Integer; WaitMs: Integer): TBytes;
+    procedure ServeFile(const Path: string; ARequest: TFPHTTPConnectionRequest; AResponse: TFPHTTPConnectionResponse);
+    procedure ServeMjpeg(I: Integer; ARequest: TFPHTTPConnectionRequest);
+    function PageHome: string;
+    function PageChannel(I: Integer; const Day: string): string;
+    function StatusJson: string;
+  public
+    constructor Create(const Cfg: TGwConfig);
+    destructor Destroy; override;
+    procedure Run(var StopFlag: Boolean);
+  end;
+
+  { TFPHttpServer 3.2.2 để Address ở phần protected }
+  TGwHttpServer = class(TFPHttpServer)
+  public
+    property Address;
+  end;
+
+  TServerThread = class(TThread)
+  private
+    FServer: TFPHttpServer;
+  protected
+    procedure Execute; override;
+  public
+    Err: string;
+    constructor Create(AServer: TFPHttpServer);
+  end;
+
+destructor TGwChan.Destroy;
+begin
+  if Rec <> nil then
+    Rec.Free;
+  if Watch <> nil then
+    Watch.Free;
+  if Live <> nil then
+  begin
+    Live.Stop;
+    Live.Free;
+  end;
+  inherited Destroy;
+end;
+
+constructor TServerThread.Create(AServer: TFPHttpServer);
+begin
+  FServer := AServer;
+  inherited Create(False);
+end;
+
+procedure TServerThread.Execute;
+begin
+  try
+    FServer.Active := True;   // chặn tới khi Active := False
+  except
+    on E: Exception do
+      Err := E.Message;
+  end;
+end;
+
+function HtmlEsc(const S: string): string;
+begin
+  Result := StringReplace(S, '&', '&amp;', [rfReplaceAll]);
+  Result := StringReplace(Result, '<', '&lt;', [rfReplaceAll]);
+  Result := StringReplace(Result, '>', '&gt;', [rfReplaceAll]);
+  Result := StringReplace(Result, '"', '&quot;', [rfReplaceAll]);
+end;
+
+function UrlEnc(const S: string): string;
+const
+  OK = ['A'..'Z', 'a'..'z', '0'..'9', '-', '_', '.', '~'];
+var
+  i: Integer;
+begin
+  Result := '';
+  for i := 1 to Length(S) do
+    if S[i] in OK then
+      Result := Result + S[i]
+    else
+      Result := Result + '%' + IntToHex(Ord(S[i]), 2);
+end;
+
+constructor TGateway.Create(const Cfg: TGwConfig);
+var
+  cams: TCameras;
+  i, k: Integer;
+  c: TGwChan;
+begin
+  FCfg := Cfg;
+  FLock := TCriticalSection.Create;
+  FEvents := TStringList.Create;
+  FRoot := Cfg.OutDir;
+  if FRoot = '' then
+    FRoot := DefaultOutputDir;
+  FToken := Unprotect(Cfg.TgToken);
+  cams := LoadCams;
+  for i := 0 to High(Cfg.Channels) do
+  begin
+    k := CamIndexOf(cams, Cfg.Channels[i].CamId);
+    if k < 0 then
+    begin
+      Log(Format(_('Bỏ qua kênh: không còn thiết bị %s trong danh sách.'), [Cfg.Channels[i].CamId]));
+      Continue;
+    end;
+    c := TGwChan.Create;
+    c.Cfg := Cfg.Channels[i];
+    c.Cam := cams[k];
+    c.Dir := ChanRecDir(FRoot, c.Cam, c.Cfg.Ch);
+    if IsNvr(c.Cam) then
+      c.Title := c.Cam.Name + ' - ' + ChanName(c.Cam, c.Cfg.Ch)
+    else
+      c.Title := c.Cam.Name;
+    SetLength(FChans, Length(FChans) + 1);
+    FChans[High(FChans)] := c;
+  end;
+end;
+
+destructor TGateway.Destroy;
+var
+  i: Integer;
+begin
+  for i := 0 to High(FChans) do
+    FChans[i].Free;
+  FEvents.Free;
+  FLock.Free;
+  inherited Destroy;
+end;
+
+procedure TGateway.Log(const S: string);
+begin
+  WriteLn(FormatDateTime('yyyy-mm-dd hh:nn:ss', Now), '  ', S);
+  Flush(Output);
+end;
+
+procedure TGateway.AddEvent(Ch: TGwChan; const Kind, Snap: string);
+var
+  ln: string;
+  f: TextFile;
+  fn: string;
+begin
+  ln := Format('{"t":"%s","channel":"%s","kind":"%s","snap":"%s"}', [FormatDateTime('yyyy-mm-dd"T"hh:nn:ss', Now),
+    StringToJSONString(Ch.Title), Kind, StringToJSONString(ExtractFileName(Snap))]);
+  FLock.Enter;
+  try
+    FEvents.Add(ln);
+    while FEvents.Count > 200 do
+      FEvents.Delete(0);
+  finally
+    FLock.Leave;
+  end;
+  fn := IncludeTrailingPathDelimiter(DataDir) + 'gateway-events.jsonl';
+  AssignFile(f, fn);
+  try
+    if FileExists(fn) then
+      Append(f)
+    else
+      Rewrite(f);
+    WriteLn(f, ln);
+    CloseFile(f);
+  except
+  end;
+end;
+
+{ việc mỗi giây của một kênh: bật / tắt ghi theo chế độ, theo dõi chuyển động, cảnh báo }
+procedure TGateway.TickChan(C: TGwChan);
+var
+  want, wantWatch: Boolean;
+  urls, labels: TStrArr;
+  err, snap, msg: string;
+  n: Integer;
+  last: TDateTime;
+begin
+  wantWatch := C.Cfg.Motion or (C.Cfg.Mode = grMotion);
+  // chuyển động
+  if wantWatch and (C.Watch = nil) then
+  begin
+    urls := StreamUrlsCh(C.Cam, C.Cfg.Ch, False, labels);
+    if Length(urls) > 0 then
+      C.Watch := TMotionWatch.Create(urls, C.Cfg.Sensitivity);
+  end;
+  if C.Watch <> nil then
+  begin
+    n := C.Watch.Events(last);
+    if n > C.SeenEvents then
+    begin
+      C.SeenEvents := n;
+      C.LastMotion := last;
+      if (Now - C.LastAlert) * SecsPerDay >= FCfg.Cooldown then
+      begin
+        C.LastAlert := Now;
+        Inc(C.MotionToday);
+        snap := '';
+        if InSchedule(C.Cfg.Hours, Now) or (C.Cfg.Mode <> grSchedule) then
+        begin
+          urls := StreamUrlsCh(C.Cam, C.Cfg.Ch, False, labels);
+          ForceDirectories(C.Dir);
+          snap := IncludeTrailingPathDelimiter(C.Dir) + 'snap_' + FormatDateTime('yyyy-mm-dd_hh-nn-ss', Now) + '.jpg';
+          if (Length(urls) = 0) or not Snapshot(urls[0], snap, err) then
+            snap := '';
+          AddEvent(C, 'motion', snap);
+          Log(Format(_('Chuyển động: %s'), [C.Title]));
+          if (FToken <> '') and (FCfg.TgChat <> '') then
+          begin
+            msg := Format(_('Chuyển động: %s – %s'), [C.Title, FormatDateTime('hh:nn:ss dd/mm', Now)]);
+            if not TelegramSend(FToken, FCfg.TgChat, msg, snap, err) then
+              Log('Telegram: ' + err);
+          end;
+        end;
+      end;
+    end;
+  end;
+  // ghi hình
+  case C.Cfg.Mode of
+    grAlways: want := True;
+    grSchedule: want := InSchedule(C.Cfg.Hours, Now);
+    grMotion: want := (C.LastMotion > 0) and ((Now - C.LastMotion) * SecsPerDay < MOTION_POST_S) and InSchedule(C.Cfg.Hours, Now);
+  else
+    want := False;
+  end;
+  if want then
+  begin
+    if (C.Rec <> nil) and not C.Rec.Running then
+    begin
+      FreeAndNil(C.Rec);
+      C.RecNext := Now + 20 / SecsPerDay;
+      Log(Format(_('Mất kết nối khi ghi: %s – thử lại sau 20 giây'), [C.Title]));
+    end;
+    if (C.Rec = nil) and (Now >= C.RecNext) then
+    begin
+      urls := StreamUrlsCh(C.Cam, C.Cfg.Ch, True, labels);
+      n := 0;
+      while (n < High(urls)) and (UrlReachable(urls[n], 2500) = 0) do
+        Inc(n);
+      C.Rec := TCamRecorder.Create;
+      if Length(urls) = 0 then
+        err := _('Thiếu địa chỉ')
+      else if C.Rec.Start(urls[n], C.Dir, err) then
+      begin
+        Log(Format(_('Bắt đầu ghi: %s'), [C.Title]));
+        err := '';
+      end;
+      if err <> '' then
+      begin
+        FreeAndNil(C.Rec);
+        C.RecErr := err;
+        C.RecNext := Now + 60 / SecsPerDay;
+        Log(Format(_('Không ghi được %s: %s'), [C.Title, MaskUrl(err)]));
+      end;
+    end;
+  end
+  else if C.Rec <> nil then
+  begin
+    C.Rec.Stop;
+    FreeAndNil(C.Rec);
+    Log(Format(_('Dừng ghi: %s'), [C.Title]));
+  end;
+  // luồng xem trên web: tắt khi 60 giây không ai xem
+  FLock.Enter;
+  try
+    if (C.Live <> nil) and (GetTickCount64 - C.LiveUsed > 60000) then
+    begin
+      C.Live.Stop;
+      FreeAndNil(C.Live);
+    end;
+  finally
+    FLock.Leave;
+  end;
+end;
+
+function TGateway.LiveFrame(I: Integer; WaitMs: Integer): TBytes;
+var
+  c: TGwChan;
+  urls, labels: TStrArr;
+  seq: Integer;
+  t0: QWord;
+begin
+  Result := nil;
+  c := FChans[I];
+  FLock.Enter;
+  try
+    if c.Live = nil then
+    begin
+      urls := StreamUrlsCh(c.Cam, c.Cfg.Ch, False, labels);
+      if Length(urls) = 0 then
+        Exit;
+      c.Live := TCamStream.CreateMulti(urls, labels, 5, 960);
+    end;
+    c.LiveUsed := GetTickCount64;
+  finally
+    FLock.Leave;
+  end;
+  t0 := GetTickCount64;
+  repeat
+    FLock.Enter;
+    try
+      if c.Live <> nil then
+        Result := c.Live.Frame(seq);
+    finally
+      FLock.Leave;
+    end;
+    if Length(Result) > 0 then
+      Exit;
+    Sleep(150);
+  until GetTickCount64 - t0 > QWord(WaitMs);
+end;
+
+procedure TGateway.ServeMjpeg(I: Integer; ARequest: TFPHTTPConnectionRequest);
+var
+  so: TStream;
+  hdr, part: string;
+  f: TBytes;
+  t0: QWord;
+  c: TGwChan;
+  seq, last: Integer;
+begin
+  so := ARequest.Connection.Socket;
+  hdr := 'HTTP/1.1 200 OK'#13#10'Content-Type: multipart/x-mixed-replace; boundary=tccframe'#13#10 +
+    'Cache-Control: no-store'#13#10'Connection: close'#13#10#13#10;
+  so.WriteBuffer(hdr[1], Length(hdr));
+  c := FChans[I];
+  last := -1;
+  t0 := GetTickCount64;
+  // tối đa 30 phút một lần mở (trang tự mở lại)
+  while GetTickCount64 - t0 < 30 * 60000 do
+  begin
+    LiveFrame(I, 8000);
+    FLock.Enter;
+    try
+      f := nil;
+      seq := last;
+      if c.Live <> nil then
+        f := c.Live.Frame(seq);
+      c.LiveUsed := GetTickCount64;
+    finally
+      FLock.Leave;
+    end;
+    if (Length(f) > 0) and (seq <> last) then
+    begin
+      last := seq;
+      part := '--tccframe'#13#10'Content-Type: image/jpeg'#13#10'Content-Length: ' + IntToStr(Length(f)) + #13#10#13#10;
+      try
+        so.WriteBuffer(part[1], Length(part));
+        so.WriteBuffer(f[0], Length(f));
+        part := #13#10;
+        so.WriteBuffer(part[1], 2);
+      except
+        Exit;   // người xem đã đóng
+      end;
+    end;
+    Sleep(150);
+  end;
+end;
+
+procedure TGateway.ServeFile(const Path: string; ARequest: TFPHTTPConnectionRequest; AResponse: TFPHTTPConnectionResponse);
+var
+  fs: TFileStream;
+  ms: TMemoryStream;
+  rng: string;
+  a, b, size: Int64;
+  p: Integer;
+begin
+  if not FileExists(Path) then
+  begin
+    AResponse.Code := 404;
+    AResponse.Content := 'Not found';
+    Exit;
+  end;
+  fs := TFileStream.Create(Path, fmOpenRead or fmShareDenyNone);
+  try
+    size := fs.Size;
+    if LowerCase(ExtractFileExt(Path)) = '.jpg' then
+      AResponse.ContentType := 'image/jpeg'
+    else
+      AResponse.ContentType := 'video/mp4';
+    AResponse.SetCustomHeader('Accept-Ranges', 'bytes');
+    rng := ARequest.GetFieldByName('Range');
+    a := 0;
+    b := size - 1;
+    if StartsText('bytes=', rng) then
+    begin
+      rng := Copy(rng, 7, MaxInt);
+      p := Pos('-', rng);
+      if p > 0 then
+      begin
+        a := StrToInt64Def(Copy(rng, 1, p - 1), 0);
+        b := StrToInt64Def(Copy(rng, p + 1, 30), size - 1);
+      end;
+      b := Min(b, size - 1);
+      // tối đa 8 MB mỗi lần – trình duyệt tự hỏi tiếp
+      b := Min(b, a + 8 * 1024 * 1024 - 1);
+      if (a < 0) or (a > b) then
+      begin
+        AResponse.Code := 416;
+        AResponse.SetCustomHeader('Content-Range', 'bytes */' + IntToStr(size));
+        Exit;
+      end;
+      AResponse.Code := 206;
+      AResponse.SetCustomHeader('Content-Range', Format('bytes %d-%d/%d', [a, b, size]));
+    end
+    else if size > 512 * 1024 * 1024 then
+      b := 512 * 1024 * 1024 - 1;
+    ms := TMemoryStream.Create;
+    fs.Position := a;
+    ms.CopyFrom(fs, b - a + 1);
+    ms.Position := 0;
+    AResponse.ContentStream := ms;
+    AResponse.FreeContentStream := True;
+    AResponse.ContentLength := ms.Size;
+  finally
+    fs.Free;
+  end;
+end;
+
+const
+  CSS = '<meta name="viewport" content="width=device-width,initial-scale=1"><style>' +
+    'body{font-family:system-ui,sans-serif;margin:0;background:#F8FAFC;color:#0F172A}' +
+    'header{background:#0F172A;color:#fff;padding:12px 16px;font-weight:700}header small{font-weight:400;color:#94A3B8}' +
+    'main{padding:12px;max-width:1100px;margin:auto}.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}' +
+    '.c{background:#fff;border:1px solid #E2E8F0;border-radius:12px;overflow:hidden}.c img{width:100%;aspect-ratio:16/9;object-fit:cover;background:#0F172A;display:block}' +
+    '.c div{padding:8px 12px}.n{color:#15803D;font-weight:600}.m{color:#64748B;font-size:13px}.r{color:#E11D48;font-weight:700}' +
+    'a{color:#2563EB;text-decoration:none}table{width:100%;border-collapse:collapse;background:#fff}td{padding:6px 8px;border-bottom:1px solid #E2E8F0;font-size:14px}' +
+    'video{width:100%;background:#000;border-radius:12px}</style>';
+
+function TGateway.PageHome: string;
+var
+  i: Integer;
+  fre, total: Int64;
+  c: TGwChan;
+  st, ev: string;
+begin
+  fre := DiskFreeOf(FRoot, total);
+  Result := '<!doctype html><html><head><meta charset="utf-8"><title>tCamKit Gateway</title>' + CSS +
+    '</head><body><header>tCamKit Gateway <small>' + AppVersion + '</small></header><main>';
+  if total > 0 then
+    Result := Result + '<p class="m">' + HtmlEsc(Format(_('Ổ ghi còn trống %.0f GB / %.0f GB · chạy từ %s'),
+      [fre / 1073741824, total / 1073741824, FormatDateTime('dd/mm hh:nn', FStarted)])) + '</p>';
+  Result := Result + '<div class="g">';
+  for i := 0 to High(FChans) do
+  begin
+    c := FChans[i];
+    if c.Rec <> nil then
+      st := '<span class="r">● REC</span> '
+    else
+      st := '';
+    st := st + HtmlEsc(ModeKey(c.Cfg.Mode));
+    if c.Watch <> nil then
+      st := st + ' · ' + HtmlEsc(Format(_('chuyển động hôm nay: %d'), [c.MotionToday]));
+    Result := Result + '<div class="c"><a href="/ch/' + IntToStr(i) + '"><img loading="lazy" src="/snap/' + IntToStr(i) +
+      '.jpg" alt=""></a><div><div class="n">' + HtmlEsc(c.Title) + '</div><div class="m">' + st + '</div></div></div>';
+  end;
+  Result := Result + '</div><h3>' + HtmlEsc(_('Sự kiện gần đây')) + '</h3><table>';
+  FLock.Enter;
+  try
+    for i := FEvents.Count - 1 downto Max(0, FEvents.Count - 30) do
+    begin
+      ev := FEvents[i];
+      Result := Result + '<tr><td>' + HtmlEsc(ev) + '</td></tr>';
+    end;
+  finally
+    FLock.Leave;
+  end;
+  Result := Result + '</table><script>setInterval(function(){document.querySelectorAll("img").forEach(function(m){' +
+    'm.src=m.src.split("?")[0]+"?t="+Date.now()})},5000)</script></main></body></html>';
+end;
+
+function TGateway.PageChannel(I: Integer; const Day: string): string;
+var
+  c: TGwChan;
+  days: TStrArr;
+  segs: TSegs;
+  d: TDateTime;
+  k: Integer;
+begin
+  c := FChans[I];
+  Result := '<!doctype html><html><head><meta charset="utf-8"><title>' + HtmlEsc(c.Title) + '</title>' + CSS +
+    '</head><body><header><a href="/" style="color:#fff">‹</a> ' + HtmlEsc(c.Title) + '</header><main>' +
+    '<img src="/mjpeg/' + IntToStr(I) + '" style="width:100%;border-radius:12px;background:#0F172A" alt="">' +
+    '<p class="m">' + HtmlEsc(_('Xem trực tiếp (luồng phụ). Bấm một đoạn ghi bên dưới để xem lại.')) + '</p><p>';
+  days := SegDays(c.Dir);
+  for k := High(days) downto Max(0, High(days) - 13) do
+    Result := Result + '<a href="/ch/' + IntToStr(I) + '?day=' + days[k] + '">' + days[k] + '</a> &nbsp; ';
+  Result := Result + '</p><div id="v"></div><table>';
+  if (Day <> '') and TryStrToDate(Day, d, DefaultFormatSettings) then;
+  if Day <> '' then
+  begin
+    if not TryEncodeDate(StrToIntDef(Copy(Day, 1, 4), 0), StrToIntDef(Copy(Day, 6, 2), 0), StrToIntDef(Copy(Day, 9, 2), 0), d) then
+      d := Date;
+  end
+  else
+    d := Date;
+  segs := ListSegs(c.Dir, d);
+  for k := High(segs) downto 0 do
+    if segs[k].IsImage then
+      Result := Result + '<tr><td>' + FormatDateTime('hh:nn:ss', segs[k].T0) + '</td><td><a href="/file/' + IntToStr(I) + '/' +
+        UrlEnc(ExtractFileName(segs[k].Path)) + '">' + HtmlEsc(_('Ảnh')) + '</a></td></tr>'
+    else
+      Result := Result + '<tr><td>' + FormatDateTime('hh:nn', segs[k].T0) + ' – ' + FormatDateTime('hh:nn', segs[k].T1) +
+        '</td><td><a href="#" onclick="document.getElementById(''v'').innerHTML=''<video controls autoplay src=&quot;/file/' + IntToStr(I) + '/' +
+        UrlEnc(ExtractFileName(segs[k].Path)) + '&quot;></video>'';return false">' + HtmlEsc(_('Xem')) + '</a> · <a download href="/file/' +
+        IntToStr(I) + '/' + UrlEnc(ExtractFileName(segs[k].Path)) + '">' + HtmlEsc(_('Tải')) + '</a></td></tr>';
+  Result := Result + '</table></main></body></html>';
+end;
+
+function TGateway.StatusJson: string;
+var
+  i: Integer;
+  fre, total: Int64;
+begin
+  fre := DiskFreeOf(FRoot, total);
+  Result := Format('{"app":"tCamKit Gateway","version":"%s","diskFree":%d,"diskTotal":%d,"channels":[', [AppVersion, fre, total]);
+  for i := 0 to High(FChans) do
+    Result := Result + IfThen(i > 0, ',', '') + Format('{"name":"%s","record":"%s","recording":%s,"motion":%s,"motionToday":%d}',
+      [StringToJSONString(FChans[i].Title), ModeKey(FChans[i].Cfg.Mode), BoolToStr(FChans[i].Rec <> nil, 'true', 'false'),
+       BoolToStr(FChans[i].Watch <> nil, 'true', 'false'), FChans[i].MotionToday]);
+  Result := Result + ']}';
+end;
+
+procedure TGateway.HandleRequest(Sender: TObject; var ARequest: TFPHTTPConnectionRequest; var AResponse: TFPHTTPConnectionResponse);
+var
+  path, auth, u, pw, dec, q: string;
+  i, p: Integer;
+  f: TBytes;
+  ms: TMemoryStream;
+begin
+  // xác thực Basic – bắt buộc (chưa đặt mật khẩu web thì Gateway không mở web)
+  auth := ARequest.Authorization;
+  u := '';
+  pw := '';
+  if StartsText('Basic ', auth) then
+  begin
+    dec := DecodeStringBase64(Trim(Copy(auth, 7, MaxInt)));
+    p := Pos(':', dec);
+    if p > 0 then
+    begin
+      u := Copy(dec, 1, p - 1);
+      pw := Copy(dec, p + 1, MaxInt);
+    end;
+  end;
+  if (u <> FCfg.WebUser) or not CheckWebPass(pw, FCfg.WebHash) then
+  begin
+    Sleep(800);   // chậm đoán mật khẩu
+    AResponse.Code := 401;
+    AResponse.SetCustomHeader('WWW-Authenticate', 'Basic realm="tCamKit Gateway", charset="UTF-8"');
+    AResponse.Content := 'Unauthorized';
+    Exit;
+  end;
+  path := ARequest.PathInfo;
+  if path = '' then
+    path := ARequest.URI;
+  p := Pos('?', path);
+  q := '';
+  if p > 0 then
+  begin
+    q := Copy(path, p + 1, MaxInt);
+    path := Copy(path, 1, p - 1);
+  end;
+  AResponse.SetCustomHeader('Cache-Control', 'no-store');
+  AResponse.SetCustomHeader('X-Content-Type-Options', 'nosniff');
+  try
+    if (path = '/') or (path = '') then
+    begin
+      AResponse.ContentType := 'text/html; charset=utf-8';
+      AResponse.Content := PageHome;
+    end
+    else if path = '/api/status' then
+    begin
+      AResponse.ContentType := 'application/json';
+      AResponse.Content := StatusJson;
+    end
+    else if StartsStr('/ch/', path) and TryStrToInt(Copy(path, 5, 9), i) and (i >= 0) and (i <= High(FChans)) then
+    begin
+      AResponse.ContentType := 'text/html; charset=utf-8';
+      AResponse.Content := PageChannel(i, ARequest.QueryFields.Values['day']);
+    end
+    else if StartsStr('/snap/', path) and TryStrToInt(Copy(path, 7, Pos('.', path) - 7), i) and (i >= 0) and (i <= High(FChans)) then
+    begin
+      f := LiveFrame(i, 15000);
+      if Length(f) = 0 then
+      begin
+        AResponse.Code := 503;
+        AResponse.Content := 'No frame';
+      end
+      else
+      begin
+        ms := TMemoryStream.Create;
+        ms.WriteBuffer(f[0], Length(f));
+        ms.Position := 0;
+        AResponse.ContentType := 'image/jpeg';
+        AResponse.ContentStream := ms;
+        AResponse.FreeContentStream := True;
+        AResponse.ContentLength := ms.Size;
+      end;
+    end
+    else if StartsStr('/mjpeg/', path) and TryStrToInt(Copy(path, 8, 9), i) and (i >= 0) and (i <= High(FChans)) then
+    begin
+      ServeMjpeg(i, ARequest);
+      AResponse.Code := 200;
+      AResponse.Content := '';
+    end
+    else if StartsStr('/file/', path) then
+    begin
+      Delete(path, 1, 6);
+      p := Pos('/', path);
+      u := HTTPDecode(Copy(path, p + 1, MaxInt));
+      // chỉ tên tệp trong thư mục của kênh – không cho "..", "/"
+      if (p > 0) and TryStrToInt(Copy(path, 1, p - 1), i) and (i >= 0) and (i <= High(FChans)) and (u <> '') and
+        (Pos('/', u) = 0) and (Pos('\', u) = 0) and (Pos('..', u) = 0) then
+        ServeFile(IncludeTrailingPathDelimiter(FChans[i].Dir) + u, ARequest, AResponse)
+      else
+      begin
+        AResponse.Code := 404;
+        AResponse.Content := 'Not found';
+      end;
+    end
+    else
+    begin
+      AResponse.Code := 404;
+      AResponse.Content := 'Not found';
+    end;
+  except
+    on E: Exception do
+    begin
+      AResponse.Code := 500;
+      AResponse.Content := 'Error';
+      Log('web: ' + E.Message);
+    end;
+  end;
+end;
+
+procedure TGateway.Run(var StopFlag: Boolean);
+var
+  i: Integer;
+  nextClean: TDateTime;
+  freed: Int64;
+  n: Integer;
+  day: Integer;
+begin
+  FStarted := Now;
+  Log(Format(_('tCamKit Gateway %s – %d kênh, thư mục ghi %s'), [AppVersion, Length(FChans), FRoot]));
+  if FFmpegExe = '' then
+    Log(_('Chưa có ffmpeg – cài gói ffmpeg (Linux) hoặc chạy tCamKit một lần để tải.'));
+  if FCfg.WebHash <> '' then
+  begin
+    FServer := TGwHttpServer.Create(nil);
+    FServer.Port := FCfg.Port;
+    if FCfg.Bind <> '' then
+      TGwHttpServer(FServer).Address := FCfg.Bind;
+    FServer.Threaded := True;
+    FServer.OnRequest := @HandleRequest;
+    FServerThread := TServerThread.Create(FServer);
+    Log(Format(_('Web cho điện thoại: http://<địa chỉ máy này>:%d (tài khoản %s) – xem từ xa qua VPN (Tailscale / WireGuard)'),
+      [FCfg.Port, FCfg.WebUser]));
+  end
+  else
+    Log(_('Web tắt: chưa đặt mật khẩu web (tCamKit-cli --gateway web-pass).'));
+  nextClean := Now;
+  day := DayOf(Now);
+  while not StopFlag do
+  begin
+    for i := 0 to High(FChans) do
+      try
+        TickChan(FChans[i]);
+      except
+        on E: Exception do
+          Log(FChans[i].Title + ': ' + E.Message);
+      end;
+    if DayOf(Now) <> day then
+    begin
+      day := DayOf(Now);
+      for i := 0 to High(FChans) do
+        FChans[i].MotionToday := 0;
+    end;
+    if Now >= nextClean then
+    begin
+      nextClean := Now + 10 / MinsPerDay;
+      n := CleanupOld(FRoot, FCfg.KeepDays, FCfg.MaxUse, freed);
+      if n > 0 then
+        Log(Format(_('Đã xoá %d đoạn ghi cũ (%s)'), [n, HumanBytes(freed)]));
+    end;
+    if (FServerThread <> nil) and (TServerThread(FServerThread).Err <> '') then
+    begin
+      Log('web: ' + TServerThread(FServerThread).Err);
+      TServerThread(FServerThread).Err := '';
+    end;
+    Sleep(GW_TICK_MS);
+  end;
+  Log(_('Đang dừng Gateway…'));
+  for i := 0 to High(FChans) do
+    if FChans[i].Rec <> nil then
+      FChans[i].Rec.Stop;
+  if FServer <> nil then
+  begin
+    try
+      FServer.Active := False;
+    except
+    end;
+  end;
+end;
+
+procedure RunGateway(var StopFlag: Boolean);
+var
+  g: TGateway;
+begin
+  g := TGateway.Create(LoadGwConfig);
+  try
+    g.Run(StopFlag);
+  finally
+    g.Free;
+  end;
+end;
+
+function SystemdUnit(const CliPath, DataDirPath: string): string;
+begin
+  Result :=
+    '[Unit]'#10 +
+    'Description=tCamKit Gateway (camera recording, motion alerts, web)'#10 +
+    'After=network-online.target'#10 +
+    'Wants=network-online.target'#10#10 +
+    '[Service]'#10 +
+    'ExecStart="' + CliPath + '" --gateway run'#10 +
+    'Environment=TCC_DATA=' + DataDirPath + #10 +
+    'Restart=always'#10 +
+    'RestartSec=10'#10 +
+    'Nice=5'#10#10 +
+    '[Install]'#10 +
+    'WantedBy=default.target'#10;
+end;
+
+end.

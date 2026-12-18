@@ -169,6 +169,27 @@ tScan **chỉ đọc**: không thử mật khẩu, không đổi cấu hình thi
 
 Mã thoát: 0 được · 1 lỗi / không có · 2 sai tham số.
 
+### tCam Gateway (từ 0.5) – máy ghi luôn bật thay đầu ghi
+
+`tCamKit-cli --gateway` chạy nền không giao diện trên một máy luôn bật (mini PC, PC cũ, Raspberry Pi 4/5 – bản `tCamKit-cli-linux-arm64`,
+NAS chạy Linux): **ghi hình 24/7 hoặc theo lịch**, **phát hiện chuyển động** (gửi ảnh qua **Telegram**), **tự xoá bản ghi cũ**, và một
+**trang web cho điện thoại** (xem trực tiếp, xem lại, tải đoạn ghi). Dùng chung danh sách camera đã mã hóa và thư mục ghi với app –
+tRec (thanh thời gian) đọc được bản ghi của Gateway.
+
+1. Thêm camera (app tLive, hoặc `--add`), rồi chọn kênh cần ghi:
+   `tCamKit-cli --gateway channel "Cổng trước" --record always --motion on` ·
+   `--record schedule --hours "1-5 08:00-18:00; 6 08:00-12:00"` (1 = thứ Hai … 7 = Chủ nhật) · `--record motion` (chỉ ghi khi có chuyển động, ghi tiếp 60 giây) ·
+   `--sensitivity 0.02` (nhỏ = nhạy hơn) · `--remove`.
+2. Giữ bao lâu: `tCamKit-cli --gateway set --keep-days 30 --max-use 90` (quá 30 ngày, hoặc ổ dùng quá 90% thì xoá đoạn cũ nhất trước).
+3. Web cho điện thoại: `tCamKit-cli --gateway web-pass` (mật khẩu ≥ 8 ký tự, chỉ lưu bản băm) → mở `http://<IP máy Gateway>:8787`.
+   Xem từ xa: cài **Tailscale** (hoặc WireGuard) trên máy Gateway và điện thoại – **không mở cổng ra Internet**.
+4. Cảnh báo Telegram: tạo bot bằng @BotFather, lấy mã cuộc trò chuyện, rồi `tCamKit-cli --gateway telegram --chat <mã>` (nhập token –
+   token được mã hóa như mật khẩu camera) · `--gateway telegram-test`.
+5. Chạy: `tCamKit-cli --gateway run` (Ctrl+C để dừng) · tự chạy khi bật máy: `tCamKit-cli --gateway install` (Linux: dịch vụ systemd;
+   Windows: in lệnh tạo tác vụ khi đăng nhập) · `--gateway status` · `--gateway cleanup`.
+
+Cần: ffmpeg, curl. Mỗi kênh ghi chép nguyên hình (không nén lại) nên CPU rất nhẹ; phát hiện chuyển động dùng luồng phụ thu nhỏ 2 hình / giây.
+
 ## 8. Câu hỏi thường gặp
 
 **Camera hiện "Sai tài khoản hoặc mật khẩu"?** Kiểm tra lại trong app của hãng. Ezviz dùng mã xác minh trên tem, Imou dùng Safety Code,

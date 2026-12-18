@@ -170,6 +170,27 @@ Estimates use an average bitrate – busy scenes and noisy nights need more.
 
 Exit codes: 0 ok · 1 error / not found · 2 bad arguments.
 
+### tCam Gateway (since 0.5) – an always-on recorder instead of an NVR
+
+`tCamKit-cli --gateway` runs headless on an always-on machine (mini PC, old PC, Raspberry Pi 4/5 – the `tCamKit-cli-linux-arm64` build,
+a Linux NAS): **24/7 or scheduled recording**, **motion detection** (photo alerts via **Telegram**), **automatic deletion of old recordings**
+and a **phone web page** (live view, playback, download). It uses the same encrypted camera list and recordings folder as the app –
+tRec (timeline) reads the Gateway's recordings.
+
+1. Add cameras (tLive, or `--add`), then choose the channels to record:
+   `tCamKit-cli --gateway channel "Front gate" --record always --motion on` ·
+   `--record schedule --hours "1-5 08:00-18:00; 6 08:00-12:00"` (1 = Monday … 7 = Sunday) · `--record motion` (record only on motion, plus 60 seconds) ·
+   `--sensitivity 0.02` (smaller = more sensitive) · `--remove`.
+2. Retention: `tCamKit-cli --gateway set --keep-days 30 --max-use 90` (older than 30 days, or drive over 90% full → the oldest files go first).
+3. Phone web: `tCamKit-cli --gateway web-pass` (password ≥ 8 characters, only a hash is stored) → open `http://<Gateway IP>:8787`.
+   Remote access: install **Tailscale** (or WireGuard) on the Gateway and the phone – **do not open ports to the Internet**.
+4. Telegram alerts: create a bot with @BotFather, get the chat id, then `tCamKit-cli --gateway telegram --chat <id>` (enter the token –
+   it is encrypted like camera passwords) · `--gateway telegram-test`.
+5. Run: `tCamKit-cli --gateway run` (Ctrl+C to stop) · start with the computer: `tCamKit-cli --gateway install` (Linux: systemd service;
+   Windows: prints the command for a sign-in task) · `--gateway status` · `--gateway cleanup`.
+
+Needs ffmpeg and curl. Channels are recorded by stream copy (no re-encoding), so CPU use is very low; motion detection uses the sub stream scaled down at 2 frames per second.
+
 ## 8. FAQ
 
 **"Wrong username or password"?** Double-check in the vendor app. Ezviz uses the verification code on the label, Imou the Safety Code,

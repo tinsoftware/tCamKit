@@ -176,6 +176,16 @@ footer{margin-top:48px;padding-top:14px;border-top:1px solid var(--line);color:v
 <tr><td><code>--capabilities</code> · <code>--find-app &lt;key&gt;</code> · <code>--detect &lt;file…&gt;</code> · <code>--version</code></td><td>tKit Link, diagnostics</td></tr>
 </tbody></table></div>
 <p>Exit codes: 0 ok · 1 error / not found · 2 bad arguments.</p>
+<h3 id="tcam-gateway-since-05--an-always-on-recorder-instead-of-an-nvr">tCam Gateway (since 0.5) – an always-on recorder instead of an NVR</h3>
+<p><code>tCamKit-cli --gateway</code> runs headless on an always-on machine (mini PC, old PC, Raspberry Pi 4/5 – the <code>tCamKit-cli-linux-arm64</code> build, a Linux NAS): <strong>24/7 or scheduled recording</strong>, <strong>motion detection</strong> (photo alerts via <strong>Telegram</strong>), <strong>automatic deletion of old recordings</strong> and a <strong>phone web page</strong> (live view, playback, download). It uses the same encrypted camera list and recordings folder as the app – tRec (timeline) reads the Gateway's recordings.</p>
+<ol>
+<li>Add cameras (tLive, or <code>--add</code>), then choose the channels to record: <code>tCamKit-cli --gateway channel &quot;Front gate&quot; --record always --motion on</code> · <code>--record schedule --hours &quot;1-5 08:00-18:00; 6 08:00-12:00&quot;</code> (1 = Monday … 7 = Sunday) · <code>--record motion</code> (record only on motion, plus 60 seconds) · <code>--sensitivity 0.02</code> (smaller = more sensitive) · <code>--remove</code>.</li>
+<li>Retention: <code>tCamKit-cli --gateway set --keep-days 30 --max-use 90</code> (older than 30 days, or drive over 90% full → the oldest files go first).</li>
+<li>Phone web: <code>tCamKit-cli --gateway web-pass</code> (password ≥ 8 characters, only a hash is stored) → open <code>http://&lt;Gateway IP&gt;:8787</code>. Remote access: install <strong>Tailscale</strong> (or WireGuard) on the Gateway and the phone – <strong>do not open ports to the Internet</strong>.</li>
+<li>Telegram alerts: create a bot with @BotFather, get the chat id, then <code>tCamKit-cli --gateway telegram --chat &lt;id&gt;</code> (enter the token – it is encrypted like camera passwords) · <code>--gateway telegram-test</code>.</li>
+<li>Run: <code>tCamKit-cli --gateway run</code> (Ctrl+C to stop) · start with the computer: <code>tCamKit-cli --gateway install</code> (Linux: systemd service; Windows: prints the command for a sign-in task) · <code>--gateway status</code> · <code>--gateway cleanup</code>.</li>
+</ol>
+<p>Needs ffmpeg and curl. Channels are recorded by stream copy (no re-encoding), so CPU use is very low; motion detection uses the sub stream scaled down at 2 frames per second.</p>
 <h2 id="8-faq">8. FAQ</h2>
 <p><strong>"Wrong username or password"?</strong> Double-check in the vendor app. Ezviz uses the verification code on the label, Imou the Safety Code, Tapo needs a <em>Camera Account</em> created in the Tapo app (not your TP-Link ID).</p>
 <p><strong>"Cannot connect"?</strong> The computer and camera must share a network; check the IP (tScan), the RTSP port (usually 554) and that RTSP is enabled (Reolink, Ezviz).</p>

@@ -282,6 +282,36 @@ jobs:
           d=$(ffprobe -v error -show_entries format=duration -of csv=p=0 out/clip.mp4); echo "clip $d s"
           awk -v d="$d" 'BEGIN{exit !(d>6.5 && d<9.5)}'
           set +e; ./bin/tCamKit-cli --clip 'Cổng trước' --dir out/rec04 --from '2026-01-31 09:00' --to '2026-01-31 09:10' out/x.mp4; rc=$?; set -e; test "$rc" = 1
+          # 0.5: tCam Gateway – camera giả nhiều kết nối (HTTP MPEG-TS lặp, có đổi cảnh), ghi + chuyển động + web có mật khẩu
+          ffmpeg -hide_banner -loglevel error -y -f lavfi -i "testsrc2=s=640x360:r=10:d=6" -f lavfi -i "smptebars=s=640x360:r=10:d=6" \
+            -filter_complex "[0][1]concat=n=2:v=1[v]" -map "[v]" -c:v libx264 -preset ultrafast -g 10 -f mpegts out/fake.ts
+          (timeout 120 python3 tests/stream_fake.py 8301 out/fake.ts 12 110 &) ; sleep 1
+          export HOME_SAVE=$HOME; export HOME=$PWD/out/gwhome; mkdir -p $HOME
+          ./bin/tCamKit-cli --add 'Cổng GW' --url http://127.0.0.1:8301/live.ts >/dev/null
+          ./bin/tCamKit-cli --gateway channel 'Cổng GW' --record always --motion on --sensitivity 0.3
+          set +e; ./bin/tCamKit-cli --gateway channel 'Cổng GW' --hours '1-9 08:00-18:00'; rc=$?; set -e; test "$rc" = 2
+          ./bin/tCamKit-cli --gateway set --port 8790 --bind 127.0.0.1 --keep-days 30 >/dev/null
+          TCC_WEB_PASS='mat-khau-web-1' ./bin/tCamKit-cli --gateway web-pass
+          ./bin/tCamKit-cli --gateway run > out/gw.log 2>&1 & GP=$!
+          sleep 30
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8790/)" = 401
+          test "$(curl -s -o /dev/null -w '%{http_code}' -u admin:sai http://127.0.0.1:8790/)" = 401
+          curl -sf -u admin:mat-khau-web-1 http://127.0.0.1:8790/api/status | tee out/gw.json
+          python3 -c "import json; d=json.load(open('out/gw.json')); c=d['channels'][0]; assert c['recording'] and c['motion'], d"
+          test "$(curl -s -o /dev/null -w '%{http_code}' -u admin:mat-khau-web-1 'http://127.0.0.1:8790/file/0/..%2F..%2Fdata%2Fcameras.json')" = 404
+          timeout 20 curl -s -u admin:mat-khau-web-1 http://127.0.0.1:8790/mjpeg/0 -o out/mj.bin || true
+          grep -a -q 'tccframe' out/mj.bin
+          kill -TERM $GP; wait $GP || true
+          cat out/gw.log
+          ls "$HOME/Videos/tCamKit/Cổng GW/"
+          f=$(ls "$HOME/Videos/tCamKit/Cổng GW/"20*.mp4 | head -1); ffprobe -v error -show_entries format=duration -of csv=p=0 "$f"
+          grep -q 'Bắt đầu ghi' out/gw.log
+          # token Telegram mã hóa, mật khẩu web chỉ lưu băm (cài sau khi dừng – không gọi Telegram thật trong CI)
+          TCC_TELEGRAM_TOKEN='123456:ABCdefGhiJKL' ./bin/tCamKit-cli --gateway telegram --chat 42
+          ! grep -q -e 'ABCdefGhiJKL' -e 'mat-khau-web-1' out/data/gateway.json
+          grep -q '"telegramToken" : "tc2:' out/data/gateway.json
+          ./bin/tCamKit-cli --gateway status | grep -q 'Telegram: đã cài đặt'
+          export HOME=$HOME_SAVE
           # tKit Link
           TKIT_APPS_INI=$PWD/out/apps.ini ./bin/tCamKit-cli --capabilities | grep -q '"key" : "tcc"'
       - name: Bản dịch
@@ -313,6 +343,52 @@ jobs:
         run: |
           export RELEASES_TOKEN=$(printf '%s' "$RELEASES_TOKEN" | tr -d ' \r\n\t')
           bash scripts/release-add.sh 'v${{ needs.version.outputs.ver }}' tCamKit-linux-x86_64.tar.gz 'Bản Linux x86_64 (GTK2)'
+
+  # tCamKit-cli cho máy luôn bật chạy ARM64 (Raspberry Pi 4/5, mini PC ARM, NAS ARM) – dùng cho tCam Gateway
+  cli-arm64:
+    needs: [version]
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ghi số phiên bản ${{ needs.version.outputs.ver }}
+        run: sed -i "s/AppVersion *= *'[^']*'/AppVersion   = '${{ needs.version.outputs.ver }}'/" src/tcc_brand.pas
+      - name: Cài FPC
+        run: |
+          sudo apt-get update -q
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends fpc
+      - name: Build tCamKit-cli (ARM64)
+        run: |
+          mkdir -p lib/cli bin
+          fpc -O2 -dTCC_CONSOLE -Fusrc -FUlib/cli -FEbin tcccli.lpr > cli.log 2>&1 || { grep -E "Error:|Fatal:" cli.log | head -40 | sed 's/^/::error::/'; exit 1; }
+          mv bin/tcccli bin/tCamKit-cli
+          file bin/tCamKit-cli
+          ./bin/tCamKit-cli --version
+          ./bin/tCamKit-cli --selftest-crypto
+          TCC_DATA=$PWD/out ./bin/tCamKit-cli --gateway status
+      - name: Đóng gói
+        run: |
+          D=tCamKit-cli-linux-arm64
+          mkdir -p $D
+          strip -s bin/tCamKit-cli -o $D/tCamKit-cli
+          cp docs/huong-dan-su-dung.md docs/user-guide.md $D/
+          printf '%s\n' 'tCamKit-cli cho Linux ARM64 (Raspberry Pi 4/5, mini PC / NAS ARM) – bản dòng lệnh, dùng làm tCam Gateway.' '' \
+            'Cần: ffmpeg, curl (Raspberry Pi OS / Ubuntu / Debian: sudo apt install ffmpeg curl).' \
+            'Bắt đầu: ./tCamKit-cli --help · ./tCamKit-cli --gateway status' \
+            > $D/DOC-TRUOC.txt
+          tar czf $D.tar.gz $D
+          sha256sum $D.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tCamKit-cli-linux-arm64
+          path: tCamKit-cli-linux-arm64.tar.gz
+      - name: GitHub Release (ARM64)
+        if: needs.version.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASES_TOKEN: ${{ secrets.RELEASES_TOKEN }}
+        run: |
+          export RELEASES_TOKEN=$(printf '%s' "$RELEASES_TOKEN" | tr -d ' \r\n\t')
+          bash scripts/release-add.sh 'v${{ needs.version.outputs.ver }}' tCamKit-cli-linux-arm64.tar.gz 'Bản dòng lệnh Linux ARM64 (tCam Gateway)'
 
   windows:
     needs: [version, assets]
@@ -467,7 +543,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { Fail-Rel 'tải file lên Release' $o }
           # README + hướng dẫn sử dụng trên kho công khai – chỉ ghi khi nội dung đổi
           $readme = "# tCamKit – bản phát hành`n`nXem camera mọi hãng trên một màn hình: xem trực tiếp (tLive), tìm camera (tScan), ghi hình & xem lại (tRec), công cụ camera (tTool) – app máy tính của tinsoftware.`n`n" +
-            "- **Tải bản mới nhất:** [Releases](https://github.com/$rel/releases/latest) → ``tCamKit-win64.zip`` (Windows 10/11 64-bit, portable) hoặc ``tCamKit-linux-x86_64.tar.gz```n" +
+            "- **Tải bản mới nhất:** [Releases](https://github.com/$rel/releases/latest) → ``tCamKit-win64.zip`` (Windows 10/11 64-bit, portable) hoặc ``tCamKit-linux-x86_64.tar.gz``; máy luôn bật ARM64 (Raspberry Pi) chạy tCam Gateway: ``tCamKit-cli-linux-arm64.tar.gz```n" +
             "- **Hướng dẫn sử dụng:** [Tiếng Việt](docs/huong-dan-su-dung.md) · [English](docs/user-guide.md)`n" +
             "- Trang giới thiệu: https://tinsoftware.net/app/tcamkit · tinsoftware89@gmail.com`n`n" +
             "Kho này chỉ chứa bản phát hành để app tự cập nhật; mã nguồn ở kho riêng.`n"
