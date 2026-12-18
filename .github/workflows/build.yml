@@ -248,6 +248,25 @@ jobs:
           f=$(ls out/rec/*.mp4 | head -1); d=$(ffprobe -v error -show_entries format=duration -of csv=p=0 "$f"); echo "ghi $d s"
           awk -v d="$d" 'BEGIN{exit !(d>5 && d<13)}'
           set +e; ./bin/tCamKit-cli --probe rtsp://127.0.0.1:9/none; rc=$?; set -e; test "$rc" = 1
+          # 0.3: PTZ qua ONVIF (máy chủ giả: kênh 2 → profile ch2_main; Quay rồi Dừng đúng thứ tự), quét SADP / DHIP (thiết bị giả)
+          (timeout 60 python3 tests/onvif_fake.py 8612 out/onvif.log &) ; sleep 1
+          ./bin/tCamKit-cli --add PTZ --brand onvif --host 127.0.0.1:8612 --pass x --chans 2 >/dev/null
+          ./bin/tCamKit-cli --ptz PTZ --ch 2 --presets | grep -q $'^2\tBãi xe'
+          ./bin/tCamKit-cli --ptz PTZ --ch 2 --move 0.5,-0.5,0 --ms 300
+          ./bin/tCamKit-cli --ptz PTZ --ch 2 --set-preset 'Cổng'
+          ./bin/tCamKit-cli --ptz PTZ --ch 2 --goto 1
+          grep -q 'ContinuousMove ch2_main 0.5,-0.5' out/onvif.log
+          grep -A1 'ContinuousMove' out/onvif.log | grep -q '^Stop ch2_main'
+          grep -q '^SetPreset ch2_main' out/onvif.log && grep -q '^GotoPreset ch2_main' out/onvif.log
+          ./bin/tCamKit-cli --remove PTZ
+          (timeout 60 python3 tests/discovery_fake.py 50 >/dev/null 2>&1 &) ; sleep 1
+          ./bin/tCamKit-cli --scan --prefix 127.0.0 --json | tee out/scan.json
+          python3 - <<'PY'
+          import json
+          d = {x['via']: x for x in json.load(open('out/scan.json'))}
+          assert d['SADP']['brand'] == 'hikvision' and d['SADP']['activated'] is False and d['SADP']['serial'].startswith('DS-7608NI'), d
+          assert d['DHIP']['brand'] == 'dahua' and d['DHIP']['mac'] == 'aa:bb:cc:33:44:55', d
+          PY
           # tKit Link
           TKIT_APPS_INI=$PWD/out/apps.ini ./bin/tCamKit-cli --capabilities | grep -q '"key" : "tcc"'
       - name: Bản dịch

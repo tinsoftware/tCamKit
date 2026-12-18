@@ -19,6 +19,9 @@ type
     Onvif: string;             // XAddr dịch vụ thiết bị ONVIF ('' = không trả lời ONVIF)
     Maker, Model, Name: string;
     Brand: string;             // khoá BRANDS đoán được ('' = chưa rõ)
+    Mac, Serial: string;       // từ SADP / DHIP
+    Via: string;               // nguồn tìm thấy: ONVIF, SADP, DHIP, Cổng (gộp bằng " + ")
+    NotActivated: Boolean;     // SADP: thiết bị Hikvision chưa kích hoạt (chưa đặt mật khẩu)
   end;
   TFoundDevices = array of TFoundDevice;
 
@@ -34,6 +37,12 @@ const
 
 { IPv4 của máy này dùng để ra mạng ('' nếu không có) }
 function LocalIPv4: string;
+{ mọi IPv4 của các card mạng (bỏ 127.x, 169.254.x) }
+function LocalIPv4List: TStrArr;
+{ Hikvision SADP (multicast 239.255.255.250:37020) – cả thiết bị chưa bật ONVIF / chưa kích hoạt, kèm MAC, model, sê-ri }
+function SadpDiscover(TimeoutMs: Integer): TFoundDevices;
+{ Dahua DHIP (UDP 37810, broadcast + multicast 239.255.255.251) – Dahua / KBVision / Imou… }
+function DhipDiscover(TimeoutMs: Integer): TFoundDevices;
 { WS-Discovery: chờ TimeoutMs, trả về thiết bị ONVIF trả lời }
 function WsDiscover(TimeoutMs: Integer): TFoundDevices;
 { quét cổng camera trên dải "a.b.c.1–254" (Prefix = "a.b.c"); Cancel đặt True để dừng; Progress 0..100 }
@@ -54,6 +63,25 @@ function OnvifStreams(const XAddr, User, Pass: string; out Streams: TOnvifStream
 function ApiChannels(const C: TCamera; out Names: TStrArr; out Source, Err: string): Boolean;
 { HTTP GET có xác thực Digest / Basic (curl --anyauth) }
 function HttpAuthGet(const Url, User, Pass: string; out Body: string; out Code: Integer): Boolean;
+
+type
+  TPtzTarget = record
+    Ok: Boolean;
+    PtzUrl, Profile, User, Pass: string;
+  end;
+  TPtzPreset = record
+    Token, Name: string;
+  end;
+  TPtzPresets = array of TPtzPreset;
+
+{ PTZ qua ONVIF: tìm dịch vụ PTZ và profile của kênh Ch (đầu ghi: profile đầu tiên của nguồn hình thứ Ch) }
+function PtzResolve(const C: TCamera; Ch: Integer; out T: TPtzTarget; out Err: string): Boolean;
+{ xoay / nghiêng / zoom liên tục (vận tốc -1..1) tới khi PtzStop }
+function PtzMove(const T: TPtzTarget; Pan, Tilt, Zoom: Double; out Err: string): Boolean;
+function PtzStop(const T: TPtzTarget; out Err: string): Boolean;
+function PtzPresets(const T: TPtzTarget; out P: TPtzPresets; out Err: string): Boolean;
+function PtzGoto(const T: TPtzTarget; const Token: string; out Err: string): Boolean;
+function PtzSetPreset(const T: TPtzTarget; const AName: string; out Err: string): Boolean;
 
 { XAddr mặc định khi chỉ biết IP }
 function OnvifDefaultXAddr(const Ip: string): string;
@@ -519,43 +547,360 @@ begin
   end;
 end;
 
+function IsIPv4(const S: string): Boolean;
+var
+  i, n: Integer;
+begin
+  Result := WordCount(S, ['.']) = 4;
+  if Result then
+    for i := 1 to 4 do
+    begin
+      n := StrToIntDef(ExtractWord(i, S, ['.']), -1);
+      if (n < 0) or (n > 255) then
+        Exit(False);
+    end;
+end;
+
+function LocalIPv4List: TStrArr;
+var
+  o, w, ln: string;
+  sl: TStringList;
+  i, k: Integer;
+
+  procedure AddIp(const Ip: string);
+  var
+    j: Integer;
+  begin
+    if not IsIPv4(Ip) or StartsStr('127.', Ip) or StartsStr('169.254.', Ip) or (Ip = '0.0.0.0') then
+      Exit;
+    for j := 0 to High(Result) do
+      if Result[j] = Ip then
+        Exit;
+    SetLength(Result, Length(Result) + 1);
+    Result[High(Result)] := Ip;
+  end;
+
+begin
+  Result := nil;
+  AddIp(LocalIPv4);   // card ra Internet đứng đầu
+  sl := TStringList.Create;
+  try
+    {$IFDEF WINDOWS}
+    RunCapture('ipconfig', [], o, 10000);
+    sl.Text := o;
+    for i := 0 to sl.Count - 1 do
+      if Pos('IPv4', sl[i]) > 0 then
+      begin
+        ln := sl[i];
+        for k := 1 to WordCount(ln, [' ', ':', '(', ')']) do
+          AddIp(ExtractWord(k, ln, [' ', ':', '(', ')']));
+      end;
+    {$ELSE}
+    if RunCapture('ip', ['-4', '-o', 'addr', 'show'], o, 10000) <> 0 then
+      RunCapture('ifconfig', [], o, 10000);
+    sl.Text := o;
+    for i := 0 to sl.Count - 1 do
+    begin
+      ln := sl[i];
+      for k := 1 to WordCount(ln, [' ', #9]) - 1 do
+      begin
+        w := ExtractWord(k, ln, [' ', #9]);
+        if (w = 'inet') then
+          AddIp(ExtractWord(1, ExtractWord(k + 1, ln, [' ', #9]), ['/']));
+      end;
+    end;
+    {$ENDIF}
+  finally
+    sl.Free;
+  end;
+end;
+
+type
+  TUdpReply = record
+    From: string;
+    Data: string;
+  end;
+  TUdpReplies = array of TUdpReply;
+
+  TIpMreq = packed record
+    Multi, Iface: in_addr;
+  end;
+
+{ gửi Payload tới các địa chỉ Dests (cổng DestPort) qua từng card mạng, nhận trả lời trong TimeoutMs.
+  BindPort > 0: nghe ở cổng đó (thiết bị trả lời vào cổng chuẩn), Group <> '': tham gia nhóm multicast trên từng card. }
+function UdpAsk(const Payload: string; const Dests: array of string; DestPort, BindPort: Integer; const Group: string;
+  TimeoutMs: Integer): TUdpReplies;
+var
+  s: TSocket;
+  a, from: TInetSockAddr;
+  len: TSockLen;
+  ips: TStrArr;
+  i, j, n, one: Integer;
+  buf: array[0..32767] of Byte;
+  t0: QWord;
+  mr: TIpMreq;
+  ifa: in_addr;
+  d: string;
+begin
+  Result := nil;
+  s := fpSocket(AF_INET, SOCK_DGRAM, 0);
+  if s < 0 then
+    Exit;
+  try
+    one := 1;
+    fpSetSockOpt(s, SOL_SOCKET, SO_REUSEADDR, @one, SizeOf(one));
+    fpSetSockOpt(s, SOL_SOCKET, SO_BROADCAST, @one, SizeOf(one));
+    one := 4;
+    fpSetSockOpt(s, IPPROTO_IP, IP_MULTICAST_TTL, @one, SizeOf(one));
+    FillChar(a, SizeOf(a), 0);
+    a.sin_family := AF_INET;
+    a.sin_port := htons(BindPort);
+    if fpBind(s, @a, SizeOf(a)) <> 0 then
+    begin
+      // cổng chuẩn đang bận (phần mềm của hãng đang mở) → cổng bất kỳ
+      a.sin_port := 0;
+      fpBind(s, @a, SizeOf(a));
+    end;
+    SetRecvTimeout(s, 250);
+    ips := LocalIPv4List;
+    if Group <> '' then
+      for i := 0 to High(ips) do
+      begin
+        mr.Multi := StrToNetAddr(Group);
+        mr.Iface := StrToNetAddr(ips[i]);
+        fpSetSockOpt(s, IPPROTO_IP, IP_ADD_MEMBERSHIP, @mr, SizeOf(mr));
+      end;
+    for j := 0 to High(Dests) do
+    begin
+      FillChar(a, SizeOf(a), 0);
+      a.sin_family := AF_INET;
+      a.sin_port := htons(DestPort);
+      a.sin_addr := StrToNetAddr(Dests[j]);
+      if Length(ips) = 0 then
+        fpSendTo(s, PChar(Payload), Length(Payload), 0, @a, SizeOf(a))
+      else
+        for i := 0 to High(ips) do
+        begin
+          // multicast đi ra đúng từng card mạng
+          ifa := StrToNetAddr(ips[i]);
+          fpSetSockOpt(s, IPPROTO_IP, IP_MULTICAST_IF, @ifa, SizeOf(ifa));
+          fpSendTo(s, PChar(Payload), Length(Payload), 0, @a, SizeOf(a));
+        end;
+    end;
+    t0 := GetTickCount64;
+    while GetTickCount64 - t0 < QWord(TimeoutMs) do
+    begin
+      len := SizeOf(from);
+      n := fpRecvFrom(s, @buf, SizeOf(buf), 0, @from, @len);
+      if n <= 0 then
+        Continue;
+      SetString(d, PChar(@buf[0]), n);
+      if d = Payload then
+        Continue;   // gói của chính mình (multicast vòng lại)
+      SetLength(Result, Length(Result) + 1);
+      Result[High(Result)].From := NetAddrToStr(from.sin_addr);
+      Result[High(Result)].Data := d;
+    end;
+  finally
+    CloseSocket(s);
+  end;
+end;
+
+procedure AddFound(var A: TFoundDevices; const D: TFoundDevice);
+var
+  i, k: Integer;
+begin
+  for i := 0 to High(A) do
+    if A[i].Ip = D.Ip then
+    begin
+      if (A[i].Brand = '') then A[i].Brand := D.Brand;
+      if (A[i].Model = '') then A[i].Model := D.Model;
+      if (A[i].Maker = '') then A[i].Maker := D.Maker;
+      if (A[i].Name = '') then A[i].Name := D.Name;
+      if (A[i].Mac = '') then A[i].Mac := D.Mac;
+      if (A[i].Serial = '') then A[i].Serial := D.Serial;
+      if (A[i].Onvif = '') then A[i].Onvif := D.Onvif;
+      if D.NotActivated then A[i].NotActivated := True;
+      if (D.Via <> '') and (Pos(D.Via, A[i].Via) = 0) then
+        A[i].Via := A[i].Via + IfThen(A[i].Via <> '', ' + ', '') + D.Via;
+      for k := 0 to High(D.Ports) do
+        if not HasPort(A[i], D.Ports[k]) then
+        begin
+          SetLength(A[i].Ports, Length(A[i].Ports) + 1);
+          A[i].Ports[High(A[i].Ports)] := D.Ports[k];
+        end;
+      Exit;
+    end;
+  SetLength(A, Length(A) + 1);
+  A[High(A)] := D;
+end;
+
+function SadpDiscover(TimeoutMs: Integer): TFoundDevices;
+var
+  r: TUdpReplies;
+  i: Integer;
+  d: TFoundDevice;
+  x: string;
+begin
+  Result := nil;
+  r := UdpAsk('<?xml version="1.0" encoding="utf-8"?><Probe><Uuid>' + UpperCase(NewUuid) + '</Uuid><Types>inquiry</Types></Probe>',
+    ['239.255.255.250'], 37020, 37020, '239.255.255.250', TimeoutMs);
+  for i := 0 to High(r) do
+  begin
+    x := r[i].Data;
+    if Pos('<ProbeMatch', x) = 0 then
+      Continue;
+    d := Default(TFoundDevice);
+    d.Ip := TagValue(x, 'IPv4Address');
+    if not IsIPv4(d.Ip) then
+      d.Ip := r[i].From;
+    d.Model := TagValue(x, 'DeviceDescription');
+    d.Serial := TagValue(x, 'DeviceSN');
+    d.Mac := TagValue(x, 'MAC');
+    d.Maker := 'Hikvision';   {noi18n}
+    d.Brand := 'hikvision';
+    d.NotActivated := SameText(TagValue(x, 'Activated'), 'false');
+    d.Via := 'SADP';   {noi18n}
+    if StrToIntDef(TagValue(x, 'HttpPort'), 0) > 0 then
+      d.Ports := [StrToIntDef(TagValue(x, 'HttpPort'), 80)];
+    AddFound(Result, d);
+  end;
+end;
+
+function JsonStr(const J, Key: string): string;
+var
+  p, q: Integer;
+begin
+  // "Key" : "giá trị" – đọc nhanh, không cần cây JSON (gói DHIP có khi thừa byte cuối)
+  Result := '';
+  p := Pos('"' + Key + '"', J);
+  if p = 0 then
+    Exit;
+  p := PosEx(':', J, p + Length(Key) + 2);
+  if p = 0 then
+    Exit;
+  Inc(p);
+  while (p <= Length(J)) and (J[p] in [' ', #9]) do
+    Inc(p);
+  if (p <= Length(J)) and (J[p] = '"') then
+  begin
+    q := PosEx('"', J, p + 1);
+    if q > 0 then
+      Result := Copy(J, p + 1, q - p - 1);
+  end
+  else
+  begin
+    q := p;
+    while (q <= Length(J)) and not (J[q] in [',', '}', ' ']) do
+      Inc(q);
+    Result := Copy(J, p, q - p);
+  end;
+end;
+
+function DhipDiscover(TimeoutMs: Integer): TFoundDevices;
+var
+  r: TUdpReplies;
+  i, p: Integer;
+  d: TFoundDevice;
+  js, pk: string;
+
+  function Le32S(V: LongWord): string;
+  begin
+    Result := Chr(V and $FF) + Chr((V shr 8) and $FF) + Chr((V shr 16) and $FF) + Chr((V shr 24) and $FF);
+  end;
+
+begin
+  Result := nil;
+  js := '{"method":"DHDiscover.search","params":{"mac":"","uni":1}}';
+  // đầu gói DHIP 32 byte: 20 00 00 00 'DHIP' 0×8 | độ dài | 0 | độ dài | 0
+  pk := #$20#0#0#0'DHIP'#0#0#0#0#0#0#0#0 + Le32S(Length(js)) + #0#0#0#0 + Le32S(Length(js)) + #0#0#0#0 + js;
+  r := UdpAsk(pk, ['255.255.255.255', '239.255.255.251'], 37810, 37810, '239.255.255.251', TimeoutMs);
+  for i := 0 to High(r) do
+  begin
+    p := Pos('{', r[i].Data);
+    if (p = 0) or (Pos('deviceInfo', r[i].Data) = 0) then
+      Continue;
+    js := Copy(r[i].Data, p, MaxInt);
+    d := Default(TFoundDevice);
+    d.Ip := JsonStr(Copy(js, Pos('IPv4Address', js), MaxInt), 'IPAddress');
+    if not IsIPv4(d.Ip) then
+      d.Ip := r[i].From;
+    d.Model := JsonStr(js, 'DeviceType');
+    d.Serial := JsonStr(js, 'SerialNo');
+    d.Mac := JsonStr(js, 'mac');
+    if d.Mac = '' then
+      d.Mac := JsonStr(js, 'Mac');
+    d.Maker := JsonStr(js, 'Vendor');
+    if d.Maker = '' then
+      d.Maker := 'Dahua';   {noi18n}
+    d.Brand := GuessBrandByText(d.Maker + ' ' + d.Model);
+    if d.Brand = '' then
+      d.Brand := 'dahua';
+    d.Via := 'DHIP';   {noi18n}
+    AddFound(Result, d);
+  end;
+end;
+
 function DiscoverAll(const Prefix: string; var Cancel: Boolean; var Progress: Integer): TFoundDevices;
 var
-  pre, ip: string;
-  ws, ps: TFoundDevices;
-  i, j: Integer;
-  merged: Boolean;
+  ips: TStrArr;
+  pres: TStringList;
+  part: TFoundDevices;
+  i, k, prog: Integer;
 begin
   Progress := 0;
-  ws := WsDiscover(2500);
-  Progress := 5;
-  pre := Prefix;
-  if pre = '' then
+  Result := nil;
+  part := WsDiscover(2500);
+  for i := 0 to High(part) do
   begin
-    ip := LocalIPv4;
-    if ip <> '' then
-      pre := Copy(ip, 1, RPos('.', ip) - 1);
+    if part[i].Via = '' then
+      part[i].Via := 'ONVIF';   {noi18n}
+    AddFound(Result, part[i]);
   end;
-  ps := nil;
-  if (pre <> '') and not Cancel then
-    ps := PortScan(pre, 350, Cancel, Progress);
-  Result := ws;
-  for i := 0 to High(ps) do
-  begin
-    merged := False;
-    for j := 0 to High(Result) do
-      if Result[j].Ip = ps[i].Ip then
-      begin
-        Result[j].Ports := ps[i].Ports;
-        if Result[j].Brand = '' then
-          Result[j].Brand := ps[i].Brand;
-        merged := True;
-      end;
-    if not merged then
+  Progress := 4;
+  if Cancel then
+    Exit;
+  part := SadpDiscover(2000);
+  for i := 0 to High(part) do
+    AddFound(Result, part[i]);
+  Progress := 7;
+  if Cancel then
+    Exit;
+  part := DhipDiscover(2000);
+  for i := 0 to High(part) do
+    AddFound(Result, part[i]);
+  Progress := 10;
+  // quét cổng: dải đã chọn, hoặc dải /24 của từng card mạng (tối đa 4 dải)
+  pres := TStringList.Create;
+  try
+    pres.Duplicates := dupIgnore;
+    pres.Sorted := False;
+    if Prefix <> '' then
+      pres.Add(Prefix)
+    else
     begin
-      SetLength(Result, Length(Result) + 1);
-      Result[High(Result)] := ps[i];
+      ips := LocalIPv4List;
+      for i := 0 to High(ips) do
+        if pres.IndexOf(Copy(ips[i], 1, RPos('.', ips[i]) - 1)) < 0 then
+          pres.Add(Copy(ips[i], 1, RPos('.', ips[i]) - 1));
+      while pres.Count > 4 do
+        pres.Delete(pres.Count - 1);
     end;
+    for k := 0 to pres.Count - 1 do
+    begin
+      if Cancel then
+        Break;
+      prog := 0;
+      part := PortScan(pres[k], 350, Cancel, prog);
+      for i := 0 to High(part) do
+      begin
+        part[i].Via := 'Port';   {noi18n} // tScan dịch khi hiển thị
+        AddFound(Result, part[i]);
+      end;
+      Progress := 10 + (k + 1) * 90 div Max(1, pres.Count);
+    end;
+  finally
+    pres.Free;
   end;
   Progress := 100;
 end;
@@ -609,7 +954,7 @@ begin
   Err := '';
   env := '<?xml version="1.0" encoding="UTF-8"?><s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" ' +
     'xmlns:tds="http://www.onvif.org/ver10/device/wsdl" xmlns:trt="http://www.onvif.org/ver10/media/wsdl" ' +
-    'xmlns:tt="http://www.onvif.org/ver10/schema">' + SecurityHeader(User, Pass) + '<s:Body>' + Body + '</s:Body></s:Envelope>';
+    'xmlns:tt="http://www.onvif.org/ver10/schema" xmlns:tptz="http://www.onvif.org/ver20/ptz/wsdl">' + SecurityHeader(User, Pass) + '<s:Body>' + Body + '</s:Body></s:Envelope>';
   tmp := GetTempFileName('', 'tcc');
   sl := TStringList.Create;
   try
@@ -830,6 +1175,146 @@ begin
     Err := _('Thiết bị không trả lời API (ISAPI / CGI / ONVIF) – dùng cách thử từng kênh.');
   if Result then
     Err := '';
+end;
+
+function PtzResolve(const C: TCamera; Ch: Integer; out T: TPtzTarget; out Err: string): Boolean;
+var
+  xa, body, media: string;
+  blocks, toks, srcs: TStringList;
+  i: Integer;
+  src: string;
+begin
+  T := Default(TPtzTarget);
+  T.User := C.User;
+  T.Pass := C.Pass;
+  Result := False;
+  xa := C.Onvif;
+  if xa = '' then
+    xa := OnvifDefaultXAddr(C.Host);
+  if not Soap(xa, C.User, C.Pass, '<tds:GetCapabilities><tds:Category>All</tds:Category></tds:GetCapabilities>', body, Err) then
+    Exit;
+  media := '';
+  blocks := TagValues(body, 'Media');
+  try
+    for i := 0 to blocks.Count - 1 do
+      if (media = '') and (TagValue(blocks[i], 'XAddr') <> '') then
+        media := TagValue(blocks[i], 'XAddr');
+  finally
+    blocks.Free;
+  end;
+  blocks := TagValues(body, 'PTZ');
+  try
+    for i := 0 to blocks.Count - 1 do
+      if (T.PtzUrl = '') and (TagValue(blocks[i], 'XAddr') <> '') then
+        T.PtzUrl := TagValue(blocks[i], 'XAddr');
+  finally
+    blocks.Free;
+  end;
+  if T.PtzUrl = '' then
+  begin
+    Err := _('Thiết bị không có PTZ qua ONVIF (camera cố định, hoặc chưa bật ONVIF).');
+    Exit;
+  end;
+  if media = '' then
+    media := xa;
+  if not Soap(media, C.User, C.Pass, '<trt:GetProfiles/>', body, Err) then
+    Exit;
+  // profile → nguồn hình; kênh Ch = nguồn hình thứ Ch (theo thứ tự xuất hiện)
+  toks := TagAttrs(body, 'Profiles', 'token');
+  blocks := TagValues(body, 'Profiles');
+  srcs := TStringList.Create;
+  try
+    for i := 0 to Min(toks.Count, blocks.Count) - 1 do
+    begin
+      src := TagValue(blocks[i], 'SourceToken');
+      if srcs.IndexOf(src) < 0 then
+      begin
+        srcs.Add(src);
+        if srcs.Count = Max(1, Ch) then
+        begin
+          T.Profile := toks[i];
+          Break;
+        end;
+      end;
+    end;
+    if (T.Profile = '') and (toks.Count > 0) then
+      T.Profile := toks[0];
+  finally
+    srcs.Free;
+    blocks.Free;
+    toks.Free;
+  end;
+  T.Ok := T.Profile <> '';
+  Result := T.Ok;
+  if not Result then
+    Err := _('Camera không trả về profile ONVIF.');
+end;
+
+function FNumX(V: Double): string;
+begin
+  Result := FormatFloat('0.###', V, DotFmt);
+end;
+
+function PtzMove(const T: TPtzTarget; Pan, Tilt, Zoom: Double; out Err: string): Boolean;
+var
+  r: string;
+begin
+  Result := Soap(T.PtzUrl, T.User, T.Pass, '<tptz:ContinuousMove><tptz:ProfileToken>' + XmlEscape(T.Profile) + '</tptz:ProfileToken>' +
+    '<tptz:Velocity><tt:PanTilt x="' + FNumX(Pan) + '" y="' + FNumX(Tilt) + '"/><tt:Zoom x="' + FNumX(Zoom) + '"/></tptz:Velocity>' +
+    '</tptz:ContinuousMove>', r, Err);
+end;
+
+function PtzStop(const T: TPtzTarget; out Err: string): Boolean;
+var
+  r: string;
+begin
+  Result := Soap(T.PtzUrl, T.User, T.Pass, '<tptz:Stop><tptz:ProfileToken>' + XmlEscape(T.Profile) + '</tptz:ProfileToken>' +
+    '<tptz:PanTilt>true</tptz:PanTilt><tptz:Zoom>true</tptz:Zoom></tptz:Stop>', r, Err);
+end;
+
+function PtzPresets(const T: TPtzTarget; out P: TPtzPresets; out Err: string): Boolean;
+var
+  r: string;
+  toks, blocks: TStringList;
+  i: Integer;
+begin
+  P := nil;
+  Result := Soap(T.PtzUrl, T.User, T.Pass, '<tptz:GetPresets><tptz:ProfileToken>' + XmlEscape(T.Profile) +
+    '</tptz:ProfileToken></tptz:GetPresets>', r, Err);
+  if not Result then
+    Exit;
+  toks := TagAttrs(r, 'Preset', 'token');
+  blocks := TagValues(r, 'Preset');
+  try
+    for i := 0 to toks.Count - 1 do
+    begin
+      SetLength(P, Length(P) + 1);
+      P[High(P)].Token := toks[i];
+      if i < blocks.Count then
+        P[High(P)].Name := XmlUnescape(TagValue(blocks[i], 'Name'));
+      if P[High(P)].Name = '' then
+        P[High(P)].Name := toks[i];
+    end;
+  finally
+    toks.Free;
+    blocks.Free;
+  end;
+end;
+
+function PtzGoto(const T: TPtzTarget; const Token: string; out Err: string): Boolean;
+var
+  r: string;
+begin
+  Result := Soap(T.PtzUrl, T.User, T.Pass, '<tptz:GotoPreset><tptz:ProfileToken>' + XmlEscape(T.Profile) + '</tptz:ProfileToken>' +
+    '<tptz:PresetToken>' + XmlEscape(Token) + '</tptz:PresetToken></tptz:GotoPreset>', r, Err);
+end;
+
+function PtzSetPreset(const T: TPtzTarget; const AName: string; out Err: string): Boolean;
+var
+  r: string;
+begin
+  Result := Soap(T.PtzUrl, T.User, T.Pass, '<tptz:SetPreset><tptz:ProfileToken>' + XmlEscape(T.Profile) + '</tptz:ProfileToken>' +
+    '<tptz:PresetName>' + XmlEscape(AName) + '</tptz:PresetName></tptz:SetPreset>', r, Err);
 end;
 
 function OnvifStreams(const XAddr, User, Pass: string; out Streams: TOnvifStreams; out Err: string): Boolean;

@@ -55,7 +55,9 @@ have a URL: **Custom URL**.
 
 | Task | How |
 |---|---|
-| Grid size | **Grid** → Auto (fits the channel count, up to 16 tiles per page), 1, 4, 9, 16, 25, 36; more channels: **Previous / Next page** (Page Up / Page Down) |
+| Grid size | **Grid** → Auto (fits the channel count, up to 16 tiles per page), 1, 4, **6, 8** (1 large + small tiles), 9, **13** (large tile in the centre), 16, 25, 36 – or keys **1–9**; more channels: **Previous / Next page** (Page Up / Page Down) |
+| Page tour | **Grid** › *Page tour* every 10 / 20 / 30 / 60 seconds – cycles through the pages and back to the first (monitoring wall) |
+| PTZ control | Right-click a tile › **PTZ control…** – hold a direction / Zoom button to move, release to stop (or arrow keys, + / −); pick a **Preset** › Go to, or **Save current position** (cameras / NVRs with PTZ over ONVIF) |
 | Enlarge a tile | Double-click (or Enter); double-click / Esc to go back |
 | Move the selection | Arrow keys |
 | Full screen | Ctrl+Enter / F11 / **Full screen** – low-latency ffplay window, main stream |
@@ -78,6 +80,9 @@ Rename channel · Hide channel from grid · Copy URL (without password) · Edit 
   with ChaCha20-Poly1305 using your password; on the new computer: Import list › pick the file › enter the password. A forgotten backup password cannot be recovered.
 - **Power-loss-safe recording**: fragmented MP4 – a sudden power cut loses only the last seconds, the file still plays.
 
+**Overview (since 0.3):** the **Overview** button – number of sites, devices and channels; **devices online** (the app tries to open a connection
+to each device, main address then backups – no login); channels recording; free space on the recording drive; recent errors of the tiles being viewed.
+
 - Multi-tile grids use the **sub stream** (light); 1 tile / enlarged / *Main stream* uses the **main stream** (sharp). Changing grid or page keeps running channels.
 - On disconnect the tile shows why (wrong password, wrong URL, camera off…) and **reconnects automatically**. With a wrong password it
   waits 60 seconds between tries so the camera does not lock the account.
@@ -94,10 +99,11 @@ Rename channel · Hide channel from grid · Copy URL (without password) · Edit 
 
 ## 4. tScan – Find cameras
 
-1. Check the **Network range** (first 3 numbers of the IP, filled in from this computer, e.g. `192.168.1`).
-2. Click **Discover**: the app asks ONVIF cameras on the network (WS-Discovery) and scans camera ports (554 RTSP, 80, 8000 Hikvision,
-   37777 Dahua, 34567 XMeye, 9000 Reolink…) on all 254 addresses – about 10 – 30 seconds.
-3. The table shows IP, **guessed brand**, name / model (ONVIF) and open ports. Select a row → **Add to grid** (or double-click):
+1. **Network range**: leave empty to scan **every network adapter** of this computer (Wi-Fi, wired, VPN – up to 4 ranges); or type the first 3 numbers of the IP, e.g. `192.168.1`.
+2. Click **Discover**: the app asks ONVIF cameras (WS-Discovery), **Hikvision / HiLook (SADP)** and **Dahua / KBVision / Imou (DHIP)** devices on the network,
+   then scans camera ports (554 RTSP, 80, 8000 Hikvision, 37777 Dahua, 34567 XMeye, 9000 Reolink…) on all 254 addresses – about 10 – 30 seconds.
+3. The table shows IP, **guessed brand**, name / model, open ports, **MAC address**, **serial number** and **found via** (ONVIF / SADP / DHIP / Port).
+   **Not activated** devices (new, no password yet) are marked – set the first password in the device's web page or the vendor's tool. Select a row → **Add to grid** (or double-click):
    the camera dialog is pre-filled with brand and IP – enter the login, click **Get from ONVIF** or **Check stream**, then **Save**.
 4. **Open web admin** opens the device web page in your browser.
 
@@ -141,7 +147,8 @@ Estimates use an average bitrate – busy scenes and noisy nights need more.
 | `--list [--json]` · `--add <name> --brand <brand> --host <IP> [--chans 16] [--site <site>] [--alt <ddns:port,vpn-ip>] …` · `--remove <name>` | manage the camera list |
 | `--backup <file.tccbak>` · `--restore <file.tccbak> [--replace]` | password-protected backup / restore (`TCC_BACKUP_PASS` or prompt) |
 | `--import <file>` · `--export <file.tcc\|m3u>` | import (.tcc, .m3u, .csv, SmartPSS / DSS .xml) / export (no passwords) |
-| `--scan [--prefix 192.168.1] [--json]` | discover cameras on the network |
+| `--scan [--prefix 192.168.1] [--json]` | discover cameras on the network (ONVIF, SADP, DHIP, port scan; no `--prefix` = every adapter) |
+| `--ptz <camera name> [--ch N] --move x,y,z [--ms 800] \| --stop \| --presets \| --goto <token> \| --set-preset <name>` | PTZ control over ONVIF (x, y, z from -1 to 1) |
 | `--onvif <IP> [--user U] [--pass P]` | ask an ONVIF camera: maker, model, stream URLs |
 | `--channels <NVR name> [--max 16] [--save]` | detect channels with video |
 | `--playback <NVR name> [--ch N] --from "2026-01-31 08:30" [--minutes 5] <clip.mp4>` | download a recorded clip from the NVR |

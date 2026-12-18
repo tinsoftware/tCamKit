@@ -100,6 +100,9 @@ function CamDir(const Root, CamName: string): string;
 { thông báo lỗi ffmpeg → câu dễ hiểu (đã dịch) }
 function FriendlyErr(const E: string): string;
 
+{ máy chủ trong đường dẫn có nhận kết nối TCP không: 1 có · 0 không · -1 không kiểm tra được (Tổng quan) }
+function UrlReachable(const Url: string; Ms: Integer): Integer;
+
 implementation
 
 uses
@@ -267,6 +270,29 @@ begin
 end;
 
 { host:cổng của đường dẫn có mở không (thử nhanh trước khi gọi ffmpeg – đường chết thì chuyển ngay) }
+function UrlReachable(const Url: string; Ms: Integer): Integer;
+var
+  sch, u, pw, h, path: string;
+  port: Integer;
+  so: TInetSocket;
+begin
+  Result := -1;
+  if not SplitUrl(Url, sch, u, pw, h, port, path) or (h = '') then
+    Exit;
+  if port <= 0 then
+    if sch = 'https' then port := 443
+    else if sch = 'rtsp' then port := 554
+    else if sch = 'http' then port := 80
+    else Exit;
+  try
+    so := TInetSocket.Create(h, port, Ms);
+    so.Free;
+    Result := 1;
+  except
+    Result := 0;
+  end;
+end;
+
 function TcpReach(const Url: string; Ms: Integer): Boolean;
 var
   sch, u, pw, h, path: string;

@@ -25,7 +25,9 @@ LI	**Chuột phải thiết bị:** Xem tất cả kênh · **Chọn kênh hiể
 P	**Thêm đầu ghi:** **Thêm** → chọn hãng, nhập IP, tài khoản, mật khẩu, **Số kênh** (4, 8, 16, 32…) – hoặc bấm **Dò kênh** để app thử từng kênh (tối đa 32) và tự ẩn kênh chưa gắn camera → **Lưu**. Camera lẻ để Số kênh = 1. Camera ONVIF / hãng khác: chọn **ONVIF** → **Lấy từ ONVIF**; có sẵn đường dẫn: **Tự nhập đường dẫn**.
 P	**Lưới kênh (giữa)**
 TR	Việc	Cách làm
-TR	Đổi số ô	**Lưới** → Tự động (vừa số kênh, tối đa 16 ô / trang), 1, 4, 9, 16, 25, 36; nhiều kênh hơn thì **Trang trước / sau** (Page Up / Page Down)
+TR	Đổi số ô	**Lưới** → Tự động (vừa số kênh, tối đa 16 ô / trang), 1, 4, **6, 8** (1 ô lớn + ô nhỏ), 9, **13** (1 ô lớn giữa), 16, 25, 36 – hoặc phím **1–9**; nhiều kênh hơn thì **Trang trước / sau** (Page Up / Page Down)
+TR	Tự xoay trang	**Lưới** › *Tự xoay trang* mỗi 10 / 20 / 30 / 60 giây – lần lượt qua các trang rồi quay lại trang đầu (màn hình giám sát)
+TR	Điều khiển PTZ	Chuột phải ô › **Điều khiển PTZ…** – giữ nút hướng / Zoom để quay, thả để dừng (hoặc phím mũi tên, + / −); chọn **Vị trí đặt trước** › Đi tới, hoặc **Lưu vị trí hiện tại** (camera / đầu ghi có PTZ qua ONVIF)
 TR	Phóng to một ô	Bấm đúp ô (hoặc Enter); bấm đúp / Esc để thu về lưới
 TR	Di chuyển ô chọn	Phím mũi tên
 TR	Toàn màn hình	Ctrl+Enter / F11 / **Toàn màn hình** – cửa sổ ffplay độ trễ thấp, luồng chính
@@ -40,15 +42,16 @@ LI	**Địa chỉ dự phòng**: thêm tên miền DDNS (kèm cổng RTSP đã m
 LI	**Dò kênh** đọc thẳng số kênh và **tên kênh** từ đầu ghi (Hikvision ISAPI, Dahua / KBVision CGI, ONVIF); thiết bị không trả lời thì thử luồng từng kênh.
 LI	**Sao lưu có mật khẩu** (Xuất danh sách › *.tccbak*): mang danh sách (kèm mật khẩu camera) sang máy khác – tệp mã hóa ChaCha20-Poly1305 bằng mật khẩu bạn đặt; máy mới: Nhập danh sách › chọn tệp › nhập mật khẩu. Quên mật khẩu sao lưu thì không mở được.
 LI	**Ghi hình chống mất điện**: tệp MP4 phân mảnh – mất điện / tắt máy đột ngột chỉ mất vài giây cuối, tệp vẫn xem được.
+P	**Tổng quan (từ 0.3):** nút **Tổng quan** – số địa điểm, thiết bị, kênh; **thiết bị trực tuyến** (app thử mở kết nối tới từng thiết bị, lần lượt địa chỉ chính rồi dự phòng – không đăng nhập); số kênh đang ghi; dung lượng trống của ổ ghi; lỗi gần đây của các ô đang xem.
 LI	Lưới nhiều ô dùng **luồng phụ** (nhẹ); 1 ô / phóng to / bật *Luồng chính* dùng **luồng chính** (nét). Đổi lưới hay trang không ngắt các kênh đang xem.
 LI	Mất kết nối: ô báo lý do (sai mật khẩu, sai đường dẫn, camera tắt…) và **tự nối lại**. Sai mật khẩu thì 60 giây mới thử lại – tránh camera khoá tài khoản.
 LI	**Thông tin camera là dữ liệu cá nhân:** cả danh sách (tên, địa chỉ, tài khoản, mật khẩu) được **mã hóa theo cách riêng của tCamKit** (khoá gắn với bản cài và máy này) – không tệp nào lưu chữ thường; chép sang máy khác thì không đọc được, app giữ lại tệp cũ và nhắc thêm lại.
 LI	**Mật khẩu đã lưu không hiện lại ở bất cứ đâu**, kể cả trong app: hộp thoại Sửa để trống ô mật khẩu (để trống = giữ nguyên, gõ mới = thay), đường dẫn luôn hiện dạng `admin:***@…`, xuất danh sách và dòng lệnh không bao giờ kèm mật khẩu. Quên mật khẩu thì đặt lại trên camera. Tên camera, địa chỉ, tài khoản (dữ liệu cá nhân) hiện màu xanh lá.
 LI	**Nhập từ SmartPSS / DSS / KBiVMS (Dahua, KBVision):** trong phần mềm đó chọn *Thiết bị › Xuất* ra tệp `.xml`, rồi kéo thả vào tCamKit. App lấy tên, địa chỉ, tài khoản; **mật khẩu trong tệp đã bị phần mềm kia mã hóa nên để trống** – chọn từng ô, bấm **Sửa** và nhập lại mật khẩu (app mã hóa lại bằng cách riêng). Thiết bị thêm bằng **số sê-ri (P2P)** cần nhập địa chỉ IP trong mạng nội bộ.
 H2	4-tscan--tìm-camera	4. tScan – Tìm camera
-OL	1.	Kiểm tra **Dải mạng** (3 số đầu địa chỉ IP, app tự điền theo máy này, VD `192.168.1`).
-OL	2.	Bấm **Dò camera**: app hỏi camera ONVIF trong mạng (WS-Discovery) và quét các cổng camera (554 RTSP, 80, 8000 Hikvision, 37777 Dahua, 34567 XMeye, 9000 Reolink…) trên 254 địa chỉ – khoảng 10 – 30 giây.
-OL	3.	Bảng hiện IP, **hãng đoán**, tên / model (ONVIF), cổng đang mở. Chọn một dòng → **Thêm vào lưới xem** (hoặc bấm đúp): hộp thoại camera điền sẵn hãng, IP – nhập tài khoản, mật khẩu, bấm **Lấy từ ONVIF** hoặc **Kiểm tra luồng**, rồi **Lưu**.
+OL	1.	**Dải mạng**: để trống = dò **mọi card mạng** của máy (Wi-Fi, dây, VPN – tối đa 4 dải); hoặc nhập 3 số đầu địa chỉ IP, VD `192.168.1`.
+OL	2.	Bấm **Dò camera**: app hỏi camera ONVIF (WS-Discovery), **Hikvision / HiLook (SADP)** và **Dahua / KBVision / Imou (DHIP)** trong mạng, rồi quét các cổng camera (554 RTSP, 80, 8000 Hikvision, 37777 Dahua, 34567 XMeye, 9000 Reolink…) trên 254 địa chỉ – khoảng 10 – 30 giây.
+OL	3.	Bảng hiện IP, **hãng đoán**, tên / model, cổng đang mở, **địa chỉ MAC**, **số sê-ri**, **tìm thấy qua** (ONVIF / SADP / DHIP / Cổng). Thiết bị **chưa kích hoạt** (mới mua, chưa đặt mật khẩu) được đánh dấu – đặt mật khẩu lần đầu bằng trang quản trị hoặc công cụ của hãng. Chọn một dòng → **Thêm vào lưới xem** (hoặc bấm đúp): hộp thoại camera điền sẵn hãng, IP – nhập tài khoản, mật khẩu, bấm **Lấy từ ONVIF** hoặc **Kiểm tra luồng**, rồi **Lưu**.
 OL	4.	**Mở trang quản trị** mở trang web của thiết bị trong trình duyệt.
 P	tScan **chỉ đọc**: không thử mật khẩu, không đổi cấu hình thiết bị.
 H2	5-trec--ghi-hình--xem-lại	5. tRec – Ghi hình & xem lại
@@ -77,7 +80,8 @@ TR	`--rtsp-url <hãng> <IP> [--user U] [--pass P] [--port N] [--ch N] [--sub]`	i
 TR	`--list [--json]` · `--add <tên> --brand <hãng> --host <IP> [--chans 16] [--site <địa điểm>] [--alt <ddns:cổng,ip-vpn>] …` · `--remove <tên>`	quản lý danh sách camera
 TR	`--backup <tệp.tccbak>` · `--restore <tệp.tccbak> [--replace]`	sao lưu / khôi phục có mật khẩu (biến `TCC_BACKUP_PASS` hoặc nhập)
 TR	`--import <tệp>` · `--export <tệp.tcc|m3u>`	nhập (.tcc, .m3u, .csv, .xml SmartPSS / DSS) / xuất (không mật khẩu)
-TR	`--scan [--prefix 192.168.1] [--json]`	dò camera trong mạng
+TR	`--scan [--prefix 192.168.1] [--json]`	dò camera trong mạng (ONVIF, SADP, DHIP, quét cổng; không `--prefix` = mọi card mạng)
+TR	`--ptz <tên camera> [--ch N] --move x,y,z [--ms 800] | --stop | --presets | --goto <mã> | --set-preset <tên>`	điều khiển PTZ qua ONVIF (x, y, z từ -1 đến 1)
 TR	`--onvif <IP> [--user U] [--pass P]`	hỏi camera ONVIF: hãng, model, đường dẫn luồng
 TR	`--channels <tên đầu ghi> [--max 16] [--save]`	dò kênh có hình
 TR	`--playback <tên đầu ghi> [--ch N] --from "2026-01-31 08:30" [--minutes 5] <đoạn.mp4>`	tải đoạn ghi trên đầu ghi

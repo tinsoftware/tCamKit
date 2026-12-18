@@ -94,7 +94,9 @@ footer{margin-top:48px;padding-top:14px;border-top:1px solid var(--line);color:v
 <p><strong>Add an NVR:</strong> <strong>Add</strong> → pick the brand, enter IP, username, password, <strong>Channels</strong> (4, 8, 16, 32…) – or click <strong>Detect channels</strong> to try each channel (up to 32) and hide channels without cameras → <strong>Save</strong>. Single camera: Channels = 1. ONVIF / other brands: pick <strong>ONVIF</strong> → <strong>Get from ONVIF</strong>; have a URL: <strong>Custom URL</strong>.</p>
 <p><strong>Channel grid (middle)</strong></p>
 <div class="tbl"><table><thead><tr><th>Task</th><th>How</th></tr></thead><tbody>
-<tr><td>Grid size</td><td><strong>Grid</strong> → Auto (fits the channel count, up to 16 tiles per page), 1, 4, 9, 16, 25, 36; more channels: <strong>Previous / Next page</strong> (Page Up / Page Down)</td></tr>
+<tr><td>Grid size</td><td><strong>Grid</strong> → Auto (fits the channel count, up to 16 tiles per page), 1, 4, <strong>6, 8</strong> (1 large + small tiles), 9, <strong>13</strong> (large tile in the centre), 16, 25, 36 – or keys <strong>1–9</strong>; more channels: <strong>Previous / Next page</strong> (Page Up / Page Down)</td></tr>
+<tr><td>Page tour</td><td><strong>Grid</strong> › <em>Page tour</em> every 10 / 20 / 30 / 60 seconds – cycles through the pages and back to the first (monitoring wall)</td></tr>
+<tr><td>PTZ control</td><td>Right-click a tile › <strong>PTZ control…</strong> – hold a direction / Zoom button to move, release to stop (or arrow keys, + / −); pick a <strong>Preset</strong> › Go to, or <strong>Save current position</strong> (cameras / NVRs with PTZ over ONVIF)</td></tr>
 <tr><td>Enlarge a tile</td><td>Double-click (or Enter); double-click / Esc to go back</td></tr>
 <tr><td>Move the selection</td><td>Arrow keys</td></tr>
 <tr><td>Full screen</td><td>Ctrl+Enter / F11 / <strong>Full screen</strong> – low-latency ffplay window, main stream</td></tr>
@@ -110,6 +112,9 @@ footer{margin-top:48px;padding-top:14px;border-top:1px solid var(--line);color:v
 <li><strong>Detect channels</strong> reads the channel count and <strong>channel names</strong> straight from the NVR (Hikvision ISAPI, Dahua CGI, ONVIF); otherwise each channel is tried.</li>
 <li><strong>Password-protected backup</strong> (Export list › <em>.tccbak</em>): move the list (with camera passwords) to another computer – the file is encrypted with ChaCha20-Poly1305 using your password; on the new computer: Import list › pick the file › enter the password. A forgotten backup password cannot be recovered.</li>
 <li><strong>Power-loss-safe recording</strong>: fragmented MP4 – a sudden power cut loses only the last seconds, the file still plays.</li>
+</ul>
+<p><strong>Overview (since 0.3):</strong> the <strong>Overview</strong> button – number of sites, devices and channels; <strong>devices online</strong> (the app tries to open a connection to each device, main address then backups – no login); channels recording; free space on the recording drive; recent errors of the tiles being viewed.</p>
+<ul>
 <li>Multi-tile grids use the <strong>sub stream</strong> (light); 1 tile / enlarged / <em>Main stream</em> uses the <strong>main stream</strong> (sharp). Changing grid or page keeps running channels.</li>
 <li>On disconnect the tile shows why (wrong password, wrong URL, camera off…) and <strong>reconnects automatically</strong>. With a wrong password it waits 60 seconds between tries so the camera does not lock the account.</li>
 <li><strong>Camera details are personal data:</strong> the whole list (names, addresses, usernames, passwords) is <strong>encrypted with tCamKit's own scheme</strong> (key bound to this install and computer) – nothing is stored in plain text; copied to another computer it cannot be read, the app keeps the old file and asks you to add the cameras again.</li>
@@ -118,9 +123,9 @@ footer{margin-top:48px;padding-top:14px;border-top:1px solid var(--line);color:v
 </ul>
 <h2 id="4-tscan--find-cameras">4. tScan – Find cameras</h2>
 <ol>
-<li>Check the <strong>Network range</strong> (first 3 numbers of the IP, filled in from this computer, e.g. <code>192.168.1</code>).</li>
-<li>Click <strong>Discover</strong>: the app asks ONVIF cameras on the network (WS-Discovery) and scans camera ports (554 RTSP, 80, 8000 Hikvision, 37777 Dahua, 34567 XMeye, 9000 Reolink…) on all 254 addresses – about 10 – 30 seconds.</li>
-<li>The table shows IP, <strong>guessed brand</strong>, name / model (ONVIF) and open ports. Select a row → <strong>Add to grid</strong> (or double-click): the camera dialog is pre-filled with brand and IP – enter the login, click <strong>Get from ONVIF</strong> or <strong>Check stream</strong>, then <strong>Save</strong>.</li>
+<li><strong>Network range</strong>: leave empty to scan <strong>every network adapter</strong> of this computer (Wi-Fi, wired, VPN – up to 4 ranges); or type the first 3 numbers of the IP, e.g. <code>192.168.1</code>.</li>
+<li>Click <strong>Discover</strong>: the app asks ONVIF cameras (WS-Discovery), <strong>Hikvision / HiLook (SADP)</strong> and <strong>Dahua / KBVision / Imou (DHIP)</strong> devices on the network, then scans camera ports (554 RTSP, 80, 8000 Hikvision, 37777 Dahua, 34567 XMeye, 9000 Reolink…) on all 254 addresses – about 10 – 30 seconds.</li>
+<li>The table shows IP, <strong>guessed brand</strong>, name / model, open ports, <strong>MAC address</strong>, <strong>serial number</strong> and <strong>found via</strong> (ONVIF / SADP / DHIP / Port). <strong>Not activated</strong> devices (new, no password yet) are marked – set the first password in the device's web page or the vendor's tool. Select a row → <strong>Add to grid</strong> (or double-click): the camera dialog is pre-filled with brand and IP – enter the login, click <strong>Get from ONVIF</strong> or <strong>Check stream</strong>, then <strong>Save</strong>.</li>
 <li><strong>Open web admin</strong> opens the device web page in your browser.</li>
 </ol>
 <p>tScan is <strong>read-only</strong>: it never tries passwords or changes device settings.</p>
@@ -152,7 +157,8 @@ footer{margin-top:48px;padding-top:14px;border-top:1px solid var(--line);color:v
 <tr><td><code>--list [--json]</code> · <code>--add &lt;name&gt; --brand &lt;brand&gt; --host &lt;IP&gt; [--chans 16] [--site &lt;site&gt;] [--alt &lt;ddns:port,vpn-ip&gt;] …</code> · <code>--remove &lt;name&gt;</code></td><td>manage the camera list</td></tr>
 <tr><td><code>--backup &lt;file.tccbak&gt;</code> · <code>--restore &lt;file.tccbak&gt; [--replace]</code></td><td>password-protected backup / restore (<code>TCC_BACKUP_PASS</code> or prompt)</td></tr>
 <tr><td><code>--import &lt;file&gt;</code> · <code>--export &lt;file.tcc\|m3u&gt;</code></td><td>import (.tcc, .m3u, .csv, SmartPSS / DSS .xml) / export (no passwords)</td></tr>
-<tr><td><code>--scan [--prefix 192.168.1] [--json]</code></td><td>discover cameras on the network</td></tr>
+<tr><td><code>--scan [--prefix 192.168.1] [--json]</code></td><td>discover cameras on the network (ONVIF, SADP, DHIP, port scan; no <code>--prefix</code> = every adapter)</td></tr>
+<tr><td><code>--ptz &lt;camera name&gt; [--ch N] --move x,y,z [--ms 800] \| --stop \| --presets \| --goto &lt;token&gt; \| --set-preset &lt;name&gt;</code></td><td>PTZ control over ONVIF (x, y, z from -1 to 1)</td></tr>
 <tr><td><code>--onvif &lt;IP&gt; [--user U] [--pass P]</code></td><td>ask an ONVIF camera: maker, model, stream URLs</td></tr>
 <tr><td><code>--channels &lt;NVR name&gt; [--max 16] [--save]</code></td><td>detect channels with video</td></tr>
 <tr><td><code>--playback &lt;NVR name&gt; [--ch N] --from &quot;2026-01-31 08:30&quot; [--minutes 5] &lt;clip.mp4&gt;</code></td><td>download a recorded clip from the NVR</td></tr>

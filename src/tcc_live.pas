@@ -20,6 +20,7 @@ type
   TSlot = record
     Cam, Ch: Integer;      // chỉ số trong FCams, số kênh thật
   end;
+  TRectArr = array of TRect;
 
   TTile = record
     Slot: Integer;         // chỉ số trong FSlots, -1 = ô trống
@@ -58,8 +59,11 @@ type
     FViewSite: string;         // địa điểm đang xem (khi FViewSiteOn)
     FViewSiteOn: Boolean;
     FSiteNames: array of string;   // nút địa điểm trên cây (chỉ số = mã nút); '' = Chưa xếp địa điểm
-    FColsSet: Integer;         // 0 = tự động
-    FCols: Integer;
+    FColsSet: Integer;         // bố cục đặt tay = số ô (1, 4, 6, 8, 9, 13, 16, 25, 36); 0 = tự động
+    FCols: Integer;            // số ô lưới cơ sở mỗi chiều (bố cục 6 = 3, 8 / 13 = 4…)
+    FCells: array of TRect;    // vị trí từng ô theo đơn vị lưới cơ sở
+    FTour: Integer;            // tự xoay trang mỗi N giây (0 = tắt)
+    FTourAt: QWord;
     FPage: Integer;
     FSel: Integer;             // ô đang chọn
     FSolo: Integer;            // slot đang phóng to trong lưới, -1 = không
@@ -166,20 +170,73 @@ type
     procedure AddPrepared(const C: TCamera);
     { kiểm thử (TCC_DLG=cam): Sửa camera đầu tiên, chưa có thì Thêm camera }
     procedure TestEditFirst;
+    procedure OverviewClick(Sender: TObject);
   end;
 
 implementation
 
 uses
-  StrUtils, DateUtils, Clipbrd, CheckLst, tcc_onvif, tcc_brand, tcc_i18n, tcc_sys, tcc_tools, tcc_camdlg, tcc_recent, tcc_media;
+  StrUtils, DateUtils, Clipbrd, CheckLst, tcc_onvif, tcc_ptz, tcc_overview, tcc_brand, tcc_i18n, tcc_sys, tcc_tools, tcc_camdlg, tcc_recent, tcc_media;
 
 const
-  GRID_OPTS: array[0..6] of Integer = (0, 1, 2, 3, 4, 5, 6);   // 0 = tự động
+  GRID_OPTS: array[0..9] of Integer = (0, 1, 4, 6, 8, 9, 13, 16, 25, 36);   // số ô; 0 = tự động
   AUTO_MAX_COLS = 4;                                            // tự động tối đa 16 ô / trang
+  TOUR_OPTS: array[0..4] of Integer = (0, 10, 20, 30, 60);
+  // phím 1–9 → bố cục
+  KEY_LAYOUTS: array[1..9] of Integer = (1, 4, 6, 8, 9, 13, 16, 25, 36);
 
+{ bố cục N ô → lưới cơ sở Cols × Cols và vị trí từng ô (ô lớn đầu tiên ở bố cục 6 / 8 / 13) }
+procedure LayoutCells(Count: Integer; out Cols: Integer; out Cells: TRectArr);
+
+  procedure Add(X, Y, W, H: Integer);
+  begin
+    SetLength(Cells, Length(Cells) + 1);
+    Cells[High(Cells)] := Types.Rect(X, Y, X + W, Y + H);
+  end;
+
+var
+  i, j: Integer;
+begin
+  Cells := nil;
+  case Count of
+    6:
+      begin
+        Cols := 3;
+        Add(0, 0, 2, 2);
+        Add(2, 0, 1, 1); Add(2, 1, 1, 1);
+        Add(0, 2, 1, 1); Add(1, 2, 1, 1); Add(2, 2, 1, 1);
+      end;
+    8:
+      begin
+        Cols := 4;
+        Add(0, 0, 3, 3);
+        Add(3, 0, 1, 1); Add(3, 1, 1, 1); Add(3, 2, 1, 1);
+        Add(0, 3, 1, 1); Add(1, 3, 1, 1); Add(2, 3, 1, 1); Add(3, 3, 1, 1);
+      end;
+    13:
+      begin
+        Cols := 4;
+        Add(1, 1, 2, 2);
+        for i := 0 to 3 do
+          Add(i, 0, 1, 1);
+        Add(0, 1, 1, 1); Add(3, 1, 1, 1); Add(0, 2, 1, 1); Add(3, 2, 1, 1);
+        for i := 0 to 3 do
+          Add(i, 3, 1, 1);
+      end;
+  else
+    begin
+      Cols := Max(1, Round(Sqrt(Count)));
+      for j := 0 to Cols - 1 do
+        for i := 0 to Cols - 1 do
+          Add(i, j, 1, 1);
+    end;
+  end;
+end;
+
+const
   // hành động menu ô (Tag)
   TA_FULL = 1; TA_SOLO = 2; TA_MAIN = 3; TA_SNAP = 4; TA_REC = 5; TA_PLAY = 6; TA_CUT = 7; TA_DIR = 8; TA_INFO = 9;
-  TA_RECON = 10; TA_RENAME = 11; TA_HIDE = 12; TA_COPY = 13; TA_EDIT = 14; TA_WEB = 15;
+  TA_RECON = 10; TA_RENAME = 11; TA_HIDE = 12; TA_COPY = 13; TA_EDIT = 14; TA_WEB = 15; TA_PTZ = 16;
   // hành động menu cây
   DA_VIEW = 1; DA_PICK = 2; DA_DETECT = 3; DA_RENAME = 4; DA_HIDE = 5; DA_EDIT = 6; DA_DEL = 7; DA_RECON = 8;
   DA_WEB = 9; DA_RECALL = 10; DA_STOPALL = 11; DA_UP = 12; DA_DOWN = 13; DA_SHOW = 14; DA_SITEVIEW = 15; DA_SITERENAME = 16;
@@ -188,15 +245,18 @@ const
 
 function TLiveGrid.TileRect(I: Integer): TRect;
 var
-  c, w, h, gap: Integer;
+  c, gap: Integer;
+  u: TRect;
+  fw, fh: Double;
 begin
   c := Max(1, FView.FCols);
   gap := S(3);
-  w := (ClientWidth - gap * (c + 1)) div c;
-  h := (ClientHeight - gap * (c + 1)) div c;
-  Result := Types.Rect(gap + (I mod c) * (w + gap), gap + (I div c) * (h + gap), 0, 0);
-  Result.Right := Result.Left + w;
-  Result.Bottom := Result.Top + h;
+  if (I < 0) or (I > High(FView.FCells)) then
+    Exit(Types.Rect(0, 0, 0, 0));
+  u := FView.FCells[I];
+  fw := (ClientWidth - gap) / c;
+  fh := (ClientHeight - gap) / c;
+  Result := Types.Rect(gap + Round(u.Left * fw), gap + Round(u.Top * fh), Round(u.Right * fw), Round(u.Bottom * fh));
 end;
 
 function TLiveGrid.TileAt(X, Y: Integer): Integer;
@@ -365,7 +425,7 @@ begin
     if (t.Stream <> nil) and (t.Bmp <> nil) then
     begin
       title := t.Stream.PathLabel;
-      if (FView.FCols = 1) or (FView.FMainOn.IndexOf(FView.SlotKey(sl)) >= 0) then
+      if (FView.PerPage = 1) or (FView.FMainOn.IndexOf(FView.SlotKey(sl)) >= 0) then
         title := Trim(title + ' · ' + _('Chính'))
       else
         title := Trim(title + ' · ' + _('Phụ'));
@@ -407,7 +467,7 @@ var
 begin
   inherited Create(AOwner, AMode);
   BtnGrid := AddBtn(_('Lưới'), 'grid-2x2', bkLight, @GridClick);
-  BtnGrid.Hint := _('Số ô trên lưới: tự động, 1, 4, 9, 16, 25, 36');
+  BtnGrid.Hint := _('Bố cục lưới: tự động, 1, 4, 6, 8, 9, 13, 16, 25, 36 ô (phím 1–9) · tự xoay trang');
   BtnPrev := AddBtn(_('Trang trước'), 'chevron-left', bkLight, @PrevClick, True);
   BtnNext := AddBtn(_('Trang sau'), 'chevron-right', bkLight, @NextClick, True);
   AddGap;
@@ -417,6 +477,7 @@ begin
   AddBtn(_('Toàn màn hình'), 'maximize', bkLight, @FullClick);
   AddGap;
   AddBtn(_('Thư mục ghi'), 'folder-open', bkLight, @FolderClick);
+  AddBtn(_('Tổng quan'), 'gauge', bkLight, @OverviewClick);
 
   FMainOn := TStringList.Create;
   FMainOn.Sorted := True;
@@ -1189,7 +1250,7 @@ end;
 
 function TLiveView.PerPage: Integer;
 begin
-  Result := Max(1, FCols * FCols);
+  Result := Max(1, Length(FCells));
 end;
 
 function TLiveView.PageCount: Integer;
@@ -1226,7 +1287,7 @@ var
   i, j, n, si: Integer;
   sl: TSlot;
   c: TCamera;
-  main: Boolean;
+  main, big: Boolean;
   url: string;
   urls, labels: TStrArr;
 begin
@@ -1235,14 +1296,15 @@ begin
     FSolo := -1;
   // số cột: đặt tay, hoặc tự động theo số kênh (tối đa 4 × 4 mỗi trang)
   if FSolo >= 0 then
-    FCols := 1
+    LayoutCells(1, FCols, FCells)
   else if FColsSet > 0 then
-    FCols := FColsSet
+    LayoutCells(FColsSet, FCols, FCells)
   else
   begin
-    FCols := 1;
-    while (FCols < AUTO_MAX_COLS) and (FCols * FCols < Length(FSlots)) do
-      Inc(FCols);
+    n := 1;
+    while (n < AUTO_MAX_COLS) and (n * n < Length(FSlots)) do
+      Inc(n);
+    LayoutCells(n * n, FCols, FCells);
   end;
   if FPage >= PageCount then
     FPage := PageCount - 1;
@@ -1268,7 +1330,8 @@ begin
     if ((c.User <> '') and (c.Pass = '')) or ((c.Host = '') and (c.Url = '')) then
       Continue;
     // 1 ô / phóng to / bật HD: luồng chính; nhiều ô: luồng phụ cho nhẹ máy
-    main := (FCols = 1) or (FMainOn.IndexOf(SlotKey(sl)) >= 0);
+    main := (PerPage = 1) or (FMainOn.IndexOf(SlotKey(sl)) >= 0);
+    big := (FCells[i].Right - FCells[i].Left) * 2 >= FCols;   // ô lớn (≥ nửa chiều rộng)
     urls := StreamUrlsCh(c, sl.Ch, main, labels);
     if Length(urls) = 0 then
       urls := StreamUrlsCh(c, sl.Ch, True, labels);
@@ -1297,7 +1360,7 @@ begin
       if main then
         FTiles[i].Stream := TCamStream.CreateMulti(urls, labels, 10, 1280)
       else
-        FTiles[i].Stream := TCamStream.CreateMulti(urls, labels, IfThen(FCols <= 2, 6, 3), IfThen(FCols <= 2, 960, 640));
+        FTiles[i].Stream := TCamStream.CreateMulti(urls, labels, IfThen(big, 6, 3), IfThen(big, 960, 640));
     end;
   end;
   for j := 0 to High(old) do
@@ -1388,6 +1451,16 @@ begin
     FGrid.Invalidate;
   if GetTickCount64 mod 1000 < FTimer.Interval then
     FTree.Invalidate;   // chấm trạng thái kênh
+  // tự xoay trang (Auto-Tour): hết trang cuối thì quay về trang đầu
+  if (FTour > 0) and (FSolo < 0) and (PageCount > 1) and (GetTickCount64 - FTourAt >= QWord(FTour) * 1000) then
+  begin
+    FTourAt := GetTickCount64;
+    if FPage < PageCount - 1 then
+      Inc(FPage)
+    else
+      FPage := 0;
+    Rebuild;
+  end;
 end;
 
 procedure TLiveView.SelectTile(I: Integer);
@@ -1653,9 +1726,24 @@ begin
     if GRID_OPTS[i] = 0 then
       mi.Caption := _('Tự động')
     else
-      mi.Caption := Format(_('%d ô'), [GRID_OPTS[i] * GRID_OPTS[i]]);
+      mi.Caption := Format(_('%d ô'), [GRID_OPTS[i]]) + IfThen(i in [1..9], '   (' + IntToStr(i) + ')', '');
     mi.Tag := GRID_OPTS[i];
     mi.Checked := GRID_OPTS[i] = FColsSet;
+    mi.OnClick := @GridPick;
+    FGridMenu.Items.Add(mi);
+  end;
+  mi := TMenuItem.Create(FGridMenu);
+  mi.Caption := '-';
+  FGridMenu.Items.Add(mi);
+  for i := 0 to High(TOUR_OPTS) do
+  begin
+    mi := TMenuItem.Create(FGridMenu);
+    if TOUR_OPTS[i] = 0 then
+      mi.Caption := _('Tự xoay trang: tắt')
+    else
+      mi.Caption := Format(_('Tự xoay trang mỗi %d giây'), [TOUR_OPTS[i]]);
+    mi.Tag := -1 - TOUR_OPTS[i];
+    mi.Checked := TOUR_OPTS[i] = FTour;
     mi.OnClick := @GridPick;
     FGridMenu.Items.Add(mi);
   end;
@@ -1668,6 +1756,13 @@ procedure TLiveView.GridPick(Sender: TObject);
 var
   si: Integer;
 begin
+  if (Sender as TMenuItem).Tag < 0 then
+  begin
+    FTour := -1 - (Sender as TMenuItem).Tag;
+    FTourAt := GetTickCount64;
+    SetStatus(IfThen(FTour > 0, Format(_('Tự xoay trang mỗi %d giây'), [FTour]), _('Tự xoay trang: tắt')));
+    Exit;
+  end;
   si := -1;
   if (FSel >= 0) and (FSel <= High(FTiles)) then
     si := FTiles[FSel].Slot;
@@ -1883,6 +1978,27 @@ begin
   Playback(sl, False);
 end;
 
+procedure TLiveView.OverviewClick(Sender: TObject);
+var
+  errs: TStringList;
+  i, n: Integer;
+begin
+  errs := TStringList.Create;
+  try
+    for i := 0 to High(FTiles) do
+      if (FTiles[i].Slot >= 0) and (FTiles[i].Stream <> nil) and
+        (FTiles[i].Stream.State in [ssRetry, ssAuth, ssError]) and (FTiles[i].Stream.ErrText <> '') then
+        errs.Add(SlotTitle(FSlots[FTiles[i].Slot], True) + ': ' + FTiles[i].Stream.ErrText);
+    n := 0;
+    for i := 0 to FRecs.Count - 1 do
+      if (FRecs.Objects[i] <> nil) and TCamRecorder(FRecs.Objects[i]).Running then
+        Inc(n);
+    ShowOverview(GetParentForm(Self), FCams, n, OutRoot, errs);
+  finally
+    errs.Free;
+  end;
+end;
+
 procedure TLiveView.FolderClick(Sender: TObject);
 var
   sl: TSlot;
@@ -1932,7 +2048,8 @@ begin
   icons := nil;
   It(_('Toàn màn hình (cửa sổ riêng)'), 'maximize', TA_FULL, FTiles[I].Url <> '');
   It(IfThen(FSolo >= 0, _('Thu về lưới'), _('Phóng to trong lưới')), 'grid-2x2', TA_SOLO);
-  It(_('Luồng chính (nét)'), 'monitor-play', TA_MAIN, FCols > 1, (FCols = 1) or (FMainOn.IndexOf(SlotKey(sl)) >= 0));
+  It(_('Điều khiển PTZ…'), 'move', TA_PTZ, c.Host <> '');
+  It(_('Luồng chính (nét)'), 'monitor-play', TA_MAIN, PerPage > 1, (PerPage = 1) or (FMainOn.IndexOf(SlotKey(sl)) >= 0));
   It('-', '', 0);
   It(_('Chụp ảnh'), 'camera', TA_SNAP, FTiles[I].Url <> '');
   It(IfThen((r <> nil) and r.Running, _('Dừng ghi'), _('Ghi hình')), IfThen((r <> nil) and r.Running, 'square', 'circle-dot'), TA_REC, FTiles[I].Url <> '');
@@ -1993,6 +2110,7 @@ begin
   case Act of
     TA_FULL: OpenFull;
     TA_SOLO: ToggleSolo;
+    TA_PTZ: ShowPtz(GetParentForm(Self), FCams[sl.Cam], sl.Ch, SlotTitle(sl, True));
     TA_MAIN:
       begin
         k := FMainOn.IndexOf(key);
@@ -2009,7 +2127,7 @@ begin
     TA_DIR: FolderClick(nil);
     TA_INFO:
       begin
-        FInfoUrl := SlotUrl(sl, (FCols = 1) or (FMainOn.IndexOf(key) >= 0));
+        FInfoUrl := SlotUrl(sl, (PerPage = 1) or (FMainOn.IndexOf(key) >= 0));
         RunWork(@WorkInfo, _('Đang kiểm tra luồng'), @InfoDone);
       end;
     TA_RECON:
@@ -2291,6 +2409,14 @@ begin
     Exit;
   end;
   n := Max(1, FCols);
+  if (Shift = []) and (Key >= Ord('1')) and (Key <= Ord('9')) then
+  begin
+    FColsSet := KEY_LAYOUTS[Key - Ord('0')];
+    FSolo := -1;
+    FPage := 0;
+    Rebuild;
+    Exit;
+  end;
   case Key of
     VK_RETURN: if ssCtrl in Shift then OpenFull else ToggleSolo;
     VK_F11: OpenFull;

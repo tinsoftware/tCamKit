@@ -14,7 +14,7 @@ function RunCli: Integer;
 implementation
 
 uses
-  Classes, SysUtils, Math, StrUtils, DateUtils, tcc_brand, tcc_sys, tcc_i18n, tcc_modes, tcc_cams, tcc_onvif, tcc_stream,
+  Classes, SysUtils, fpjson, Math, StrUtils, DateUtils, tcc_brand, tcc_sys, tcc_i18n, tcc_modes, tcc_cams, tcc_onvif, tcc_stream,
   tcc_tools, tkit_link, tcc_kitlink, tcc_crypto;
 
 const
@@ -35,7 +35,7 @@ begin
     if a = CMDS[i] then
       Exit(True);
   Result := (a = '--record') or (a = '--channels') or (a = '--playback') or (a = '--backup') or (a = '--restore') or
-    (a = '--selftest-crypto');
+    (a = '--selftest-crypto') or (a = '--ptz');
 end;
 
 { giá trị của --tên (tìm từ tham số thứ From) }
@@ -70,7 +70,7 @@ begin
   begin
     if StartsStr('--', Arg(i)) then
     begin
-      if (Arg(i) <> '--sub') and (Arg(i) <> '--json') and (Arg(i) <> '--main') and (Arg(i) <> '--save') and (Arg(i) <> '--print-url') and (Arg(i) <> '--replace') then
+      if (Arg(i) <> '--sub') and (Arg(i) <> '--json') and (Arg(i) <> '--main') and (Arg(i) <> '--save') and (Arg(i) <> '--print-url') and (Arg(i) <> '--replace') and (Arg(i) <> '--stop') and (Arg(i) <> '--presets') then
         Inc(i);
     end
     else
@@ -100,6 +100,7 @@ begin
   WriteLn('  tCamKit-cli --onvif <IP | http://…/onvif/device_service> [--user U] [--pass P]');   {noi18n}
   WriteLn('  tCamKit-cli --channels <tên đầu ghi> [--max 16] [--save]');   {noi18n}
   WriteLn('  tCamKit-cli --playback <tên đầu ghi> [--ch N] --from "2026-01-31 08:30" [--minutes 5] <đoạn.mp4>');   {noi18n}
+  WriteLn('  tCamKit-cli --ptz <tên> [--ch N] --move pan,tilt,zoom [--ms 800] | --stop | --presets | --goto <mã> | --set-preset <tên>');   {noi18n}
   WriteLn('  tCamKit-cli --probe <rtsp://… | tên camera> [--ch N]');   {noi18n}
   WriteLn('  tCamKit-cli --snapshot <rtsp://… | tên camera> <ảnh.jpg>');   {noi18n}
   WriteLn('  tCamKit-cli --record <rtsp://… | tên camera> <thư mục> [--minutes N | --seconds N]');   {noi18n}
@@ -314,15 +315,18 @@ begin
   begin
     Write('[');
     for i := 0 to High(d) do
-      Write(IfThen(i > 0, ',', ''), Format('{"ip":"%s","brand":"%s","maker":"%s","model":"%s","onvif":"%s","ports":[%s]}',
-        [d[i].Ip, d[i].Brand, d[i].Maker, d[i].Model, d[i].Onvif, PortsText(d[i])]));
+      Write(IfThen(i > 0, ',', ''), Format('{"ip":"%s","brand":"%s","maker":"%s","model":"%s","onvif":"%s","mac":"%s","serial":"%s",' +
+        '"via":"%s","activated":%s,"ports":[%s]}',   {noi18n}
+        [StringToJSONString(d[i].Ip), StringToJSONString(d[i].Brand), StringToJSONString(d[i].Maker), StringToJSONString(d[i].Model),
+         StringToJSONString(d[i].Onvif), StringToJSONString(d[i].Mac), StringToJSONString(d[i].Serial), StringToJSONString(d[i].Via),
+         IfThen(d[i].NotActivated, 'false', 'true'), PortsText(d[i])]));
     WriteLn(']');
   end
   else
   begin
     for i := 0 to High(d) do
       WriteLn(d[i].Ip, #9, IfThen(d[i].Brand <> '', BrandName(d[i].Brand), '?'), #9, Trim(d[i].Maker + ' ' + d[i].Model), #9,
-        PortsText(d[i]), #9, d[i].Onvif);
+        PortsText(d[i]), #9, d[i].Mac, #9, d[i].Serial, #9, d[i].Via, IfThen(d[i].NotActivated, #9 + _('chưa kích hoạt'), ''), #9, d[i].Onvif);
     WriteLn(StdErr, Format(_('%d thiết bị.'), [Length(d)]));
   end;
   if Length(d) > 0 then
@@ -622,6 +626,59 @@ begin
   Result := 0;
 end;
 
+{ --ptz <tên> [--ch N] --move pan,tilt,zoom [--ms 800] | --stop | --presets | --goto <token> | --set-preset <tên> }
+function CmdPtz: Integer;
+var
+  c: TCamera;
+  t: TPtzTarget;
+  err, v: string;
+  p: TPtzPresets;
+  i, ch: Integer;
+  ok: Boolean;
+begin
+  if not FindCam(Pos1(1), c) then
+    Exit(2);
+  ch := StrToIntDef(Opt('--ch', '0'), 0);
+  if ch <= 0 then
+    ch := ChanNo(c, 0);
+  if not PtzResolve(c, ch, t, err) then
+  begin
+    WriteLn(StdErr, err);
+    Exit(1);
+  end;
+  ok := True;
+  v := Opt('--move', '');
+  if v <> '' then
+  begin
+    ok := PtzMove(t, StrToFloatDef(ExtractWord(1, v, [',']), 0, DotFmt), StrToFloatDef(ExtractWord(2, v, [',']), 0, DotFmt),
+      StrToFloatDef(ExtractWord(3, v, [',']), 0, DotFmt), err);
+    if ok then
+    begin
+      Sleep(StrToIntDef(Opt('--ms', '800'), 800));
+      ok := PtzStop(t, err);
+    end;
+  end
+  else if Flag('--stop') then
+    ok := PtzStop(t, err)
+  else if Opt('--goto', '') <> '' then
+    ok := PtzGoto(t, Opt('--goto', ''), err)
+  else if Opt('--set-preset', '') <> '' then
+    ok := PtzSetPreset(t, Opt('--set-preset', ''), err)
+  else
+  begin
+    ok := PtzPresets(t, p, err);
+    if ok then
+      for i := 0 to High(p) do
+        WriteLn(p[i].Token, #9, p[i].Name);
+  end;
+  if not ok then
+  begin
+    WriteLn(StdErr, err);
+    Exit(1);
+  end;
+  Result := 0;
+end;
+
 function CodecIdx(const S: string): Integer;
 var
   i: Integer;
@@ -728,6 +785,7 @@ begin
   else if a = '--record' then Result := CmdRecord
   else if a = '--storage' then Result := CmdStorage
   else if a = '--channels' then Result := CmdChannels
+  else if a = '--ptz' then Result := CmdPtz
   else if a = '--backup' then Result := CmdBackup
   else if a = '--restore' then Result := CmdRestore
   else if a = '--selftest-crypto' then

@@ -75,14 +75,17 @@ begin
   EPrefix := TEdit.Create(Self);
   EPrefix.Parent := pnlTop;
   EPrefix.SetBounds(lbl.Left + lbl.Width + S(20), S(18), S(160), S(22));
+  // để trống = mọi card mạng (dải /24 của từng card, tối đa 4 dải)
+  EPrefix.TextHint := _('Tất cả card mạng');
   ip := LocalIPv4;
   if ip <> '' then
-    EPrefix.Text := Copy(ip, 1, RPos('.', ip) - 1);
+    EPrefix.Hint := Copy(ip, 1, RPos('.', ip) - 1);
+  EPrefix.ShowHint := EPrefix.Hint <> '';
   LHint := TLabel.Create(Self);
   LHint.Parent := pnlTop;
   LHint.ShowAccelChar := False;
   LHint.Font.Color := ClrMuted;
-  LHint.Caption := _('Máy tính phải cùng mạng với camera. Camera P2P (chỉ xem qua app của hãng) vẫn hiện nếu cùng mạng.');
+  LHint.Caption := _('Để trống: dò mọi card mạng (ONVIF, SADP, DHIP, quét cổng). Máy tính phải cùng mạng với camera.');
   LHint.SetBounds(EPrefix.Left + EPrefix.Width + S(24), S(22), S(700), S(20));
 
   FList := TListView.Create(Self);
@@ -98,7 +101,10 @@ begin
   col := FList.Columns.Add; col.Caption := _('Hãng (đoán)'); col.Width := S(200);
   col := FList.Columns.Add; col.Caption := _('Tên / model'); col.Width := S(260);
   col := FList.Columns.Add; col.Caption := _('Cổng đang mở'); col.Width := S(200);
-  col := FList.Columns.Add; col.Caption := 'ONVIF'; col.Width := S(320);   {noi18n}
+  col := FList.Columns.Add; col.Caption := _('Địa chỉ MAC'); col.Width := S(150);
+  col := FList.Columns.Add; col.Caption := _('Số sê-ri'); col.Width := S(200);
+  col := FList.Columns.Add; col.Caption := _('Tìm thấy qua'); col.Width := S(130);
+  col := FList.Columns.Add; col.Caption := 'ONVIF'; col.Width := S(300);   {noi18n}
   WrapBox(FList);
 
   FTimer := TTimer.Create(Self);
@@ -139,6 +145,8 @@ begin
 end;
 
 procedure TScanView.ScanDone(Ok: Boolean; const Err: string);
+var
+  i: Integer;
 begin
   FTimer.Enabled := False;
   if not Ok then
@@ -150,7 +158,16 @@ begin
   if Length(FFound) = 0 then
     SetStatus(_('Không thấy camera nào. Kiểm tra máy tính cùng mạng với camera, hoặc nhập đúng dải mạng rồi dò lại.'))
   else
+  begin
     SetStatus(Format(_('Tìm thấy %d thiết bị. Chọn một dòng rồi bấm Thêm vào lưới xem.'), [Length(FFound)]));
+    for i := 0 to High(FFound) do
+      if FFound[i].NotActivated then
+      begin
+        SetStatus(Format(_('Tìm thấy %d thiết bị. Có thiết bị chưa kích hoạt: đặt mật khẩu lần đầu bằng trang quản trị hoặc công cụ của hãng rồi mới xem được.'),
+          [Length(FFound)]));
+        Break;
+      end;
+  end;
 end;
 
 procedure TScanView.Fill;
@@ -175,6 +192,9 @@ begin
         it.SubItems.Add('?');
       it.SubItems.Add(Trim(d.Name + IfThen((d.Name <> '') and (d.Model <> ''), ' · ', '') + d.Model));
       it.SubItems.Add(PortsText(d));
+      it.SubItems.Add(d.Mac);
+      it.SubItems.Add(d.Serial);
+      it.SubItems.Add(StringReplace(d.Via, 'Port', _('Cổng'), []) + IfThen(d.NotActivated, ' · ' + _('chưa kích hoạt'), ''));
       it.SubItems.Add(d.Onvif);
       it.Data := Pointer(PtrInt(i));
     end;
@@ -210,6 +230,7 @@ begin
   c.Host := d.Ip;
   c.Ch := 1;
   c.Onvif := d.Onvif;
+  c.Serial := d.Serial;
   c.Brand := d.Brand;
   if BrandIndex(c.Brand) < 0 then
   begin

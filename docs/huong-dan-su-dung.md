@@ -55,7 +55,9 @@ có sẵn đường dẫn: **Tự nhập đường dẫn**.
 
 | Việc | Cách làm |
 |---|---|
-| Đổi số ô | **Lưới** → Tự động (vừa số kênh, tối đa 16 ô / trang), 1, 4, 9, 16, 25, 36; nhiều kênh hơn thì **Trang trước / sau** (Page Up / Page Down) |
+| Đổi số ô | **Lưới** → Tự động (vừa số kênh, tối đa 16 ô / trang), 1, 4, **6, 8** (1 ô lớn + ô nhỏ), 9, **13** (1 ô lớn giữa), 16, 25, 36 – hoặc phím **1–9**; nhiều kênh hơn thì **Trang trước / sau** (Page Up / Page Down) |
+| Tự xoay trang | **Lưới** › *Tự xoay trang* mỗi 10 / 20 / 30 / 60 giây – lần lượt qua các trang rồi quay lại trang đầu (màn hình giám sát) |
+| Điều khiển PTZ | Chuột phải ô › **Điều khiển PTZ…** – giữ nút hướng / Zoom để quay, thả để dừng (hoặc phím mũi tên, + / −); chọn **Vị trí đặt trước** › Đi tới, hoặc **Lưu vị trí hiện tại** (camera / đầu ghi có PTZ qua ONVIF) |
 | Phóng to một ô | Bấm đúp ô (hoặc Enter); bấm đúp / Esc để thu về lưới |
 | Di chuyển ô chọn | Phím mũi tên |
 | Toàn màn hình | Ctrl+Enter / F11 / **Toàn màn hình** – cửa sổ ffplay độ trễ thấp, luồng chính |
@@ -78,6 +80,9 @@ có sẵn đường dẫn: **Tự nhập đường dẫn**.
   mật khẩu bạn đặt; máy mới: Nhập danh sách › chọn tệp › nhập mật khẩu. Quên mật khẩu sao lưu thì không mở được.
 - **Ghi hình chống mất điện**: tệp MP4 phân mảnh – mất điện / tắt máy đột ngột chỉ mất vài giây cuối, tệp vẫn xem được.
 
+**Tổng quan (từ 0.3):** nút **Tổng quan** – số địa điểm, thiết bị, kênh; **thiết bị trực tuyến** (app thử mở kết nối tới từng thiết bị,
+lần lượt địa chỉ chính rồi dự phòng – không đăng nhập); số kênh đang ghi; dung lượng trống của ổ ghi; lỗi gần đây của các ô đang xem.
+
 - Lưới nhiều ô dùng **luồng phụ** (nhẹ); 1 ô / phóng to / bật *Luồng chính* dùng **luồng chính** (nét). Đổi lưới hay trang không ngắt các kênh đang xem.
 - Mất kết nối: ô báo lý do (sai mật khẩu, sai đường dẫn, camera tắt…) và **tự nối lại**. Sai mật khẩu thì 60 giây mới thử lại –
   tránh camera khoá tài khoản.
@@ -92,10 +97,11 @@ có sẵn đường dẫn: **Tự nhập đường dẫn**.
 
 ## 4. tScan – Tìm camera
 
-1. Kiểm tra **Dải mạng** (3 số đầu địa chỉ IP, app tự điền theo máy này, VD `192.168.1`).
-2. Bấm **Dò camera**: app hỏi camera ONVIF trong mạng (WS-Discovery) và quét các cổng camera (554 RTSP, 80, 8000 Hikvision,
-   37777 Dahua, 34567 XMeye, 9000 Reolink…) trên 254 địa chỉ – khoảng 10 – 30 giây.
-3. Bảng hiện IP, **hãng đoán**, tên / model (ONVIF), cổng đang mở. Chọn một dòng → **Thêm vào lưới xem** (hoặc bấm đúp):
+1. **Dải mạng**: để trống = dò **mọi card mạng** của máy (Wi-Fi, dây, VPN – tối đa 4 dải); hoặc nhập 3 số đầu địa chỉ IP, VD `192.168.1`.
+2. Bấm **Dò camera**: app hỏi camera ONVIF (WS-Discovery), **Hikvision / HiLook (SADP)** và **Dahua / KBVision / Imou (DHIP)** trong mạng,
+   rồi quét các cổng camera (554 RTSP, 80, 8000 Hikvision, 37777 Dahua, 34567 XMeye, 9000 Reolink…) trên 254 địa chỉ – khoảng 10 – 30 giây.
+3. Bảng hiện IP, **hãng đoán**, tên / model, cổng đang mở, **địa chỉ MAC**, **số sê-ri**, **tìm thấy qua** (ONVIF / SADP / DHIP / Cổng).
+   Thiết bị **chưa kích hoạt** (mới mua, chưa đặt mật khẩu) được đánh dấu – đặt mật khẩu lần đầu bằng trang quản trị hoặc công cụ của hãng. Chọn một dòng → **Thêm vào lưới xem** (hoặc bấm đúp):
    hộp thoại camera điền sẵn hãng, IP – nhập tài khoản, mật khẩu, bấm **Lấy từ ONVIF** hoặc **Kiểm tra luồng**, rồi **Lưu**.
 4. **Mở trang quản trị** mở trang web của thiết bị trong trình duyệt.
 
@@ -140,7 +146,8 @@ tScan **chỉ đọc**: không thử mật khẩu, không đổi cấu hình thi
 | `--list [--json]` · `--add <tên> --brand <hãng> --host <IP> [--chans 16] [--site <địa điểm>] [--alt <ddns:cổng,ip-vpn>] …` · `--remove <tên>` | quản lý danh sách camera |
 | `--backup <tệp.tccbak>` · `--restore <tệp.tccbak> [--replace]` | sao lưu / khôi phục có mật khẩu (biến `TCC_BACKUP_PASS` hoặc nhập) |
 | `--import <tệp>` · `--export <tệp.tcc\|m3u>` | nhập (.tcc, .m3u, .csv, .xml SmartPSS / DSS) / xuất (không mật khẩu) |
-| `--scan [--prefix 192.168.1] [--json]` | dò camera trong mạng |
+| `--scan [--prefix 192.168.1] [--json]` | dò camera trong mạng (ONVIF, SADP, DHIP, quét cổng; không `--prefix` = mọi card mạng) |
+| `--ptz <tên camera> [--ch N] --move x,y,z [--ms 800] \| --stop \| --presets \| --goto <mã> \| --set-preset <tên>` | điều khiển PTZ qua ONVIF (x, y, z từ -1 đến 1) |
 | `--onvif <IP> [--user U] [--pass P]` | hỏi camera ONVIF: hãng, model, đường dẫn luồng |
 | `--channels <tên đầu ghi> [--max 16] [--save]` | dò kênh có hình |
 | `--playback <tên đầu ghi> [--ch N] --from "2026-01-31 08:30" [--minutes 5] <đoạn.mp4>` | tải đoạn ghi trên đầu ghi |
