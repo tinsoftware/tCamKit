@@ -199,7 +199,6 @@ begin
   c.Brand := LowerCase(Opt('--brand', IfThen(c.Url <> '', 'custom', '')));
   c.Host := Opt('--host', '');
   c.Port := StrToIntDef(Opt('--port', '0'), 0);
-  c.User := Opt('--user', '');
   c.Pass := Opt('--pass', '');
   c.Ch := StrToIntDef(Opt('--ch', '1'), 1);
   if (c.Name = '') or (BrandIndex(c.Brand) < 0) or ((c.Url = '') and (c.Host = '')) then
@@ -207,6 +206,8 @@ begin
     WriteLn(StdErr, _('Cần tên, --brand và --host (hoặc --url).'));
     Exit(2);
   end;
+  // không ghi --user: dùng tài khoản mặc định của hãng (như --rtsp-url) – có mật khẩu mà thiếu tài khoản thì đường dẫn mất mật khẩu
+  c.User := Opt('--user', BRANDS[BrandIndex(c.Brand)].User);
   a := LoadCams;
   SetLength(a, Length(a) + 1);
   a[High(a)] := c;

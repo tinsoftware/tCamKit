@@ -206,59 +206,59 @@ msgstr ""
 msgid "Hãng này không có mẫu đường dẫn – dùng --onvif để lấy từ camera."
 msgstr ""
 
-#: src/tcc_cli.pas:207
+#: src/tcc_cli.pas:206
 msgid "Cần tên, --brand và --host (hoặc --url)."
 msgstr ""
 
-#: src/tcc_cli.pas:231
+#: src/tcc_cli.pas:232
 msgid "Đã xoá."
 msgstr ""
 
-#: src/tcc_cli.pas:234 src/tcc_cli.pas:331
+#: src/tcc_cli.pas:235 src/tcc_cli.pas:332
 msgid "Không có camera này."
 msgstr ""
 
-#: src/tcc_cli.pas:245
+#: src/tcc_cli.pas:246
 msgid "Không có tệp: "
 msgstr ""
 
-#: src/tcc_cli.pas:252 src/tcc_live.pas:718
+#: src/tcc_cli.pas:253 src/tcc_live.pas:718
 msgid "Không đọc được camera nào trong tệp."
 msgstr ""
 
-#: src/tcc_cli.pas:256 src/tcc_live.pas:727
+#: src/tcc_cli.pas:257 src/tcc_live.pas:727
 msgid "Đã thêm %d camera."
 msgstr ""
 
-#: src/tcc_cli.pas:258
+#: src/tcc_cli.pas:259
 msgid "%d camera cần nhập lại mật khẩu (tệp gốc không mang mật khẩu đọc được)."
 msgstr ""
 
-#: src/tcc_cli.pas:293
+#: src/tcc_cli.pas:294
 msgid "%d thiết bị."
 msgstr ""
 
-#: src/tcc_cli.pas:428
+#: src/tcc_cli.pas:429
 msgid "Bitrate mỗi camera: %d kbps"
 msgstr ""
 
-#: src/tcc_cli.pas:430
+#: src/tcc_cli.pas:431
 msgid "Ổ %s TB lưu được khoảng %s ngày."
 msgstr ""
 
-#: src/tcc_cli.pas:435
+#: src/tcc_cli.pas:436
 msgid "Cần khoảng %s cho %d camera trong %s ngày → nên dùng ổ %s."
 msgstr ""
 
-#: src/tcc_cli.pas:461
+#: src/tcc_cli.pas:462
 msgid "Thiếu khoá app sau --find-app."
 msgstr ""
 
-#: src/tcc_cli.pas:472
+#: src/tcc_cli.pas:473
 msgid "Thiếu đường dẫn file sau --detect."
 msgstr ""
 
-#: src/tcc_cli.pas:499
+#: src/tcc_cli.pas:500
 msgid "Tham số không hợp lệ – xem --help."
 msgstr ""
 
