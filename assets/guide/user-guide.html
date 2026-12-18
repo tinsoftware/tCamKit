@@ -103,7 +103,13 @@ footer{margin-top:48px;padding-top:14px;border-top:1px solid var(--line);color:v
 <tr><td>Recorder playback</td><td><strong>Playback</strong> – enter the start (recorder time) and minutes; Hikvision, Ezviz, Dahua, Imou, Uniview</td></tr>
 </tbody></table></div>
 <p><strong>Right-click a tile:</strong> Full screen · Enlarge / Back to grid · <strong>Main stream (sharp)</strong> for that tile · Snapshot · Record / Stop recording · <strong>Play back from recorder…</strong> · <strong>Download clip from recorder…</strong> (MP4) · Open recordings folder · <strong>Stream info</strong> (codec, resolution, FPS) · Reconnect · Rename channel · Hide channel from grid · Copy URL (without password) · Edit device · Open web admin.</p>
+<p><strong>Sites and multiple connection paths (since 0.2):</strong></p>
 <ul>
+<li><strong>Site</strong> (shop, branch, home…): set in the device dialog; the tree shows <em>Site › NVR › Channel</em>. Click a site to view all its channels; drag a device onto another site to move it; right-click a site › Rename.</li>
+<li><strong>Backup addresses</strong>: add a DDNS host name (with the forwarded RTSP port, e.g. <code>shop.ddns.net:5541</code>) and / or a VPN IP (Tailscale <code>100.x.x.x</code>). The main address is tried first; if it fails the app <strong>switches automatically</strong> to the next one. Each tile shows the path in use and the source stream: <code>LAN / WAN / VPN · Main / Sub · H.265 · 2560×1440 · 25 fps</code>.</li>
+<li><strong>Detect channels</strong> reads the channel count and <strong>channel names</strong> straight from the NVR (Hikvision ISAPI, Dahua CGI, ONVIF); otherwise each channel is tried.</li>
+<li><strong>Password-protected backup</strong> (Export list › <em>.tccbak</em>): move the list (with camera passwords) to another computer – the file is encrypted with ChaCha20-Poly1305 using your password; on the new computer: Import list › pick the file › enter the password. A forgotten backup password cannot be recovered.</li>
+<li><strong>Power-loss-safe recording</strong>: fragmented MP4 – a sudden power cut loses only the last seconds, the file still plays.</li>
 <li>Multi-tile grids use the <strong>sub stream</strong> (light); 1 tile / enlarged / <em>Main stream</em> uses the <strong>main stream</strong> (sharp). Changing grid or page keeps running channels.</li>
 <li>On disconnect the tile shows why (wrong password, wrong URL, camera off…) and <strong>reconnects automatically</strong>. With a wrong password it waits 60 seconds between tries so the camera does not lock the account.</li>
 <li><strong>Camera details are personal data:</strong> the whole list (names, addresses, usernames, passwords) is <strong>encrypted with tCamKit's own scheme</strong> (key bound to this install and computer) – nothing is stored in plain text; copied to another computer it cannot be read, the app keeps the old file and asks you to add the cameras again.</li>
@@ -143,7 +149,8 @@ footer{margin-top:48px;padding-top:14px;border-top:1px solid var(--line);color:v
 <div class="tbl"><table><thead><tr><th>Command</th><th>Does</th></tr></thead><tbody>
 <tr><td><code>--brands</code></td><td>brands and URL templates</td></tr>
 <tr><td><code>--rtsp-url &lt;brand&gt; &lt;IP&gt; [--user U] [--pass P] [--port N] [--ch N] [--sub]</code></td><td>print the RTSP URL</td></tr>
-<tr><td><code>--list [--json]</code> · <code>--add &lt;name&gt; --brand &lt;brand&gt; --host &lt;IP&gt; [--chans 16] …</code> · <code>--remove &lt;name&gt;</code></td><td>manage the camera list</td></tr>
+<tr><td><code>--list [--json]</code> · <code>--add &lt;name&gt; --brand &lt;brand&gt; --host &lt;IP&gt; [--chans 16] [--site &lt;site&gt;] [--alt &lt;ddns:port,vpn-ip&gt;] …</code> · <code>--remove &lt;name&gt;</code></td><td>manage the camera list</td></tr>
+<tr><td><code>--backup &lt;file.tccbak&gt;</code> · <code>--restore &lt;file.tccbak&gt; [--replace]</code></td><td>password-protected backup / restore (<code>TCC_BACKUP_PASS</code> or prompt)</td></tr>
 <tr><td><code>--import &lt;file&gt;</code> · <code>--export &lt;file.tcc\|m3u&gt;</code></td><td>import (.tcc, .m3u, .csv, SmartPSS / DSS .xml) / export (no passwords)</td></tr>
 <tr><td><code>--scan [--prefix 192.168.1] [--json]</code></td><td>discover cameras on the network</td></tr>
 <tr><td><code>--onvif &lt;IP&gt; [--user U] [--pass P]</code></td><td>ask an ONVIF camera: maker, model, stream URLs</td></tr>

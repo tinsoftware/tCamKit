@@ -10,7 +10,7 @@ unit tcc_onvif;
 interface
 
 uses
-  Classes, SysUtils;
+  Classes, SysUtils, tcc_cams;
 
 type
   TFoundDevice = record
@@ -47,6 +47,14 @@ function PortsText(const D: TFoundDevice): string;
 function OnvifDeviceInfo(const XAddr, User, Pass: string; out Maker, Model, Err: string): Boolean;
 { ONVIF: các luồng (profile) kèm đường dẫn RTSP – luồng đầu thường là luồng chính }
 function OnvifStreams(const XAddr, User, Pass: string; out Streams: TOnvifStreams; out Err: string): Boolean;
+{ dò kênh bằng API của đầu ghi (nhanh, lấy cả tên kênh):
+  Hikvision / Ezviz: ISAPI /ISAPI/ContentMgmt/InputProxy/channels (đầu ghi) → /ISAPI/System/Video/inputs/channels (camera);
+  Dahua / Imou / KBVision: CGI configManager.cgi?action=getConfig&name=ChannelTitle; còn lại: ONVIF GetProfiles (đếm nguồn hình).
+  Tài khoản gửi qua tệp cấu hình curl tạm (quyền 600, xoá ngay) – không nằm trong tham số dòng lệnh. Names[i] = tên kênh i+1. }
+function ApiChannels(const C: TCamera; out Names: TStrArr; out Source, Err: string): Boolean;
+{ HTTP GET có xác thực Digest / Basic (curl --anyauth) }
+function HttpAuthGet(const Url, User, Pass: string; out Body: string; out Code: Integer): Boolean;
+
 { XAddr mặc định khi chỉ biết IP }
 function OnvifDefaultXAddr(const Ip: string): string;
 
@@ -55,7 +63,7 @@ implementation
 uses
   {$IFDEF WINDOWS}WinSock2,{$ENDIF}
   {$IFDEF UNIX}BaseUnix,{$ENDIF}
-  Sockets, ssockets, StrUtils, DateUtils, base64, sha1, tcc_sys, tcc_cams, tcc_i18n;
+  Math, Sockets, ssockets, StrUtils, DateUtils, base64, sha1, tcc_sys, tcc_i18n;
 
 { ───────── tiện ích XML (không cần DOM – tiền tố namespace mỗi hãng một kiểu) ───────── }
 
@@ -650,6 +658,178 @@ begin
     Maker := TagValue(r, 'Manufacturer');
     Model := TagValue(r, 'Model');
   end;
+end;
+
+function HttpAuthGet(const Url, User, Pass: string; out Body: string; out Code: Integer): Boolean;
+var
+  cfg, o, mark: string;
+  sl: TStringList;
+  p: Integer;
+begin
+  Body := '';
+  Code := 0;
+  cfg := GetTempFileName('', 'tccc');
+  sl := TStringList.Create;
+  try
+    // \ và " trong mật khẩu phải thoát theo cú pháp tệp cấu hình curl
+    sl.Add('user = "' + StringReplace(StringReplace(User + ':' + Pass, '\', '\\', [rfReplaceAll]), '"', '\"', [rfReplaceAll]) + '"');
+    sl.WriteBOM := False;
+    sl.SaveToFile(cfg);
+  finally
+    sl.Free;
+  end;
+  {$IFDEF UNIX}
+  FpChmod(cfg, &600);
+  {$ENDIF}
+  mark := '__TCC_HTTP_CODE__';
+  try
+    RunCapture(CurlExe, ['-s', '-m', '8', '--anyauth', '-K', cfg, '-w', mark + '%{http_code}', Url], o, 12000);
+  finally
+    SysUtils.DeleteFile(cfg);
+  end;
+  p := Pos(mark, o);
+  if p > 0 then
+  begin
+    Code := StrToIntDef(Trim(Copy(o, p + Length(mark), 5)), 0);
+    Body := Copy(o, 1, p - 1);
+  end;
+  Result := Code = 200;
+end;
+
+function ApiChannels(const C: TCamera; out Names: TStrArr; out Source, Err: string): Boolean;
+var
+  base, body, xa: string;
+  code, i, n, p, q, idx: Integer;
+  blocks, ids, toks: TStringList;
+  sl: TStringList;
+begin
+  Names := nil;
+  Source := '';
+  Err := '';
+  Result := False;
+  if C.Host = '' then
+  begin
+    Err := _('Chưa có địa chỉ IP.');
+    Exit;
+  end;
+  base := 'http://' + C.Host;
+  if (C.Brand = 'hikvision') or (C.Brand = 'ezviz') then
+  begin
+    if HttpAuthGet(base + '/ISAPI/ContentMgmt/InputProxy/channels', C.User, C.Pass, body, code) then
+    begin
+      blocks := TagValues(body, 'InputProxyChannel');
+      try
+        for i := 0 to blocks.Count - 1 do
+        begin
+          idx := StrToIntDef(TagValue(blocks[i], 'id'), 0);
+          if (idx < 1) or (idx > MAX_CHANS) then
+            Continue;
+          if Length(Names) < idx then
+            SetLength(Names, idx);
+          Names[idx - 1] := XmlUnescape(TagValue(blocks[i], 'name'));
+        end;
+      finally
+        blocks.Free;
+      end;
+      Source := 'ISAPI';   {noi18n}
+    end
+    else if (code <> 401) and HttpAuthGet(base + '/ISAPI/System/Video/inputs/channels', C.User, C.Pass, body, code) then
+    begin
+      blocks := TagValues(body, 'VideoInputChannel');
+      try
+        SetLength(Names, Max(1, blocks.Count));
+        for i := 0 to blocks.Count - 1 do
+          Names[i] := XmlUnescape(TagValue(blocks[i], 'name'));
+      finally
+        blocks.Free;
+      end;
+      Source := 'ISAPI';   {noi18n}
+    end;
+    if code = 401 then
+    begin
+      Err := _('Sai tài khoản hoặc mật khẩu.');
+      Exit;
+    end;
+  end
+  else if (C.Brand = 'dahua') or (C.Brand = 'imou') then
+  begin
+    if HttpAuthGet(base + '/cgi-bin/configManager.cgi?action=getConfig&name=ChannelTitle', C.User, C.Pass, body, code) then
+    begin
+      // table.ChannelTitle[0].Name=Cổng trước
+      sl := TStringList.Create;
+      try
+        sl.Text := body;
+        for i := 0 to sl.Count - 1 do
+        begin
+          p := Pos('ChannelTitle[', sl[i]);
+          q := Pos('].Name=', sl[i]);
+          if (p > 0) and (q > p) then
+          begin
+            idx := StrToIntDef(Copy(sl[i], p + 13, q - p - 13), -1) + 1;
+            if (idx < 1) or (idx > MAX_CHANS) then
+              Continue;
+            if Length(Names) < idx then
+              SetLength(Names, idx);
+            Names[idx - 1] := Trim(Copy(sl[i], q + 7, MaxInt));
+          end;
+        end;
+      finally
+        sl.Free;
+      end;
+      Source := 'CGI';   {noi18n}
+    end
+    else if code = 401 then
+    begin
+      Err := _('Sai tài khoản hoặc mật khẩu.');
+      Exit;
+    end;
+  end;
+  if Length(Names) = 0 then
+  begin
+    // ONVIF: đếm nguồn hình khác nhau (mỗi kênh thường có 2–3 profile chính / phụ)
+    xa := C.Onvif;
+    if xa = '' then
+      xa := OnvifDefaultXAddr(C.Host);
+    if Soap(xa, C.User, C.Pass, '<tds:GetCapabilities><tds:Category>Media</tds:Category></tds:GetCapabilities>', body, Err) then
+    begin
+      blocks := TagValues(body, 'Media');
+      try
+        for i := 0 to blocks.Count - 1 do
+          if TagValue(blocks[i], 'XAddr') <> '' then
+          begin
+            xa := TagValue(blocks[i], 'XAddr');
+            Break;
+          end;
+      finally
+        blocks.Free;
+      end;
+      if Soap(xa, C.User, C.Pass, '<trt:GetProfiles/>', body, Err) then
+      begin
+        toks := TagValues(body, 'SourceToken');
+        ids := TStringList.Create;
+        try
+          ids.Sorted := True;
+          ids.Duplicates := dupIgnore;
+          for i := 0 to toks.Count - 1 do
+            ids.Add(Trim(toks[i]));
+          n := ids.Count;
+        finally
+          ids.Free;
+          toks.Free;
+        end;
+        if n > 0 then
+        begin
+          SetLength(Names, n);
+          Source := 'ONVIF';   {noi18n}
+        end;
+      end;
+    end;
+  end;
+  Result := Length(Names) > 0;
+  if not Result and (Err = '') then
+    Err := _('Thiết bị không trả lời API (ISAPI / CGI / ONVIF) – dùng cách thử từng kênh.');
+  if Result then
+    Err := '';
 end;
 
 function OnvifStreams(const XAddr, User, Pass: string; out Streams: TOnvifStreams; out Err: string): Boolean;

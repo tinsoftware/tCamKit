@@ -40,7 +40,7 @@ const
   EXT_VID = '.mp4 .mkv .mov .avi .ts .m2ts .mts .flv .webm .3gp .asf .wmv .mpg .mpeg .dav .264 .h264 .265 .h265 .hevc .mjpeg .mjpg';
   EXT_PIX = '.jpg .jpeg .png .bmp .webp';
   { danh sách camera: .tcc (tCamKit), .m3u / .m3u8 (danh sách URL), .csv (tên, url), .xml (xuất thiết bị Dahua SmartPSS / DSS) }
-  EXT_LIST = '.tcc .m3u .m3u8 .csv .xml';
+  EXT_LIST = '.tcc .tccbak .m3u .m3u8 .csv .xml';
 
 function ModeTitle(M: TMode): string;
 begin

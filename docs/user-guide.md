@@ -67,6 +67,17 @@ have a URL: **Custom URL**.
 **Play back from recorder…** · **Download clip from recorder…** (MP4) · Open recordings folder · **Stream info** (codec, resolution, FPS) · Reconnect ·
 Rename channel · Hide channel from grid · Copy URL (without password) · Edit device · Open web admin.
 
+**Sites and multiple connection paths (since 0.2):**
+- **Site** (shop, branch, home…): set in the device dialog; the tree shows *Site › NVR › Channel*. Click a site to view all its channels;
+  drag a device onto another site to move it; right-click a site › Rename.
+- **Backup addresses**: add a DDNS host name (with the forwarded RTSP port, e.g. `shop.ddns.net:5541`) and / or a VPN IP (Tailscale `100.x.x.x`).
+  The main address is tried first; if it fails the app **switches automatically** to the next one. Each tile shows the path in use and the
+  source stream: `LAN / WAN / VPN · Main / Sub · H.265 · 2560×1440 · 25 fps`.
+- **Detect channels** reads the channel count and **channel names** straight from the NVR (Hikvision ISAPI, Dahua CGI, ONVIF); otherwise each channel is tried.
+- **Password-protected backup** (Export list › *.tccbak*): move the list (with camera passwords) to another computer – the file is encrypted
+  with ChaCha20-Poly1305 using your password; on the new computer: Import list › pick the file › enter the password. A forgotten backup password cannot be recovered.
+- **Power-loss-safe recording**: fragmented MP4 – a sudden power cut loses only the last seconds, the file still plays.
+
 - Multi-tile grids use the **sub stream** (light); 1 tile / enlarged / *Main stream* uses the **main stream** (sharp). Changing grid or page keeps running channels.
 - On disconnect the tile shows why (wrong password, wrong URL, camera off…) and **reconnects automatically**. With a wrong password it
   waits 60 seconds between tries so the camera does not lock the account.
@@ -127,7 +138,8 @@ Estimates use an average bitrate – busy scenes and noisy nights need more.
 |---|---|
 | `--brands` | brands and URL templates |
 | `--rtsp-url <brand> <IP> [--user U] [--pass P] [--port N] [--ch N] [--sub]` | print the RTSP URL |
-| `--list [--json]` · `--add <name> --brand <brand> --host <IP> [--chans 16] …` · `--remove <name>` | manage the camera list |
+| `--list [--json]` · `--add <name> --brand <brand> --host <IP> [--chans 16] [--site <site>] [--alt <ddns:port,vpn-ip>] …` · `--remove <name>` | manage the camera list |
+| `--backup <file.tccbak>` · `--restore <file.tccbak> [--replace]` | password-protected backup / restore (`TCC_BACKUP_PASS` or prompt) |
 | `--import <file>` · `--export <file.tcc\|m3u>` | import (.tcc, .m3u, .csv, SmartPSS / DSS .xml) / export (no passwords) |
 | `--scan [--prefix 192.168.1] [--json]` | discover cameras on the network |
 | `--onvif <IP> [--user U] [--pass P]` | ask an ONVIF camera: maker, model, stream URLs |

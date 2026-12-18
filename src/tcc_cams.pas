@@ -83,7 +83,10 @@ type
     Chans: Integer;       // số kênh của đầu ghi (≤ 1 = một camera, xem kênh Ch); > 1 = đầu ghi, kênh 1..Chans (Ch bỏ qua)
     ChNames: array of string;   // tên từng kênh (chỉ số 0 = kênh 1; '' = "Kênh n")
     ChHide: array of Integer;   // kênh ẩn khỏi lưới (danh sách tùy chọn)
+    Site: string;               // địa điểm (cửa hàng / chi nhánh / nhà) – '' = chưa xếp
+    Alt: array of string;       // địa chỉ dự phòng "host" hoặc "host:cổng RTSP" (DDNS, IP VPN Tailscale…) – thử sau địa chỉ chính
   end;
+  TStrArr = array of string;
   TCameras = array of TCamera;
 
 const
@@ -98,6 +101,12 @@ function ChanName(const C: TCamera; Ch: Integer): string;
 procedure SetChanName(var C: TCamera; Ch: Integer; const AName: string);
 function ChanHidden(const C: TCamera; Ch: Integer): Boolean;
 procedure SetChanHidden(var C: TCamera; Ch: Integer; Hide: Boolean);
+{ loại đường kết nối theo địa chỉ: 'LAN' (10.x, 172.16–31.x, 192.168.x, .local) · 'VPN' (100.64–127.x của Tailscale, .ts.net) · 'WAN' (DDNS / IP công cộng) }
+function PathKind(const Host: string): string;
+{ các đường dẫn thử lần lượt: địa chỉ chính rồi từng địa chỉ dự phòng; Labels = loại đường (PathKind) }
+function StreamUrlsCh(const C: TCamera; Ch: Integer; Main: Boolean; out Labels: TStrArr): TStrArr;
+{ địa điểm đã dùng (sắp xếp, không trùng, bỏ trống) }
+function SiteList(const A: TCameras): TStrArr;
 { đường dẫn luồng của kênh Ch }
 function StreamUrlCh(const C: TCamera; Ch: Integer; Main: Boolean): string;
 { xem lại trên đầu ghi qua RTSP (Hikvision / Ezviz, Dahua / Imou / KBVision, Uniview); '' nếu hãng không hỗ trợ.
@@ -142,6 +151,14 @@ function ImportCams(const FN: string; var A: TCameras): Integer;
 { xuất .tcc (KHÔNG kèm mật khẩu) hoặc .m3u (URL không mật khẩu) }
 procedure ExportCams(const A: TCameras; const FN: string);
 
+{ ----- sao lưu bằng mật khẩu (.tccbak) – chuyển danh sách sang máy khác, mật khẩu camera vẫn được mã hóa -----
+  Tệp: JSON { app, kind: "backup", v: 1, kdf: "pbkdf2-sha256", iter, salt, nonce, data } – data = ChaCha20-Poly1305 với
+  khoá = PBKDF2-HMAC-SHA256(mật khẩu sao lưu, salt, iter). Sai mật khẩu / tệp bị sửa → không mở. }
+const
+  BACKUP_ITER = 200000;
+procedure ExportBackup(const A: TCameras; const FN, Password: string);
+function ImportBackup(const FN, Password: string; out A: TCameras; out Err: string): Boolean;
+
 { ----- dung lượng ổ ghi ----- }
 type
   TResPreset = record
@@ -170,7 +187,7 @@ implementation
 
 uses
   {$IFDEF UNIX}BaseUnix,{$ENDIF}
-  Math, DateUtils, StrUtils, fpjson, jsonparser, base64, DOM, XMLRead, tcc_i18n, tcc_sys, tkit_sha256, tkit_license;
+  Math, DateUtils, StrUtils, fpjson, jsonparser, base64, DOM, XMLRead, tcc_i18n, tcc_sys, tkit_sha256, tkit_license, tcc_crypto;
 
 function BrandIndex(const Key: string): Integer;
 var
@@ -483,6 +500,86 @@ begin
   Result := StreamUrl(x, Main);
 end;
 
+function PathKind(const Host: string): string;
+var
+  h: string;
+  a, b: Integer;
+begin
+  h := LowerCase(Trim(Host));
+  a := StrToIntDef(ExtractWord(1, h, ['.']), -1);
+  b := StrToIntDef(ExtractWord(2, h, ['.']), -1);
+  if (a = 10) or ((a = 172) and (b >= 16) and (b <= 31)) or ((a = 192) and (b = 168)) or (a = 127) or EndsText('.local', h) then
+    Result := 'LAN'
+  else if ((a = 100) and (b >= 64) and (b <= 127)) or EndsText('.ts.net', h) then
+    Result := 'VPN'
+  else
+    Result := 'WAN';
+end;
+
+function StreamUrlsCh(const C: TCamera; Ch: Integer; Main: Boolean; out Labels: TStrArr): TStrArr;
+var
+  i, p: Integer;
+  x: TCamera;
+  u, h: string;
+begin
+  Result := nil;
+  Labels := nil;
+  u := StreamUrlCh(C, Ch, Main);
+  if u <> '' then
+  begin
+    Result := [u];
+    if (C.Host = '') and SplitUrl(u, x.Brand, x.User, x.Pass, h, p, x.Url) then
+      Labels := [PathKind(h)]
+    else
+      Labels := [PathKind(C.Host)];
+  end;
+  if (C.Host = '') or (BrandIndex(C.Brand) < 0) or (BRANDS[BrandIndex(C.Brand)].Main = '') then
+    Exit;   // đường dẫn tự nhập: không ghép địa chỉ dự phòng
+  for i := 0 to High(C.Alt) do
+  begin
+    h := Trim(C.Alt[i]);
+    if h = '' then
+      Continue;
+    x := C;
+    p := RPos(':', h);
+    if (p > 0) and (Pos(']', h) < p) then
+    begin
+      x.Port := StrToIntDef(Copy(h, p + 1, 10), 0);
+      h := Copy(h, 1, p - 1);
+    end;
+    x.Host := h;
+    u := StreamUrlCh(x, Ch, Main);
+    if u <> '' then
+    begin
+      SetLength(Result, Length(Result) + 1);
+      Result[High(Result)] := u;
+      SetLength(Labels, Length(Labels) + 1);
+      Labels[High(Labels)] := PathKind(h);
+    end;
+  end;
+end;
+
+function SiteList(const A: TCameras): TStrArr;
+var
+  sl: TStringList;
+  i: Integer;
+begin
+  sl := TStringList.Create;
+  try
+    sl.Sorted := True;
+    sl.Duplicates := dupIgnore;
+    sl.CaseSensitive := False;
+    for i := 0 to High(A) do
+      if Trim(A[i].Site) <> '' then
+        sl.Add(Trim(A[i].Site));
+    SetLength(Result, sl.Count);
+    for i := 0 to sl.Count - 1 do
+      Result[i] := sl[i];
+  finally
+    sl.Free;
+  end;
+end;
+
 function CanPlayback(const C: TCamera): Boolean;
 begin
   Result := (C.Host <> '') and ((C.Url = '') or (C.Brand <> 'custom')) and
@@ -581,20 +678,6 @@ begin
     Result[i] := Chr(StrToInt('$' + Copy(H, i * 2 - 1, 2)));
 end;
 
-function RandomBytes(N: Integer): string;
-var
-  g: TGUID;
-begin
-  Result := '';
-  while Length(Result) < N do
-  begin
-    CreateGUID(g);   // GUID ngẫu nhiên (v4) – Windows CoCreateGuid, Unix /dev/urandom
-    SetLength(Result, Length(Result) + SizeOf(g));
-    Move(g, Result[Length(Result) - SizeOf(g) + 1], SizeOf(g));
-  end;
-  SetLength(Result, N);
-end;
-
 function CamKey: string;
 var
   fn, sec: string;
@@ -614,7 +697,7 @@ begin
     end;
     if Length(sec) <> 64 then
     begin
-      sec := LowerCase(Sha256String(RandomBytes(32)) );
+      sec := BinToHexStr(RandomBytes(32));
       sl.Text := sec;
       ForceDirectories(ExtractFileDir(fn));
       sl.WriteBOM := False;
@@ -653,26 +736,23 @@ begin
     Result[i] := Chr(Ord(A[i]) xor Ord(B[i]));
 end;
 
+{ "tc2:" = ChaCha20-Poly1305 (RFC 8439, tcc_crypto): base64(nonce 12 byte | bản mã | thẻ 16 byte); khoá 32 byte = CamKey.
+  "tc1:" (bản 0.1.0 – dòng khoá SHA-256 + thẻ SHA-256) vẫn đọc được; lần lưu sau tự đổi sang tc2. }
 function Protect(const S: string): string;
 var
-  k, nonce, ct, tag: string;
+  nonce: string;
 begin
   if S = '' then
     Exit('');
-  k := CamKey;
-  nonce := RandomBytes(16);
-  ct := XorStr(S, KeyStream(k, nonce, Length(S)));
-  tag := Copy(HexToBytes(Sha256String(k + 'mac' + nonce + ct)), 1, 16);
-  Result := 'tc1:' + EncodeStringBase64(nonce + ct + tag);
+  nonce := RandomBytes(12);
+  Result := 'tc2:' + EncodeStringBase64(nonce + AeadSeal(CamKey, nonce, S, 'tCamKit'));
 end;
 
-function Unprotect(const S: string): string;
+function UnprotectV1(const S: string): string;
 var
   k, raw, nonce, ct, tag: string;
 begin
   Result := '';
-  if not StartsText('tc1:', S) then
-    Exit;   // dạng lạ / bản xuất không mật khẩu → để trống, người dùng nhập lại
   raw := DecodeStringBase64(Copy(S, 5, MaxInt));
   if Length(raw) < 33 then
     Exit;
@@ -681,8 +761,22 @@ begin
   tag := Copy(raw, Length(raw) - 15, 16);
   ct := Copy(raw, 17, Length(raw) - 32);
   if Copy(HexToBytes(Sha256String(k + 'mac' + nonce + ct)), 1, 16) <> tag then
-    Exit;   // máy khác / mất cam.key / tệp bị sửa
+    Exit;
   Result := XorStr(ct, KeyStream(k, nonce, Length(ct)));
+end;
+
+function Unprotect(const S: string): string;
+var
+  raw: string;
+begin
+  Result := '';
+  if StartsText('tc1:', S) then
+    Exit(UnprotectV1(S));
+  if not StartsText('tc2:', S) then
+    Exit;   // dạng lạ / bản xuất không mật khẩu → để trống, người dùng nhập lại
+  raw := DecodeStringBase64(Copy(S, 5, MaxInt));
+  if (Length(raw) < 28) or not AeadOpen(CamKey, Copy(raw, 1, 12), Copy(raw, 13, MaxInt), 'tCamKit', Result) then
+    Result := '';   // máy khác / mất cam.key / tệp bị sửa
 end;
 
 { ───────── danh sách camera ───────── }
@@ -730,6 +824,14 @@ begin
   Result.Onvif := o.Get('onvif', '');
   Result.Group := o.Get('group', '');
   Result.Serial := o.Get('serial', '');
+  Result.Site := o.Get('site', '');
+  if o.Find('alt') is TJSONArray then
+    with TJSONArray(o.Find('alt')) do
+    begin
+      SetLength(Result.Alt, Count);
+      for i := 0 to Count - 1 do
+        Result.Alt[i] := Strings[i];
+    end;
   Result.Chans := o.Get('chans', 0);
   if Result.Chans > MAX_CHANS then
     Result.Chans := MAX_CHANS;
@@ -771,6 +873,14 @@ begin
   if C.Group <> '' then Result.Add('group', C.Group);
   if C.Serial <> '' then Result.Add('serial', C.Serial);
   if C.Chans > 1 then Result.Add('chans', C.Chans);
+  if C.Site <> '' then Result.Add('site', C.Site);
+  if Length(C.Alt) > 0 then
+  begin
+    a := TJSONArray.Create;
+    for i := 0 to High(C.Alt) do
+      a.Add(C.Alt[i]);
+    Result.Add('alt', a);
+  end;
   if Length(C.ChNames) > 0 then
   begin
     a := TJSONArray.Create;
@@ -1186,6 +1296,109 @@ begin
   end
   else
     WriteText(FN, CamsJson(A, False));
+end;
+
+{ ───────── sao lưu bằng mật khẩu ───────── }
+
+procedure ExportBackup(const A: TCameras; const FN, Password: string);
+var
+  o, c: TJSONObject;
+  arr: TJSONArray;
+  salt, nonce, key, plain: string;
+  i: Integer;
+  B: TCameras;
+begin
+  if Length(Password) < 8 then
+    raise Exception.Create(_('Mật khẩu sao lưu cần ít nhất 8 ký tự.'));
+  // bên trong bản sao lưu: mật khẩu camera ở dạng gốc (chỉ mở được bằng mật khẩu sao lưu), không gắn với máy này
+  B := Copy(A);
+  plain := '';
+  o := TJSONObject.Create;
+  try
+    o.Add('app', 'tCamKit');
+    o.Add('version', 1);
+    arr := TJSONArray.Create;
+    for i := 0 to High(B) do
+    begin
+      c := CamToJson(B[i], False);
+      if B[i].Pass <> '' then
+        c.Add('passPlain', B[i].Pass);
+      arr.Add(c);
+    end;
+    o.Add('cameras', arr);
+    plain := o.AsJSON;
+  finally
+    o.Free;
+  end;
+  salt := RandomBytes(16);
+  nonce := RandomBytes(12);
+  key := Pbkdf2Sha256(Password, salt, BACKUP_ITER, 32);
+  o := TJSONObject.Create;
+  try
+    o.Add('app', 'tCamKit');
+    o.Add('kind', 'backup');
+    o.Add('v', 1);
+    o.Add('kdf', 'pbkdf2-sha256');
+    o.Add('iter', BACKUP_ITER);
+    o.Add('aead', 'chacha20-poly1305');
+    o.Add('salt', EncodeStringBase64(salt));
+    o.Add('nonce', EncodeStringBase64(nonce));
+    o.Add('data', EncodeStringBase64(AeadSeal(key, nonce, plain, 'tCamKit-backup')));
+    WriteText(FN, o.FormatJSON);
+  finally
+    o.Free;
+  end;
+end;
+
+function ImportBackup(const FN, Password: string; out A: TCameras; out Err: string): Boolean;
+var
+  d: TJSONData;
+  o, c: TJSONObject;
+  arr: TJSONArray;
+  key, plain: string;
+  i: Integer;
+begin
+  Result := False;
+  A := nil;
+  Err := '';
+  try
+    d := GetJSON(ReadText(FN));
+  except
+    Err := _('Không phải tệp sao lưu tCamKit.');
+    Exit;
+  end;
+  try
+    if not (d is TJSONObject) or (TJSONObject(d).Get('kind', '') <> 'backup') then
+    begin
+      Err := _('Không phải tệp sao lưu tCamKit.');
+      Exit;
+    end;
+    o := TJSONObject(d);
+    key := Pbkdf2Sha256(Password, DecodeStringBase64(o.Get('salt', '')), o.Get('iter', BACKUP_ITER), 32);
+    if not AeadOpen(key, DecodeStringBase64(o.Get('nonce', '')), DecodeStringBase64(o.Get('data', '')), 'tCamKit-backup', plain) then
+    begin
+      Err := _('Sai mật khẩu sao lưu (hoặc tệp đã bị sửa).');
+      Exit;
+    end;
+  finally
+    d.Free;
+  end;
+  d := GetJSON(plain);
+  try
+    arr := TJSONObject(d).Get('cameras', TJSONArray(nil));
+    if arr <> nil then
+      for i := 0 to arr.Count - 1 do
+        if arr[i] is TJSONObject then
+        begin
+          c := TJSONObject(arr[i]);
+          SetLength(A, Length(A) + 1);
+          A[High(A)] := CamFromJson(c);
+          A[High(A)].Pass := c.Get('passPlain', '');
+        end;
+  finally
+    d.Free;
+  end;
+  Result := True;
 end;
 
 { ───────── dung lượng ổ ghi ───────── }

@@ -1,7 +1,8 @@
 { tCamKit – đọc luồng camera bằng ffmpeg (tiến trình riêng, không liên kết thư viện):
   - TCamStream: ffmpeg giải mã luồng (thường là luồng phụ) → MJPEG qua stdout, luồng nền tách từng ảnh JPEG (FFD8…FFD9),
     giữ ảnh mới nhất; mất kết nối thì tự nối lại (chờ 2 → 4 → 8 … 30 giây). Giao diện hỏi Frame / Seq theo bộ đếm giờ.
-  - TCamRecorder: ghi luồng chính ra MP4 cắt đoạn 15 phút (hình chép nguyên – không nén lại, tiếng đổi sang AAC);
+  - TCamRecorder: ghi luồng chính ra MP4 phân mảnh (fMP4 – mất điện chỉ mất vài giây cuối, tệp vẫn mở được) cắt đoạn 15 phút
+    (hình chép nguyên – không nén lại, tiếng đổi sang AAC);
     dừng nhẹ bằng phím q để tệp cuối đóng đúng.
   - Snapshot / OpenFullView (ffplay độ trễ thấp) / ProbeStream (ffprobe: mã hóa, độ phân giải, FPS).
   Không phụ thuộc LCL. }
@@ -12,7 +13,7 @@ unit tcc_stream;
 interface
 
 uses
-  Classes, SysUtils, Process, SyncObjs;
+  Classes, SysUtils, Process, SyncObjs, tcc_cams;
 
 type
   TStreamState = (ssIdle, ssConnecting, ssLive, ssRetry, ssAuth, ssError);
@@ -20,6 +21,10 @@ type
   TCamStream = class(TThread)
   private
     FUrl: string;
+    FUrls, FLabels: TStrArr;   // đường dẫn thử lần lượt (LAN → dự phòng), nhãn loại đường
+    FIdx: Integer;              // đường đang dùng
+    FInfo: string;              // "H.265 · 2560×1440 · 25 fps" của luồng gốc
+    FInfoDone: Boolean;
     FFps, FWidth: Integer;
     FLock: TCriticalSection;
     FFrame: TBytes;
@@ -36,7 +41,13 @@ type
   public
     { Fps ảnh mỗi giây cho lưới (1–10), Width bề rộng ảnh (0 = giữ nguyên) }
     constructor Create(const AUrl: string; AFps, AWidth: Integer);
+    { nhiều đường: thử lần lượt; đường hỏng thì chuyển sang đường kế, hết vòng mới chờ }
+    constructor CreateMulti(const AUrls, ALabels: TStrArr; AFps, AWidth: Integer);
     destructor Destroy; override;
+    { nhãn đường đang dùng (LAN / WAN / VPN) và thông tin luồng gốc }
+    function PathLabel: string;
+    function StreamInfo: string;
+    function PathIndex: Integer;
     procedure Stop;
     { ảnh JPEG mới nhất (rỗng nếu chưa có); Seq tăng mỗi ảnh mới }
     function Frame(out Seq: Integer): TBytes;
@@ -93,7 +104,7 @@ implementation
 
 uses
   {$IFDEF UNIX}BaseUnix,{$ENDIF}
-  Math, StrUtils, fpjson, jsonparser, tcc_sys, tcc_tools, tcc_i18n, tcc_cams;
+  Math, StrUtils, ssockets, fpjson, jsonparser, tcc_sys, tcc_tools, tcc_i18n;
 
 function InputArgs(const Url: string): TStringArray;
 begin
@@ -124,11 +135,45 @@ begin
     Result := Trim(RightStr(Trim(E), 160));
 end;
 
+{ chỉ giữ dòng báo lỗi trong đầu ra ffmpeg (mức info có nhiều dòng thông tin) }
+function ErrLines(const S: string): string;
+var
+  sl: TStringList;
+  i: Integer;
+  l: string;
+begin
+  Result := '';
+  sl := TStringList.Create;
+  try
+    sl.Text := S;
+    for i := 0 to sl.Count - 1 do
+    begin
+      l := LowerCase(sl[i]);
+      if (Pos('error', l) > 0) or (Pos('failed', l) > 0) or (Pos('refused', l) > 0) or (Pos('401', l) > 0) or
+        (Pos('404', l) > 0) or (Pos('timed out', l) > 0) or (Pos('timeout', l) > 0) or (Pos('not found', l) > 0) or
+        (Pos('unauthorized', l) > 0) or (Pos('invalid', l) > 0) or (Pos('unreachable', l) > 0) or (Pos('461', l) > 0) then
+        Result := Result + sl[i] + LineEnding;
+    end;
+  finally
+    sl.Free;
+  end;
+end;
+
 { ───────── TCamStream ───────── }
 
 constructor TCamStream.Create(const AUrl: string; AFps, AWidth: Integer);
 begin
-  FUrl := AUrl;
+  CreateMulti([AUrl], [''], AFps, AWidth);
+end;
+
+constructor TCamStream.CreateMulti(const AUrls, ALabels: TStrArr; AFps, AWidth: Integer);
+begin
+  FUrls := Copy(AUrls);
+  FLabels := Copy(ALabels);
+  SetLength(FLabels, Length(FUrls));
+  FIdx := 0;
+  if Length(FUrls) > 0 then
+    FUrl := FUrls[0];
   FFps := AFps;
   if FFps < 1 then FFps := 1;
   if FFps > 15 then FFps := 15;
@@ -191,6 +236,100 @@ begin
   end;
 end;
 
+function TCamStream.PathLabel: string;
+begin
+  FLock.Enter;
+  try
+    if (FIdx >= 0) and (FIdx <= High(FLabels)) then
+      Result := FLabels[FIdx]
+    else
+      Result := '';
+  finally
+    FLock.Leave;
+  end;
+end;
+
+function TCamStream.PathIndex: Integer;
+begin
+  FLock.Enter;
+  Result := FIdx;
+  FLock.Leave;
+end;
+
+function TCamStream.StreamInfo: string;
+begin
+  FLock.Enter;
+  try
+    Result := FInfo;
+  finally
+    FLock.Leave;
+  end;
+end;
+
+{ host:cổng của đường dẫn có mở không (thử nhanh trước khi gọi ffmpeg – đường chết thì chuyển ngay) }
+function TcpReach(const Url: string; Ms: Integer): Boolean;
+var
+  sch, u, pw, h, path: string;
+  port: Integer;
+  so: TInetSocket;
+begin
+  Result := True;
+  // chỉ RTSP (máy chủ RTSP của camera nhận nhiều kết nối); HTTP để ffmpeg tự báo lỗi
+  if not SplitUrl(Url, sch, u, pw, h, port, path) or (h = '') or (port <= 0) or (sch <> 'rtsp') then
+    Exit;
+  try
+    so := TInetSocket.Create(h, port, Ms);
+    so.Free;
+  except
+    Result := False;
+  end;
+end;
+
+{ "Stream #0:0: Video: hevc (Main), yuvj420p(pc), 2560x1440, 25 fps, …" (phần Input) → "H.265 · 2560×1440 · 25 fps" }
+function ParseInputInfo(const Errs: string): string;
+var
+  p, q, i: Integer;
+  ln, codec, res, fps: string;
+  sl: TStringList;
+begin
+  Result := '';
+  p := Pos('Output #0', Errs);
+  if p > 0 then
+    ln := Copy(Errs, 1, p)
+  else
+    ln := Errs;
+  sl := TStringList.Create;
+  try
+    sl.Text := ln;
+    for i := 0 to sl.Count - 1 do
+      if (Pos('Stream #', sl[i]) > 0) and (Pos('Video:', sl[i]) > 0) then
+      begin
+        ln := sl[i];
+        q := Pos('Video:', ln) + 7;
+        codec := LowerCase(ExtractWord(1, Copy(ln, q, 40), [' ', ',', '(']));
+        if codec = 'hevc' then codec := 'H.265'
+        else if codec = 'h264' then codec := 'H.264'
+        else codec := UpperCase(codec);
+        res := '';
+        fps := '';
+        for q := 1 to WordCount(ln, [' ', ',']) do
+        begin
+          if (res = '') and (Pos('x', ExtractWord(q, ln, [' ', ','])) > 1) and
+            (StrToIntDef(Copy(ExtractWord(q, ln, [' ', ',']), 1, Pos('x', ExtractWord(q, ln, [' ', ','])) - 1), 0) > 15) then
+            res := StringReplace(ExtractWord(q, ln, [' ', ',']), 'x', '×', []);
+          if (ExtractWord(q, ln, [' ', ',']) = 'fps') and (q > 1) then
+            fps := ExtractWord(q - 1, ln, [' ', ',']) + ' fps';
+        end;
+        Result := codec;
+        if res <> '' then Result := Result + ' · ' + res;
+        if fps <> '' then Result := Result + ' · ' + fps;
+        Exit;
+      end;
+  finally
+    sl.Free;
+  end;
+end;
+
 function TCamStream.Frame(out Seq: Integer): TBytes;
 begin
   FLock.Enter;
@@ -242,6 +381,15 @@ begin
     SetState(ssError, _('Chưa có ffmpeg – mở Cài đặt › Công cụ hoặc bấm Xem để tải.'));
     Exit;
   end;
+  FLock.Enter;
+  if (FIdx >= 0) and (FIdx <= High(FUrls)) then
+    FUrl := FUrls[FIdx];
+  FLock.Leave;
+  if not TcpReach(FUrl, 2500) then
+  begin
+    SetState(ssRetry, _('Không kết nối được – camera tắt, sai địa chỉ IP hoặc khác mạng.'));
+    Exit;
+  end;
   vf := 'fps=' + IntToStr(FFps);
   if FWidth > 0 then
     vf := vf + ',scale=' + IntToStr(FWidth) + ':-2';
@@ -249,8 +397,9 @@ begin
   try
     p.Executable := FFmpegExe;
     p.Parameters.Add('-hide_banner');
+    p.Parameters.Add('-nostats');
     p.Parameters.Add('-loglevel');
-    p.Parameters.Add('error');
+    p.Parameters.Add('info');
     p.Parameters.Add('-nostdin');
     a := InputArgs(FUrl);
     for i := 0 to High(a) do
@@ -314,7 +463,14 @@ begin
         if n > 0 then
         begin
           SetString(chunk, PChar(@buf[0]), n);
-          errs := RightStr(errs + chunk, 2000);
+          errs := RightStr(errs + chunk, 6000);
+          if (not FInfoDone) and (Pos('Output #0', errs) > 0) then
+          begin
+            FLock.Enter;
+            FInfo := ParseInputInfo(errs);
+            FLock.Leave;
+            FInfoDone := True;
+          end;
         end;
       end;
       if n = 0 then
@@ -334,6 +490,7 @@ begin
     if p.Running then
       p.Terminate(0);
     Result := got;
+    errs := ErrLines(errs);
     if not FStopFlag then
     begin
       if (Pos('401', errs) > 0) or (Pos('Unauthorized', errs) > 0) then
@@ -351,18 +508,40 @@ end;
 
 procedure TCamStream.Execute;
 var
-  wait, k: Integer;
+  wait, k, tried: Integer;
 begin
   wait := 2;
+  tried := 0;
   while not FStopFlag do
   begin
     SetState(ssConnecting, '');
+    FInfoDone := False;
     if RunOnce then
+    begin
       wait := 2;
+      tried := 0;
+    end
+    else
+      Inc(tried);
     if FStopFlag then
       Break;
     if State = ssError then
       Break;
+    // đường này hỏng → thử ngay đường kế (LAN → DDNS → VPN); hết một vòng mới chờ
+    if (Length(FUrls) > 1) and (State <> ssAuth) and (tried < Length(FUrls)) then
+    begin
+      FLock.Enter;
+      FIdx := (FIdx + 1) mod Length(FUrls);
+      FLock.Leave;
+      Continue;
+    end;
+    tried := 0;
+    if Length(FUrls) > 1 then
+    begin
+      FLock.Enter;
+      FIdx := (FIdx + 1) mod Length(FUrls);
+      FLock.Leave;
+    end;
     // sai mật khẩu: thử lại thưa (tránh camera khoá tài khoản vì đăng nhập sai nhiều lần)
     if State = ssAuth then
       wait := 60;
@@ -419,7 +598,7 @@ begin
     FProc.Parameters.Add(a[i]);
   FProc.Parameters.AddStrings(['-map', '0:v:0', '-map', '0:a:0?', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '64k',
     '-f', 'segment', '-segment_time', '900', '-reset_timestamps', '1', '-strftime', '1',
-    '-segment_format', 'mp4', '-segment_format_options', 'movflags=+faststart',
+    '-segment_format', 'mp4', '-segment_format_options', 'movflags=+frag_keyframe+empty_moov+default_base_moof',
     IncludeTrailingPathDelimiter(Dir) + '%Y-%m-%d_%H-%M-%S.mp4']);
   FProc.Options := [poUsePipes, poNoConsole, poStderrToOutPut];
   try

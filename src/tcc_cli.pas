@@ -15,7 +15,7 @@ implementation
 
 uses
   Classes, SysUtils, Math, StrUtils, DateUtils, tcc_brand, tcc_sys, tcc_i18n, tcc_modes, tcc_cams, tcc_onvif, tcc_stream,
-  tcc_tools, tkit_link, tcc_kitlink;
+  tcc_tools, tkit_link, tcc_kitlink, tcc_crypto;
 
 const
   CMDS: array[0..17] of string = ('--version', '--help', '-h', '--detect', '--capabilities', '--find-app', '--brands',
@@ -34,7 +34,8 @@ begin
   for i := 0 to High(CMDS) do
     if a = CMDS[i] then
       Exit(True);
-  Result := (a = '--record') or (a = '--channels') or (a = '--playback');
+  Result := (a = '--record') or (a = '--channels') or (a = '--playback') or (a = '--backup') or (a = '--restore') or
+    (a = '--selftest-crypto');
 end;
 
 { giá trị của --tên (tìm từ tham số thứ From) }
@@ -69,7 +70,7 @@ begin
   begin
     if StartsStr('--', Arg(i)) then
     begin
-      if (Arg(i) <> '--sub') and (Arg(i) <> '--json') and (Arg(i) <> '--main') and (Arg(i) <> '--save') and (Arg(i) <> '--print-url') then
+      if (Arg(i) <> '--sub') and (Arg(i) <> '--json') and (Arg(i) <> '--main') and (Arg(i) <> '--save') and (Arg(i) <> '--print-url') and (Arg(i) <> '--replace') then
         Inc(i);
     end
     else
@@ -91,9 +92,10 @@ begin
   WriteLn('  tCamKit-cli --brands');   {noi18n}
   WriteLn('  tCamKit-cli --rtsp-url <hãng> <IP> [--user U] [--pass P] [--port N] [--ch N] [--sub]');   {noi18n}
   WriteLn('  tCamKit-cli --list [--json]');   {noi18n}
-  WriteLn('  tCamKit-cli --add <tên> --brand <hãng> --host <IP> [--user U] [--pass P] [--ch N | --chans 16] | --url <rtsp://…>');   {noi18n}
+  WriteLn('  tCamKit-cli --add <tên> --brand <hãng> --host <IP> [--user U] [--pass P] [--ch N | --chans 16] [--site <địa điểm>] [--alt <ddns:cổng,ip-vpn>] | --url <rtsp://…>');   {noi18n}
   WriteLn('  tCamKit-cli --remove <tên | mã>');   {noi18n}
   WriteLn('  tCamKit-cli --import <tệp.tcc|m3u|csv|xml>  ·  --export <tệp.tcc|m3u>');   {noi18n}
+  WriteLn('  tCamKit-cli --backup <tệp.tccbak>  ·  --restore <tệp.tccbak> [--replace]   (mật khẩu: TCC_BACKUP_PASS hoặc nhập)');   {noi18n}
   WriteLn('  tCamKit-cli --scan [--prefix 192.168.1] [--json]');   {noi18n}
   WriteLn('  tCamKit-cli --onvif <IP | http://…/onvif/device_service> [--user U] [--pass P]');   {noi18n}
   WriteLn('  tCamKit-cli --channels <tên đầu ghi> [--max 16] [--save]');   {noi18n}
@@ -213,6 +215,7 @@ function CmdAdd: Integer;
 var
   a: TCameras;
   c: TCamera;
+  i: Integer;
 begin
   c := Default(TCamera);
   c.Id := NewCamId;
@@ -224,6 +227,12 @@ begin
   c.Pass := Opt('--pass', '');
   c.Ch := StrToIntDef(Opt('--ch', '1'), 1);
   c.Chans := Min(MAX_CHANS, StrToIntDef(Opt('--chans', '0'), 0));
+  c.Site := Opt('--site', '');
+  for i := 1 to WordCount(Opt('--alt', ''), [',', ';', ' ']) do
+  begin
+    SetLength(c.Alt, Length(c.Alt) + 1);
+    c.Alt[High(c.Alt)] := ExtractWord(i, Opt('--alt', ''), [',', ';', ' ']);
+  end;
   if (c.Name = '') or (BrandIndex(c.Brand) < 0) or ((c.Url = '') and (c.Host = '')) then
   begin
     WriteLn(StdErr, _('Cần tên, --brand và --host (hoặc --url).'));
@@ -428,6 +437,8 @@ end;
 function CmdChannels: Integer;
 var
   a: TCameras;
+  names: TStrArr;
+  src, err: string;
   i, k, mx, prog, last: Integer;
   cancel: Boolean;
   f: TChanFound;
@@ -443,6 +454,29 @@ begin
     WriteLn(StdErr, _('Không có camera này.'));
     Exit(2);
   end;
+  // 1. API của đầu ghi (ISAPI / CGI / ONVIF): nhanh, có tên kênh
+  if ApiChannels(a[k], names, src, err) then
+  begin
+    for i := 0 to High(names) do
+      WriteLn(Format(_('Kênh %d'), [i + 1]), #9, names[i]);
+    WriteLn(StdErr, Format(_('%d kênh (theo %s).'), [Length(names), src]));
+    if Flag('--save') then
+    begin
+      if Length(names) > 1 then
+        a[k].Chans := Length(names)
+      else
+        a[k].Chans := 0;
+      for i := 0 to High(names) do
+        if (names[i] <> '') and (ChanName(a[k], i + 1) = Format(_('Kênh %d'), [i + 1])) then
+          SetChanName(a[k], i + 1, names[i]);
+      SaveCams(a);
+      WriteLn(Format(_('Đã lưu: %d kênh.'), [Length(names)]));
+    end;
+    Exit(0);
+  end;
+  if err <> '' then
+    WriteLn(StdErr, err);
+  // 2. thử luồng từng kênh
   mx := Max(1, Min(MAX_CHANS, StrToIntDef(Opt('--max', '16'), 16)));
   u := TCliUrl.Create;
   try
@@ -527,6 +561,64 @@ begin
     Exit(1);
   end;
   WriteLn(Pos1(2));
+  Result := 0;
+end;
+
+{ mật khẩu sao lưu: --password, biến môi trường TCC_BACKUP_PASS, không thì đọc một dòng từ đầu vào chuẩn
+  (nên dùng biến môi trường / nhập – tham số dòng lệnh hiện trong danh sách tiến trình) }
+function BackupPassword: string;
+begin
+  Result := Opt('--password', GetEnvironmentVariable('TCC_BACKUP_PASS'));
+  if Result = '' then
+  begin
+    Write(StdErr, _('Mật khẩu sao lưu: '));
+    ReadLn(Result);
+  end;
+end;
+
+function CmdBackup: Integer;
+begin
+  if Pos1(1) = '' then
+    Exit(2);
+  try
+    ExportBackup(LoadCamsCli, Pos1(1), BackupPassword);
+  except
+    on E: Exception do
+    begin
+      WriteLn(StdErr, E.Message);
+      Exit(1);
+    end;
+  end;
+  WriteLn(Pos1(1));
+  Result := 0;
+end;
+
+function CmdRestore: Integer;
+var
+  a, b: TCameras;
+  err: string;
+  i: Integer;
+begin
+  if not FileExists(Pos1(1)) then
+    Exit(2);
+  if not ImportBackup(Pos1(1), BackupPassword, b, err) then
+  begin
+    WriteLn(StdErr, err);
+    Exit(1);
+  end;
+  if Flag('--replace') then
+    a := nil
+  else
+    a := LoadCamsCli;
+  for i := 0 to High(b) do
+  begin
+    if CamIndexOf(a, b[i].Id) >= 0 then
+      Continue;   // đã có (cùng mã) – giữ bản trên máy
+    SetLength(a, Length(a) + 1);
+    a[High(a)] := b[i];
+  end;
+  SaveCams(a);
+  WriteLn(Format(_('Đã khôi phục %d camera.'), [Length(b)]));
   Result := 0;
 end;
 
@@ -636,6 +728,18 @@ begin
   else if a = '--record' then Result := CmdRecord
   else if a = '--storage' then Result := CmdStorage
   else if a = '--channels' then Result := CmdChannels
+  else if a = '--backup' then Result := CmdBackup
+  else if a = '--restore' then Result := CmdRestore
+  else if a = '--selftest-crypto' then
+  begin
+    if SelfTest = '' then
+      WriteLn('crypto OK')   {noi18n}
+    else
+    begin
+      WriteLn(StdErr, 'crypto FAIL: ', SelfTest);   {noi18n}
+      Result := 1;
+    end;
+  end
   else if a = '--playback' then Result := CmdPlayback
   else
   begin

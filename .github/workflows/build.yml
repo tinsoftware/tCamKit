@@ -190,7 +190,7 @@ jobs:
           ./bin/tCamKit-cli --list | grep -q $'Cổng chính\tDahua'
           # cả danh sách là dữ liệu cá nhân: tệp chỉ có khối mã hóa – không lộ tên, địa chỉ, sê-ri, mật khẩu gốc
           ! grep -q -e 'QUJDREVGR0g' -e 'Kho A' -e '192.168.1.64' -e '1A2B3C4PAZ00000' out/data/cameras.json
-          grep -q '"enc" : "tc1:' out/data/cameras.json
+          grep -q '"enc" : "tc2:' out/data/cameras.json
           # mật khẩu: mã hóa tc1:, không lộ chữ thường, đọc lại được; tệp quyền 600
           ./bin/tCamKit-cli --add 'Phòng khách' --brand tapo --host 192.168.1.20 --user cam --pass 'Bí mật!'
           ! grep -q -e 'Bí mật' -e 'Phòng khách' out/data/cameras.json
@@ -216,6 +216,24 @@ jobs:
             'rtsp://admin:***@10.0.0.5/cam/playback?channel=2&subtype=0&starttime=2026_01_31_08_30_15&endtime=2026_01_31_08_35_15'
           set +e; ./bin/tCamKit-cli --playback 'Phòng khách' --from '2026-01-31 08:30' --print-url x.mp4; rc=$?; set -e; test "$rc" != 0   # Tapo: không hỗ trợ
           ./bin/tCamKit-cli --remove 'Đầu ghi xưởng' && ./bin/tCamKit-cli --remove 'NVR Dahua'
+          # 0.2: mã hóa chuẩn (vector RFC 8439), sao lưu bằng mật khẩu sang "máy khác", địa điểm + địa chỉ dự phòng, dò kênh qua ISAPI / CGI
+          ./bin/tCamKit-cli --selftest-crypto
+          grep -q '"enc" : "tc2:' out/data/cameras.json
+          TCC_BACKUP_PASS='mat-khau-sao-luu' ./bin/tCamKit-cli --backup out/x.tccbak
+          ! grep -q -e 'Cổng chính' -e 'Bí mật' out/x.tccbak
+          mkdir -p out/data2
+          echo 'sai-mat-khau' | TCC_DATA=$PWD/out/data2 ./bin/tCamKit-cli --restore out/x.tccbak && exit 1 || true
+          TCC_BACKUP_PASS='mat-khau-sao-luu' TCC_DATA=$PWD/out/data2 ./bin/tCamKit-cli --restore out/x.tccbak
+          TCC_DATA=$PWD/out/data2 ./bin/tCamKit-cli --list | grep -q 'Cổng chính'
+          python3 -c "from cryptography.hazmat.primitives.ciphers.aead import ChaCha20Poly1305" 2>/dev/null && echo 'python cryptography có sẵn' || true
+          mkdir -p out/api/ISAPI/ContentMgmt/InputProxy
+          printf '%s' '<InputProxyChannelList><InputProxyChannel><id>1</id><name>Cổng trước</name></InputProxyChannel><InputProxyChannel><id>3</id><name>Kho &amp; bãi</name></InputProxyChannel></InputProxyChannelList>' > out/api/ISAPI/ContentMgmt/InputProxy/channels
+          (cd out/api && timeout 60 python3 -m http.server 8611 --bind 127.0.0.1 >/dev/null 2>&1 &) ; sleep 1
+          ./bin/tCamKit-cli --add HikNVR --brand hikvision --host 127.0.0.1:8611 --pass x --site 'Kho Bình Dương' --alt 'kho.ddns.net:5541,100.101.1.7' >/dev/null
+          ./bin/tCamKit-cli --channels HikNVR --save | tee out/ch.txt
+          grep -q $'Kênh 3\tKho & bãi' out/ch.txt
+          ./bin/tCamKit-cli --list | grep -q $'HikNVR\t.*\t3 kênh'
+          ./bin/tCamKit-cli --remove HikNVR
           # .tcc do công cụ khác ghi (ký tự có dấu dạng \uXXXX, emoji) – fpjson 3.2.2 giải sai nếu không tự đổi trước
           printf '%s' '{"cameras":[{"name":"\ud83d\udcf7 C\u1ed5ng tr\u01b0\u1edbc","url":"rtsp://1.2.3.4/s"}]}' > out/mau/u.tcc
           ./bin/tCamKit-cli --import out/mau/u.tcc

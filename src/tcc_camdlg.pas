@@ -12,12 +12,13 @@ uses
   tcc_ui, tcc_field, tcc_combo, tcc_cams;
 
 { True nếu người dùng bấm Lưu; C đã cập nhật }
-function EditCamera(AOwner: TComponent; var C: TCamera; IsNew: Boolean): Boolean;
+{ Sites: địa điểm đã có (gợi ý trong ô Địa điểm) }
+function EditCamera(AOwner: TComponent; var C: TCamera; IsNew: Boolean; const Sites: TStrArr = nil): Boolean;
 
 implementation
 
 uses
-  tcc_brand, tcc_i18n, tcc_stream, tcc_onvif;
+  StrUtils, tcc_brand, tcc_i18n, tcc_stream, tcc_onvif;
 
 type
   TProbeThread = class(TThread)
@@ -32,6 +33,8 @@ type
     MaxCh, Prog: Integer;
     Cancel: Boolean;
     Found: TChanFound;
+    ApiNames: TStrArr;
+    ApiSrc: string;
     function UrlOf(Ch: Integer): string;
   protected
     procedure Execute; override;
@@ -42,7 +45,8 @@ type
     FCam: TCamera;
     FHd: TTccHeader;
     FFoot, FBody: TPanel;
-    EName, EHost, EPort, ECh, EChans, EUser, EPass, EUrl, EUrlSub: TEdit;
+    EName, EHost, EPort, ECh, EChans, EUser, EPass, EUrl, EUrlSub, EAlt: TEdit;
+    CSite: TTccCombo;
     CBrand: TTccCombo;
     LNote, LUrl, LTest, LUrlCap, LUrlSubCap: TLabel;
     BTest, BOnvif, BDetect, BSave, BCancel: TTccButton;
@@ -64,7 +68,7 @@ type
     procedure ReadBack;
     function ManualUrl: Boolean;
   public
-    constructor CreateDlg(AOwner: TComponent; const C: TCamera; IsNew: Boolean);
+    constructor CreateDlg(AOwner: TComponent; const C: TCamera; IsNew: Boolean; const Sites: TStrArr);
     destructor Destroy; override;
     property Cam: TCamera read FCam;
   end;
@@ -80,7 +84,13 @@ var
 begin
   try
     if MaxCh > 0 then
-      Found := DetectChannels(@UrlOf, MaxCh, Prog, Cancel)
+    begin
+      if not ApiChannels(Cam, ApiNames, ApiSrc, e) then
+      begin
+        ApiNames := nil;
+        Found := DetectChannels(@UrlOf, MaxCh, Prog, Cancel);
+      end;
+    end
     else if XAddr <> '' then
     begin
       if not OnvifStreams(XAddr, User, Pass, Streams, e) then
@@ -110,7 +120,7 @@ begin
   Result.SetBounds(X, Y, W, S(20));
 end;
 
-constructor TCamDlg.CreateDlg(AOwner: TComponent; const C: TCamera; IsNew: Boolean);
+constructor TCamDlg.CreateDlg(AOwner: TComponent; const C: TCamera; IsNew: Boolean; const Sites: TStrArr);
 var
   i, w, x2, half: Integer;
   ln: TPanel;
@@ -128,7 +138,7 @@ begin
   Font.Size := FS(9);
   Color := clWhite;
   ClientWidth := Min(S(720), Screen.WorkAreaWidth - S(40));
-  ClientHeight := Min(S(680), Screen.WorkAreaHeight - S(60));
+  ClientHeight := Min(S(746), Screen.WorkAreaHeight - S(60));
   KeyPreview := True;
 
   FHd := TTccHeader.Create(Self);
@@ -175,6 +185,17 @@ begin
   for i := 0 to High(BRANDS) do
     CBrand.Items.Add(BrandName(BRANDS[i].Key));
   CBrand.DropDownCount := 18;
+  FY := FY + S(66);
+  MakeLabel(Self, FBody, _('Địa điểm (cửa hàng, chi nhánh, nhà…)'), S(24), FY, half, ClrText);
+  CSite := TTccCombo.Create(Self);
+  CSite.Parent := FBody;
+  CSite.Style := csDropDown;
+  CSite.SetBounds(S(24), FY + S(22), half, S(34));
+  for i := 0 to High(Sites) do
+    CSite.Items.Add(Sites[i]);
+  EAlt := Field(_('Địa chỉ dự phòng: DDNS, IP VPN (cách nhau dấu phẩy)'), x2, half, FY);
+  EAlt.Hint := _('VD: cuahang.ddns.net:5541, 100.101.12.7 – app thử địa chỉ chính trước, không được thì tự chuyển sang địa chỉ kế.');
+  EAlt.ShowHint := True;
   FY := FY + S(66);
   EHost := Field(_('Địa chỉ IP / tên miền'), S(24), half, FY);
   EPort := Field(_('Cổng RTSP'), x2, (half - S(24)) div 3, FY);
@@ -254,6 +275,10 @@ begin
 
   // giá trị
   EName.Text := C.Name;
+  CSite.Text := C.Site;
+  EAlt.Text := '';
+  for i := 0 to High(C.Alt) do
+    EAlt.Text := EAlt.Text + IfThen(i > 0, ', ', '') + C.Alt[i];
   i := BrandIndex(C.Brand);
   if i < 0 then
     i := BrandIndex('custom');
@@ -324,8 +349,17 @@ begin
 end;
 
 procedure TCamDlg.ReadBack;
+var
+  i: Integer;
 begin
   FCam.Name := Trim(EName.Text);
+  FCam.Site := Trim(CSite.Text);
+  FCam.Alt := nil;
+  for i := 1 to WordCount(EAlt.Text, [',', ';', ' ']) do
+  begin
+    SetLength(FCam.Alt, Length(FCam.Alt) + 1);
+    FCam.Alt[High(FCam.Alt)] := ExtractWord(i, EAlt.Text, [',', ';', ' ']);
+  end;
   if CBrand.ItemIndex >= 0 then
     FCam.Brand := BRANDS[CBrand.ItemIndex].Key;
   FCam.Host := Trim(EHost.Text);
@@ -452,7 +486,17 @@ begin
   t.WaitFor;
   FThread := nil;
   try
-    if t.MaxCh > 0 then
+    if (t.MaxCh > 0) and (Length(t.ApiNames) > 0) then
+    begin
+      EChans.Text := IntToStr(Length(t.ApiNames));
+      for i := 0 to High(t.ApiNames) do
+        if (t.ApiNames[i] <> '') and (ChanName(FCam, i + 1) = Format(_('Kênh %d'), [i + 1])) then
+          SetChanName(FCam, i + 1, t.ApiNames[i]);
+      LTest.Font.Color := ClrOk;
+      LTest.Caption := Format(_('Đầu ghi có %d kênh (đọc qua %s), đã lấy tên kênh.'), [Length(t.ApiNames), t.ApiSrc]);
+      Changed(nil);
+    end
+    else if t.MaxCh > 0 then
     begin
       last := 0;
       n := 0;
@@ -533,11 +577,11 @@ begin
   ModalResult := mrCancel;
 end;
 
-function EditCamera(AOwner: TComponent; var C: TCamera; IsNew: Boolean): Boolean;
+function EditCamera(AOwner: TComponent; var C: TCamera; IsNew: Boolean; const Sites: TStrArr): Boolean;
 var
   d: TCamDlg;
 begin
-  d := TCamDlg.CreateDlg(AOwner, C, IsNew);
+  d := TCamDlg.CreateDlg(AOwner, C, IsNew, Sites);
   try
     Result := d.ShowModal = mrOk;
     if Result then

@@ -67,6 +67,17 @@ có sẵn đường dẫn: **Tự nhập đường dẫn**.
 **Xem lại trên đầu ghi…** · **Tải đoạn ghi về máy…** (MP4) · Mở thư mục ghi · **Thông tin luồng** (mã hóa, độ phân giải, FPS) · Kết nối lại ·
 Đổi tên kênh · Ẩn kênh khỏi lưới · Sao chép đường dẫn (không mật khẩu) · Sửa thiết bị · Mở trang quản trị.
 
+**Nhiều địa điểm, nhiều đường kết nối (từ 0.2):**
+- **Địa điểm** (cửa hàng, chi nhánh, nhà…): đặt trong hộp thoại thiết bị; cây hiện *Địa điểm › Đầu ghi › Kênh*. Bấm một địa điểm để xem mọi kênh
+  của nơi đó; kéo thả thiết bị lên địa điểm khác để chuyển; chuột phải địa điểm › Đổi tên.
+- **Địa chỉ dự phòng**: thêm tên miền DDNS (kèm cổng RTSP đã mở, VD `cuahang.ddns.net:5541`) và / hoặc IP VPN (Tailscale `100.x.x.x`).
+  App thử địa chỉ chính trước, không kết nối được thì **tự chuyển** sang địa chỉ kế. Góc dưới mỗi ô ghi đường đang dùng và thông tin luồng gốc:
+  `LAN / WAN / VPN · Chính / Phụ · H.265 · 2560×1440 · 25 fps`.
+- **Dò kênh** đọc thẳng số kênh và **tên kênh** từ đầu ghi (Hikvision ISAPI, Dahua / KBVision CGI, ONVIF); thiết bị không trả lời thì thử luồng từng kênh.
+- **Sao lưu có mật khẩu** (Xuất danh sách › *.tccbak*): mang danh sách (kèm mật khẩu camera) sang máy khác – tệp mã hóa ChaCha20-Poly1305 bằng
+  mật khẩu bạn đặt; máy mới: Nhập danh sách › chọn tệp › nhập mật khẩu. Quên mật khẩu sao lưu thì không mở được.
+- **Ghi hình chống mất điện**: tệp MP4 phân mảnh – mất điện / tắt máy đột ngột chỉ mất vài giây cuối, tệp vẫn xem được.
+
 - Lưới nhiều ô dùng **luồng phụ** (nhẹ); 1 ô / phóng to / bật *Luồng chính* dùng **luồng chính** (nét). Đổi lưới hay trang không ngắt các kênh đang xem.
 - Mất kết nối: ô báo lý do (sai mật khẩu, sai đường dẫn, camera tắt…) và **tự nối lại**. Sai mật khẩu thì 60 giây mới thử lại –
   tránh camera khoá tài khoản.
@@ -126,7 +137,8 @@ tScan **chỉ đọc**: không thử mật khẩu, không đổi cấu hình thi
 |---|---|
 | `--brands` | danh sách hãng và mẫu đường dẫn |
 | `--rtsp-url <hãng> <IP> [--user U] [--pass P] [--port N] [--ch N] [--sub]` | in đường dẫn RTSP |
-| `--list [--json]` · `--add <tên> --brand <hãng> --host <IP> [--chans 16] …` · `--remove <tên>` | quản lý danh sách camera |
+| `--list [--json]` · `--add <tên> --brand <hãng> --host <IP> [--chans 16] [--site <địa điểm>] [--alt <ddns:cổng,ip-vpn>] …` · `--remove <tên>` | quản lý danh sách camera |
+| `--backup <tệp.tccbak>` · `--restore <tệp.tccbak> [--replace]` | sao lưu / khôi phục có mật khẩu (biến `TCC_BACKUP_PASS` hoặc nhập) |
 | `--import <tệp>` · `--export <tệp.tcc\|m3u>` | nhập (.tcc, .m3u, .csv, .xml SmartPSS / DSS) / xuất (không mật khẩu) |
 | `--scan [--prefix 192.168.1] [--json]` | dò camera trong mạng |
 | `--onvif <IP> [--user U] [--pass P]` | hỏi camera ONVIF: hãng, model, đường dẫn luồng |

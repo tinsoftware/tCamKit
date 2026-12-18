@@ -103,7 +103,13 @@ footer{margin-top:48px;padding-top:14px;border-top:1px solid var(--line);color:v
 <tr><td>Xem lại trên đầu ghi</td><td><strong>Xem lại</strong> – nhập thời điểm (giờ của đầu ghi) và số phút; Hikvision, Ezviz, Dahua, Imou, KBVision, Uniview</td></tr>
 </tbody></table></div>
 <p><strong>Chuột phải một ô:</strong> Toàn màn hình · Phóng to / Thu về lưới · <strong>Luồng chính (nét)</strong> cho riêng ô đó · Chụp ảnh · Ghi hình / Dừng ghi · <strong>Xem lại trên đầu ghi…</strong> · <strong>Tải đoạn ghi về máy…</strong> (MP4) · Mở thư mục ghi · <strong>Thông tin luồng</strong> (mã hóa, độ phân giải, FPS) · Kết nối lại · Đổi tên kênh · Ẩn kênh khỏi lưới · Sao chép đường dẫn (không mật khẩu) · Sửa thiết bị · Mở trang quản trị.</p>
+<p><strong>Nhiều địa điểm, nhiều đường kết nối (từ 0.2):</strong></p>
 <ul>
+<li><strong>Địa điểm</strong> (cửa hàng, chi nhánh, nhà…): đặt trong hộp thoại thiết bị; cây hiện <em>Địa điểm › Đầu ghi › Kênh</em>. Bấm một địa điểm để xem mọi kênh của nơi đó; kéo thả thiết bị lên địa điểm khác để chuyển; chuột phải địa điểm › Đổi tên.</li>
+<li><strong>Địa chỉ dự phòng</strong>: thêm tên miền DDNS (kèm cổng RTSP đã mở, VD <code>cuahang.ddns.net:5541</code>) và / hoặc IP VPN (Tailscale <code>100.x.x.x</code>). App thử địa chỉ chính trước, không kết nối được thì <strong>tự chuyển</strong> sang địa chỉ kế. Góc dưới mỗi ô ghi đường đang dùng và thông tin luồng gốc: <code>LAN / WAN / VPN · Chính / Phụ · H.265 · 2560×1440 · 25 fps</code>.</li>
+<li><strong>Dò kênh</strong> đọc thẳng số kênh và <strong>tên kênh</strong> từ đầu ghi (Hikvision ISAPI, Dahua / KBVision CGI, ONVIF); thiết bị không trả lời thì thử luồng từng kênh.</li>
+<li><strong>Sao lưu có mật khẩu</strong> (Xuất danh sách › <em>.tccbak</em>): mang danh sách (kèm mật khẩu camera) sang máy khác – tệp mã hóa ChaCha20-Poly1305 bằng mật khẩu bạn đặt; máy mới: Nhập danh sách › chọn tệp › nhập mật khẩu. Quên mật khẩu sao lưu thì không mở được.</li>
+<li><strong>Ghi hình chống mất điện</strong>: tệp MP4 phân mảnh – mất điện / tắt máy đột ngột chỉ mất vài giây cuối, tệp vẫn xem được.</li>
 <li>Lưới nhiều ô dùng <strong>luồng phụ</strong> (nhẹ); 1 ô / phóng to / bật <em>Luồng chính</em> dùng <strong>luồng chính</strong> (nét). Đổi lưới hay trang không ngắt các kênh đang xem.</li>
 <li>Mất kết nối: ô báo lý do (sai mật khẩu, sai đường dẫn, camera tắt…) và <strong>tự nối lại</strong>. Sai mật khẩu thì 60 giây mới thử lại – tránh camera khoá tài khoản.</li>
 <li><strong>Thông tin camera là dữ liệu cá nhân:</strong> cả danh sách (tên, địa chỉ, tài khoản, mật khẩu) được <strong>mã hóa theo cách riêng của tCamKit</strong> (khoá gắn với bản cài và máy này) – không tệp nào lưu chữ thường; chép sang máy khác thì không đọc được, app giữ lại tệp cũ và nhắc thêm lại.</li>
@@ -143,7 +149,8 @@ footer{margin-top:48px;padding-top:14px;border-top:1px solid var(--line);color:v
 <div class="tbl"><table><thead><tr><th>Lệnh</th><th>Việc</th></tr></thead><tbody>
 <tr><td><code>--brands</code></td><td>danh sách hãng và mẫu đường dẫn</td></tr>
 <tr><td><code>--rtsp-url &lt;hãng&gt; &lt;IP&gt; [--user U] [--pass P] [--port N] [--ch N] [--sub]</code></td><td>in đường dẫn RTSP</td></tr>
-<tr><td><code>--list [--json]</code> · <code>--add &lt;tên&gt; --brand &lt;hãng&gt; --host &lt;IP&gt; [--chans 16] …</code> · <code>--remove &lt;tên&gt;</code></td><td>quản lý danh sách camera</td></tr>
+<tr><td><code>--list [--json]</code> · <code>--add &lt;tên&gt; --brand &lt;hãng&gt; --host &lt;IP&gt; [--chans 16] [--site &lt;địa điểm&gt;] [--alt &lt;ddns:cổng,ip-vpn&gt;] …</code> · <code>--remove &lt;tên&gt;</code></td><td>quản lý danh sách camera</td></tr>
+<tr><td><code>--backup &lt;tệp.tccbak&gt;</code> · <code>--restore &lt;tệp.tccbak&gt; [--replace]</code></td><td>sao lưu / khôi phục có mật khẩu (biến <code>TCC_BACKUP_PASS</code> hoặc nhập)</td></tr>
 <tr><td><code>--import &lt;tệp&gt;</code> · <code>--export &lt;tệp.tcc\|m3u&gt;</code></td><td>nhập (.tcc, .m3u, .csv, .xml SmartPSS / DSS) / xuất (không mật khẩu)</td></tr>
 <tr><td><code>--scan [--prefix 192.168.1] [--json]</code></td><td>dò camera trong mạng</td></tr>
 <tr><td><code>--onvif &lt;IP&gt; [--user U] [--pass P]</code></td><td>hỏi camera ONVIF: hãng, model, đường dẫn luồng</td></tr>
