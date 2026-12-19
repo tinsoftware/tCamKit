@@ -19,6 +19,9 @@ procedure SetCfgZoom(V: Integer);
 { ô giới thiệu app ở thanh trạng thái }
 function CfgPromoHidden: Boolean;
 procedure SetCfgPromoHidden(V: Boolean);
+{ tScan: đã xem hướng dẫn tường lửa (không hiện lại trước mỗi lần dò) }
+function CfgFwHintDone: Boolean;
+procedure SetCfgFwHintDone(V: Boolean);
 
 const
   SP_GENERAL = 0;
@@ -112,6 +115,16 @@ end;
 procedure SetCfgPromoHidden(V: Boolean);
 begin
   WriteS('promoHidden', IfThen(V, '1', '0'));
+end;
+
+function CfgFwHintDone: Boolean;
+begin
+  Result := ReadS('fwHintDone', '0') = '1';
+end;
+
+procedure SetCfgFwHintDone(V: Boolean);
+begin
+  WriteS('fwHintDone', IfThen(V, '1', '0'));
 end;
 
 { ───────── đo chữ (nhãn chưa hiện thì AutoSize chưa tính được – tGKIT mục 7) ───────── }

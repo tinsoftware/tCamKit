@@ -49,6 +49,8 @@ function WsDiscover(TimeoutMs: Integer): TFoundDevices;
 function PortScan(const Prefix: string; TimeoutMs: Integer; var Cancel: Boolean; var Progress: Integer): TFoundDevices;
 { gộp: WS-Discovery + quét cổng dải của máy này (Prefix '' = tự lấy) }
 function DiscoverAll(const Prefix: string; var Cancel: Boolean; var Progress: Integer): TFoundDevices;
+{ Windows: có card mạng đang được đặt là "Công cộng" (Public) – tường lửa chặn trả lời của camera hơn; nơi khác: False }
+function WinPublicNetwork: Boolean;
 { cổng P có trong danh sách cổng mở không }
 function HasPort(const D: TFoundDevice; P: Integer): Boolean;
 function PortsText(const D: TFoundDevice): string;
@@ -839,6 +841,20 @@ begin
     d.Via := 'DHIP';   {noi18n}
     AddFound(Result, d);
   end;
+end;
+
+function WinPublicNetwork: Boolean;
+{$IFDEF WINDOWS}
+var
+  o: string;
+{$ENDIF}
+begin
+  Result := False;
+  {$IFDEF WINDOWS}
+  if RunCapture('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+    '(Get-NetConnectionProfile).NetworkCategory'], o, 8000) = 0 then   {noi18n}
+    Result := Pos('Public', o) > 0;
+  {$ENDIF}
 end;
 
 function DiscoverAll(const Prefix: string; var Cancel: Boolean; var Progress: Integer): TFoundDevices;

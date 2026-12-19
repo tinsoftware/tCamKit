@@ -105,7 +105,7 @@ msgstr "Detect channels"
 msgid "Thử từng kênh của đầu ghi (tối đa 32) để biết kênh nào có hình"
 msgstr "Try each NVR channel (up to 32) to see which ones have video"
 
-#: src/tcc_camdlg.pas:257 src/tcc_live.pas:2276 src/tcc_ui.pas:165
+#: src/tcc_camdlg.pas:257 src/tcc_live.pas:2276 src/tcc_scan.pas:195 src/tcc_ui.pas:165
 msgid "Hủy"
 msgstr "Cancel"
 
@@ -313,7 +313,7 @@ msgstr "Added %d cameras."
 msgid "%d camera cần nhập lại mật khẩu (tệp gốc không mang mật khẩu đọc được)."
 msgstr "%d cameras need their password re-entered (the source file has no readable passwords)."
 
-#: src/tcc_cli.pas:333 src/tcc_scan.pas:197
+#: src/tcc_cli.pas:333 src/tcc_scan.pas:394
 msgid "chưa kích hoạt"
 msgstr "not activated"
 
@@ -893,7 +893,7 @@ msgstr "Reconnect"
 msgid "Sửa…"
 msgstr "Edit…"
 
-#: src/tcc_live.pas:1115 src/tcc_live.pas:2067 src/tcc_scan.pas:61
+#: src/tcc_live.pas:1115 src/tcc_live.pas:2067 src/tcc_scan.pas:235
 msgid "Mở trang quản trị"
 msgstr "Open web admin"
 
@@ -1137,11 +1137,11 @@ msgstr "Detecting channels of %s"
 msgid "Đang ghi hình %d camera – vẫn ghi tiếp khi rời màn hình này. Tiếp tục?"
 msgstr "Recording %d cameras – recording continues after leaving this screen. Continue?"
 
-#: src/tcc_main.pas:630 src/tcc_settings.pas:338
+#: src/tcc_main.pas:630 src/tcc_settings.pas:351
 msgid "Cỡ chữ & giao diện"
 msgstr "Text & UI size"
 
-#: src/tcc_main.pas:631 src/tcc_settings.pas:839
+#: src/tcc_main.pas:631 src/tcc_settings.pas:852
 msgid "Hướng dẫn sử dụng (F1)"
 msgstr "User guide (F1)"
 
@@ -1153,7 +1153,7 @@ msgstr "About, check for updates, shortcuts"
 msgid "Cài đặt (Ctrl+,)"
 msgstr "Settings (Ctrl+,)"
 
-#: src/tcc_main.pas:643 src/tcc_settings.pas:330
+#: src/tcc_main.pas:643 src/tcc_settings.pas:343
 msgid "Theo hệ thống"
 msgstr "System default"
 
@@ -1205,7 +1205,7 @@ msgstr "Unrecognized file type: %s"
 msgid "Đã mở bằng %s. Các file không hợp chế độ này được bỏ qua:"
 msgstr "Opened in %s. Files that do not fit this mode were skipped:"
 
-#: src/tcc_main.pas:1218 src/tcc_settings.pas:579
+#: src/tcc_main.pas:1218 src/tcc_settings.pas:592
 msgid "Mở lại tCamKit ngay để áp dụng?"
 msgstr "Restart tCamKit now to apply?"
 
@@ -1293,43 +1293,43 @@ msgstr "Recordings and snapshots by camera and date. Open NVR exports, trim clip
 msgid "Tạo đường dẫn RTSP theo hãng, kiểm tra luồng (độ phân giải, mã hóa, FPS), tính dung lượng ổ cứng ghi hình."
 msgstr "Build RTSP URLs by brand, check streams (resolution, codec, FPS), calculate recording storage."
 
-#: src/tcc_onvif.pas:976
+#: src/tcc_onvif.pas:992
 msgid "Không kết nối được dịch vụ ONVIF"
 msgstr "Cannot reach the ONVIF service"
 
-#: src/tcc_onvif.pas:981
+#: src/tcc_onvif.pas:997
 msgid "Sai tài khoản hoặc mật khẩu (hoặc giờ trên camera lệch quá nhiều)."
 msgstr "Wrong username or password (or the camera clock is too far off)."
 
-#: src/tcc_onvif.pas:1057
+#: src/tcc_onvif.pas:1073
 msgid "Chưa có địa chỉ IP."
 msgstr "No IP address yet."
 
-#: src/tcc_onvif.pas:1095 src/tcc_onvif.pas:1128 src/tcc_stream.pas:126
+#: src/tcc_onvif.pas:1111 src/tcc_onvif.pas:1144 src/tcc_stream.pas:126
 msgid "Sai tài khoản hoặc mật khẩu."
 msgstr "Wrong username or password."
 
-#: src/tcc_onvif.pas:1175
+#: src/tcc_onvif.pas:1191
 msgid "Thiết bị không trả lời API (ISAPI / CGI / ONVIF) – dùng cách thử từng kênh."
 msgstr "The device did not answer the API (ISAPI / CGI / ONVIF) – trying each channel instead."
 
-#: src/tcc_onvif.pas:1215
+#: src/tcc_onvif.pas:1231
 msgid "Thiết bị không có PTZ qua ONVIF (camera cố định, hoặc chưa bật ONVIF)."
 msgstr "The device has no PTZ over ONVIF (fixed camera, or ONVIF not enabled)."
 
-#: src/tcc_onvif.pas:1250
+#: src/tcc_onvif.pas:1266
 msgid "Camera không trả về profile ONVIF."
 msgstr "The camera returned no ONVIF profile."
 
-#: src/tcc_onvif.pas:1345
+#: src/tcc_onvif.pas:1361
 msgid "Sai tài khoản"
 msgstr "Wrong username"
 
-#: src/tcc_onvif.pas:1394
+#: src/tcc_onvif.pas:1410
 msgid "Camera không trả về đường dẫn luồng."
 msgstr "The camera returned no stream URL."
 
-#: src/tcc_overview.pas:126 src/tcc_proform.pas:142 src/tcc_proform.pas:376 src/tcc_settings.pas:232
+#: src/tcc_overview.pas:126 src/tcc_proform.pas:142 src/tcc_proform.pas:376 src/tcc_scan.pas:193
 msgid "Đóng"
 msgstr "Close"
 
@@ -1397,7 +1397,7 @@ msgstr "Scheduled recording (coming soon)"
 msgid "Máy chủ MCP cho trợ lý AI (sắp có)"
 msgstr "MCP server for AI assistants (coming soon)"
 
-#: src/tcc_proform.pas:98 src/tcc_proform.pas:110 src/tcc_settings.pas:815
+#: src/tcc_proform.pas:98 src/tcc_proform.pas:110 src/tcc_settings.pas:828
 msgid "Kích hoạt Pro"
 msgstr "Activate Pro"
 
@@ -1441,7 +1441,7 @@ msgstr "No Internet on this computer: open the activation page on a phone / anot
 msgid "Chép link trang kích hoạt"
 msgstr "Copy activation page link"
 
-#: src/tcc_proform.pas:193 src/tcc_settings.pas:410
+#: src/tcc_proform.pas:193 src/tcc_settings.pas:423
 msgid "Tính năng PRO:"
 msgstr "PRO features:"
 
@@ -1521,7 +1521,7 @@ msgstr "Activation key removed."
 msgid "%s là tính năng PRO."
 msgstr "%s is a PRO feature."
 
-#: src/tcc_proform.pas:376 src/tcc_settings.pas:407
+#: src/tcc_proform.pas:376 src/tcc_settings.pas:420
 msgid "Kích hoạt Pro…"
 msgstr "Activate Pro…"
 
@@ -1729,247 +1729,307 @@ msgstr "Permanently delete \"%s\"?"
 msgid "Không xóa được (tệp đang mở?)."
 msgstr "Could not delete (file in use?)."
 
-#: src/tcc_scan.pas:57
+#: src/tcc_scan.pas:122
+msgid "Để tìm camera, tCamKit gửi câu hỏi trong mạng nội bộ (ONVIF, SADP, DHIP) và chờ camera trả lời."
+msgstr "To find cameras, tCamKit asks on the local network (ONVIF, SADP, DHIP) and waits for the cameras to answer."
+
+#: src/tcc_scan.pas:123
+msgid "Lần đầu dò, Windows có thể hiện hộp thoại \"Windows Defender Firewall has blocked some features of this app\"."
+msgstr "On the first scan, Windows may show \"Windows Defender Firewall has blocked some features of this app\"."
+
+#: src/tcc_scan.pas:124
+msgid "Tích ô \"Private networks\" (mạng riêng: nhà, cơ quan) rồi bấm \"Allow access\" (Cho phép)."
+msgstr "Tick \"Private networks\" (home, work) and click \"Allow access\"."
+
+#: src/tcc_scan.pas:125
+msgid "Chỉ tích \"Public networks\" (mạng công cộng) nếu bạn tin tưởng mạng đang dùng – không nên ở quán cà phê, sân bay."
+msgstr "Tick \"Public networks\" only if you trust the network you are on – not in cafés or airports."
+
+#: src/tcc_scan.pas:126
+msgid "Nếu Windows chỉ tích sẵn ô Public: mạng này đang được đặt là Công cộng. Nên đổi sang Riêng: Cài đặt › Mạng & Internet › Thuộc tính › Mạng riêng (nút bên dưới)."
+msgstr "If Windows pre-ticks only Public, this network is set to Public. Change it to Private: Settings › Network & Internet › Properties › Private network (button below)."
+
+#: src/tcc_scan.pas:127
+msgid "Lần dò đầu có thể chưa thấy camera vì Windows chặn trong lúc chờ bạn chọn – bấm Dò camera lần nữa."
+msgstr "The first scan may find nothing because Windows blocks replies while waiting for your choice – click Discover again."
+
+#: src/tcc_scan.pas:128
+msgid "tCamKit chỉ nghe trả lời trong mạng nội bộ: không mở cổng ra Internet, không thử mật khẩu, không đổi cấu hình thiết bị."
+msgstr "tCamKit only listens for replies on the local network: it opens no ports to the Internet, tries no passwords and changes no device settings."
+
+#: src/tcc_scan.pas:134
+msgid "Trước khi dò camera – tường lửa Windows"
+msgstr "Before scanning – Windows firewall"
+
+#: src/tcc_scan.pas:145
+msgid "Cho phép tCamKit trên tường lửa"
+msgstr "Allow tCamKit through the firewall"
+
+#: src/tcc_scan.pas:175
+msgid "Không hiện lại trước mỗi lần dò"
+msgstr "Don't show again before scanning"
+
+#: src/tcc_scan.pas:183
+msgid "Mở cài đặt mạng"
+msgstr "Open network settings"
+
+#: src/tcc_scan.pas:205
+msgid "Đã hiểu, bắt đầu dò"
+msgstr "Got it, start scanning"
+
+#: src/tcc_scan.pas:231
 msgid "Dò camera"
 msgstr "Discover"
 
-#: src/tcc_scan.pas:58 src/tcc_ui.pas:166
+#: src/tcc_scan.pas:232 src/tcc_ui.pas:166
 msgid "Dừng"
 msgstr "Stop"
 
-#: src/tcc_scan.pas:60 src/tcc_tool.pas:95
+#: src/tcc_scan.pas:234 src/tcc_tool.pas:95
 msgid "Thêm vào lưới xem"
 msgstr "Add to grid"
 
-#: src/tcc_scan.pas:72
+#: src/tcc_scan.pas:237
+msgid "Tường lửa…"
+msgstr "Firewall…"
+
+#: src/tcc_scan.pas:248
 msgid "Dải mạng (3 số đầu của địa chỉ IP):"
 msgstr "Network range (first 3 numbers of the IP):"
 
-#: src/tcc_scan.pas:79
+#: src/tcc_scan.pas:255
 msgid "Tất cả card mạng"
 msgstr "All network adapters"
 
-#: src/tcc_scan.pas:88
+#: src/tcc_scan.pas:264
 msgid "Để trống: dò mọi card mạng (ONVIF, SADP, DHIP, quét cổng). Máy tính phải cùng mạng với camera."
 msgstr "Leave empty to scan every network adapter (ONVIF, SADP, DHIP, port scan). The computer must be on the same network as the cameras."
 
-#: src/tcc_scan.pas:100
+#: src/tcc_scan.pas:280
 msgid "Địa chỉ IP"
 msgstr "IP address"
 
-#: src/tcc_scan.pas:101
+#: src/tcc_scan.pas:281
 msgid "Hãng (đoán)"
 msgstr "Brand (guess)"
 
-#: src/tcc_scan.pas:102
+#: src/tcc_scan.pas:282
 msgid "Tên / model"
 msgstr "Name / model"
 
-#: src/tcc_scan.pas:103
+#: src/tcc_scan.pas:283
 msgid "Cổng đang mở"
 msgstr "Open ports"
 
-#: src/tcc_scan.pas:104
+#: src/tcc_scan.pas:284
 msgid "Địa chỉ MAC"
 msgstr "MAC address"
 
-#: src/tcc_scan.pas:105
+#: src/tcc_scan.pas:285
 msgid "Số sê-ri"
 msgstr "Serial number"
 
-#: src/tcc_scan.pas:106
+#: src/tcc_scan.pas:286
 msgid "Tìm thấy qua"
 msgstr "Found via"
 
-#: src/tcc_scan.pas:114
+#: src/tcc_scan.pas:294
 msgid "Bấm Dò camera để tìm camera và đầu ghi trong mạng nội bộ."
 msgstr "Click Discover to find cameras and recorders on your local network."
 
-#: src/tcc_scan.pas:130
+#: src/tcc_scan.pas:315
 msgid "Đang dò camera"
 msgstr "Discovering cameras"
 
-#: src/tcc_scan.pas:142
+#: src/tcc_scan.pas:332
 msgid "Đang dò camera… %d%%"
 msgstr "Discovering cameras… %d%%"
 
-#: src/tcc_scan.pas:159
+#: src/tcc_scan.pas:351
+msgid "Không thấy camera nào. Windows đang đặt mạng này là Công cộng – tường lửa chặn trả lời của camera: đổi sang Mạng riêng hoặc bấm Tường lửa… để xem cách cho phép, rồi dò lại."
+msgstr "No cameras found. Windows has this network set to Public – the firewall blocks camera replies: switch it to Private or see Firewall… for how to allow tCamKit, then scan again."
+
+#: src/tcc_scan.pas:353
+msgid "Không thấy camera nào. Kiểm tra máy tính cùng mạng với camera; nếu vừa bấm Cho phép trên hộp thoại tường lửa, bấm Dò camera lần nữa (xem Tường lửa…)."
+msgstr "No cameras found. Check the computer is on the cameras' network; if you just clicked Allow on the firewall prompt, click Discover again (see Firewall…)."
+
+#: src/tcc_scan.pas:355
 msgid "Không thấy camera nào. Kiểm tra máy tính cùng mạng với camera, hoặc nhập đúng dải mạng rồi dò lại."
 msgstr "No cameras found. Check that the computer is on the camera network, or enter the right range and try again."
 
-#: src/tcc_scan.pas:162
+#: src/tcc_scan.pas:359
 msgid "Tìm thấy %d thiết bị. Chọn một dòng rồi bấm Thêm vào lưới xem."
 msgstr "Found %d devices. Select a row and click Add to grid."
 
-#: src/tcc_scan.pas:166
+#: src/tcc_scan.pas:363
 msgid "Tìm thấy %d thiết bị. Có thiết bị chưa kích hoạt: đặt mật khẩu lần đầu bằng trang quản trị hoặc công cụ của hãng rồi mới xem được."
 msgstr "Found %d devices. Some are not activated: set the first password in the device's web page or the vendor's tool before viewing."
 
-#: src/tcc_scan.pas:197 src/tcc_tool.pas:131
+#: src/tcc_scan.pas:394 src/tcc_tool.pas:131
 msgid "Cổng"
 msgstr "Port"
 
-#: src/tcc_scan.pas:224
+#: src/tcc_scan.pas:421
 msgid "Chọn một thiết bị trong danh sách trước."
 msgstr "Select a device in the list first."
 
-#: src/tcc_settings.pas:314 src/tcc_settings.pas:314
+#: src/tcc_settings.pas:327 src/tcc_settings.pas:327
 msgid "Cài đặt"
 msgstr "Settings"
 
-#: src/tcc_settings.pas:328
+#: src/tcc_settings.pas:341
 msgid "Chung"
 msgstr "General"
 
-#: src/tcc_settings.pas:329
+#: src/tcc_settings.pas:342
 msgid "Ngôn ngữ & giao diện"
 msgstr "Language & appearance"
 
-#: src/tcc_settings.pas:330
+#: src/tcc_settings.pas:343
 msgid "Ngôn ngữ"
 msgstr "Language"
 
-#: src/tcc_settings.pas:346
+#: src/tcc_settings.pas:359
 msgid "Đổi nhanh bằng nút trên thanh đầu. App tự mở lại để áp dụng."
 msgstr "Quick switch in the top bar. The app restarts to apply."
 
-#: src/tcc_settings.pas:347
+#: src/tcc_settings.pas:360
 msgid "Hiện ô giới thiệu app tinsoftware ở thanh trạng thái"
 msgstr "Show tinsoftware app suggestions in the status bar"
 
-#: src/tcc_settings.pas:350
+#: src/tcc_settings.pas:363
 msgid "Dữ liệu"
 msgstr "Data"
 
-#: src/tcc_settings.pas:351 src/tcc_settings.pas:844
+#: src/tcc_settings.pas:364 src/tcc_settings.pas:857
 msgid "Dữ liệu lưu tại: "
 msgstr "Data stored in: "
 
-#: src/tcc_settings.pas:351 src/tcc_settings.pas:844
+#: src/tcc_settings.pas:364 src/tcc_settings.pas:857
 msgid "  (portable – cạnh file exe)"
 msgstr "  (portable – next to the exe)"
 
-#: src/tcc_settings.pas:352
+#: src/tcc_settings.pas:365
 msgid "Mở thư mục dữ liệu"
 msgstr "Open data folder"
 
-#: src/tcc_settings.pas:357
+#: src/tcc_settings.pas:370
 msgid "Dọn file tạm"
 msgstr "Clear temporary files"
 
-#: src/tcc_settings.pas:362
+#: src/tcc_settings.pas:375
 msgid "Công cụ"
 msgstr "Tools"
 
-#: src/tcc_settings.pas:363
+#: src/tcc_settings.pas:376
 msgid "Công cụ xử lý (tự tải khi cần)"
 msgstr "Processing tools (downloaded when needed)"
 
-#: src/tcc_settings.pas:364
+#: src/tcc_settings.pas:377
 msgid "tCamKit dùng các công cụ mã nguồn mở chạy ngay trên máy. App tự tải ffmpeg (đọc luồng camera, chụp ảnh, ghi hình) lần đầu cần dùng."
 msgstr "tCamKit uses open-source tools that run on this computer. It downloads ffmpeg (camera streams, snapshots, recording) the first time it is needed."
 
-#: src/tcc_settings.pas:369
+#: src/tcc_settings.pas:382
 msgid "Mở thư mục công cụ"
 msgstr "Open tools folder"
 
-#: src/tcc_settings.pas:371
+#: src/tcc_settings.pas:384
 msgid "Linux: cài ffmpeg bằng trình quản lý gói (VD: sudo apt install ffmpeg). Windows / macOS: app tự tải lần đầu xem camera."
 msgstr "Linux: install ffmpeg with your package manager (e.g. sudo apt install ffmpeg). Windows / macOS: the app downloads it the first time you view a camera."
 
-#: src/tcc_settings.pas:402
+#: src/tcc_settings.pas:415
 msgid "Bản quyền & cập nhật"
 msgstr "License & updates"
 
-#: src/tcc_settings.pas:403
+#: src/tcc_settings.pas:416
 msgid "Bản quyền Pro"
 msgstr "Pro license"
 
-#: src/tcc_settings.pas:408
+#: src/tcc_settings.pas:421
 msgid "Mua bản quyền"
 msgstr "Buy a license"
 
-#: src/tcc_settings.pas:411
+#: src/tcc_settings.pas:424
 msgid "Máy không có Internet: Kích hoạt Pro hiện \"Mã máy này\" – lấy mã cho máy đó ở tbox.tinsoftware.net/activate bằng điện thoại hoặc máy khác."
 msgstr "Offline computer: Activate Pro shows \"This computer's machine ID\" – get a key for that computer at tbox.tinsoftware.net/activate from your phone or another computer."
 
-#: src/tcc_settings.pas:413
+#: src/tcc_settings.pas:426
 msgid "Cập nhật tCamKit"
 msgstr "tCamKit updates"
 
-#: src/tcc_settings.pas:414
+#: src/tcc_settings.pas:427
 msgid "Tự kiểm tra bản mới khi mở app (tối đa 1 lần / ngày)"
 msgstr "Check for updates on startup (at most once a day)"
 
-#: src/tcc_settings.pas:417
+#: src/tcc_settings.pas:430
 msgid "Đang dùng bản %s. Bản mới lấy từ trang phát hành chính thức (GitHub Releases), có kiểm tra mã SHA-256 trước khi cài."
 msgstr "Current version %s. Updates come from the official release page (GitHub Releases) and are SHA-256 verified before installing."
 
-#: src/tcc_settings.pas:419 src/tcc_settings.pas:814
+#: src/tcc_settings.pas:432 src/tcc_settings.pas:827
 msgid "Kiểm tra bản mới"
 msgstr "Check for updates"
 
-#: src/tcc_settings.pas:421
+#: src/tcc_settings.pas:434
 msgid "Dọn dẹp bản cũ"
 msgstr "Clean up old versions"
 
-#: src/tcc_settings.pas:634
+#: src/tcc_settings.pas:647
 msgid "Đã dọn file tạm."
 msgstr "Temporary files cleared."
 
-#: src/tcc_settings.pas:642
+#: src/tcc_settings.pas:655
 msgid "có"
 msgstr "yes"
 
-#: src/tcc_settings.pas:644
+#: src/tcc_settings.pas:657
 msgid "chưa có"
 msgstr "missing"
 
-#: src/tcc_settings.pas:672
+#: src/tcc_settings.pas:685
 msgid "Không có bản cũ / file tạm của lần cập nhật trước."
 msgstr "No old versions or temporary files from previous updates."
 
-#: src/tcc_settings.pas:674
+#: src/tcc_settings.pas:687
 msgid "Bản cũ & file tạm của lần cập nhật trước: %d mục · %s MB (tự dọn khi mở app)."
 msgstr "Old versions & temporary files from previous updates: %d items · %s MB (cleared automatically at startup)."
 
-#: src/tcc_settings.pas:811
+#: src/tcc_settings.pas:824
 msgid "Giới thiệu "
 msgstr "About "
 
-#: src/tcc_settings.pas:827
+#: src/tcc_settings.pas:840
 msgid "Phiên bản "
 msgstr "Version "
 
-#: src/tcc_settings.pas:829
+#: src/tcc_settings.pas:842
 msgid "Một app xem camera mọi hãng: tLive xem trực tiếp, tScan tìm camera, tRec ghi hình & xem lại, tTool công cụ camera. Chuẩn RTSP / ONVIF, không cần app của từng hãng."
 msgstr "One app for every camera brand: tLive live view, tScan camera discovery, tRec recordings, tTool camera tools. Standard RTSP / ONVIF, no vendor apps needed."
 
-#: src/tcc_settings.pas:832
+#: src/tcc_settings.pas:845
 msgid "Phát triển bởi "
 msgstr "Developed by "
 
-#: src/tcc_settings.pas:842
+#: src/tcc_settings.pas:855
 msgid "Quyền riêng tư"
 msgstr "Privacy"
 
-#: src/tcc_settings.pas:846
+#: src/tcc_settings.pas:859
 msgid "Bản quyền nội dung"
 msgstr "Content rights"
 
-#: src/tcc_settings.pas:849
+#: src/tcc_settings.pas:862
 msgid "Phím tắt"
 msgstr "Keyboard shortcuts"
 
-#: src/tcc_settings.pas:850
+#: src/tcc_settings.pas:863
 msgid "F1 hướng dẫn · Ctrl+, cài đặt · Esc về màn hình chính · Ctrl+1…4 chuyển chế độ · Enter xem toàn màn hình · F5 làm mới"
 msgstr "F1 guide · Ctrl+, settings · Esc home screen · Ctrl+1…4 switch mode · Enter full screen · F5 refresh"
 
-#: src/tcc_settings.pas:853
+#: src/tcc_settings.pas:866
 msgid "Dòng lệnh: tCamKit-cli --help · Công cụ: ffmpeg, ffprobe, ffplay (tự tải khi cần)."
 msgstr "Command line: tCamKit-cli --help · Tools: ffmpeg, ffprobe, ffplay (downloaded when needed)."
 
-#: src/tcc_settings.pas:855
+#: src/tcc_settings.pas:868
 msgid "Phông Chakra Petch, Exo 2 (SIL OFL) · biểu tượng Lucide (ISC) · FFmpeg (LGPL / GPL, chạy như chương trình riêng)."
 msgstr "Chakra Petch, Exo 2 fonts (SIL OFL) · Lucide icons (ISC) · FFmpeg (LGPL / GPL, run as a separate program)."
 

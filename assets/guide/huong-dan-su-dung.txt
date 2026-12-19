@@ -53,6 +53,7 @@ OL	1.	**Dải mạng**: để trống = dò **mọi card mạng** của máy (Wi
 OL	2.	Bấm **Dò camera**: app hỏi camera ONVIF (WS-Discovery), **Hikvision / HiLook (SADP)** và **Dahua / KBVision / Imou (DHIP)** trong mạng, rồi quét các cổng camera (554 RTSP, 80, 8000 Hikvision, 37777 Dahua, 34567 XMeye, 9000 Reolink…) trên 254 địa chỉ – khoảng 10 – 30 giây.
 OL	3.	Bảng hiện IP, **hãng đoán**, tên / model, cổng đang mở, **địa chỉ MAC**, **số sê-ri**, **tìm thấy qua** (ONVIF / SADP / DHIP / Cổng). Thiết bị **chưa kích hoạt** (mới mua, chưa đặt mật khẩu) được đánh dấu – đặt mật khẩu lần đầu bằng trang quản trị hoặc công cụ của hãng. Chọn một dòng → **Thêm vào lưới xem** (hoặc bấm đúp): hộp thoại camera điền sẵn hãng, IP – nhập tài khoản, mật khẩu, bấm **Lấy từ ONVIF** hoặc **Kiểm tra luồng**, rồi **Lưu**.
 OL	4.	**Mở trang quản trị** mở trang web của thiết bị trong trình duyệt.
+P	**Tường lửa Windows:** lần dò đầu, app hiện hướng dẫn trước (xem lại: nút **Tường lửa…**). Khi Windows hỏi *"Windows Defender Firewall has blocked some features of this app"*: tích **Private networks** (mạng riêng) → **Allow access**, rồi bấm **Dò camera** lần nữa (trong lúc chờ bạn chọn, Windows chặn trả lời của camera). Nếu Windows chỉ tích sẵn ô *Public*, mạng đang được đặt là **Công cộng** – nên đổi sang **Riêng** (Cài đặt › Mạng & Internet › Thuộc tính). Không thấy camera và mạng đang là Công cộng, app sẽ nhắc ở dòng trạng thái.
 P	tScan **chỉ đọc**: không thử mật khẩu, không đổi cấu hình thiết bị.
 H2	5-trec--ghi-hình--xem-lại	5. tRec – Ghi hình & xem lại
 P	**Thanh thời gian (từ 0.4)** – ở trên cùng: mỗi camera một hàng, 24 giờ của ngày đã chọn; **thanh xanh** = có hình đã ghi, **vạch cam** = ảnh chụp.
@@ -106,7 +107,7 @@ OL	2.	Giữ bao lâu: `tCamKit-cli --gateway set --keep-days 30 --max-use 90` (q
 OL	3.	Web cho điện thoại: `tCamKit-cli --gateway web-pass` (mật khẩu ≥ 8 ký tự, chỉ lưu bản băm) → mở `http://<IP máy Gateway>:8787`. Xem từ xa: cài **Tailscale** (hoặc WireGuard) trên máy Gateway và điện thoại – **không mở cổng ra Internet**.
 OL	4.	Cảnh báo Telegram: tạo bot bằng @BotFather, lấy mã cuộc trò chuyện, rồi `tCamKit-cli --gateway telegram --chat <mã>` (nhập token – token được mã hóa như mật khẩu camera) · `--gateway telegram-test`.
 OL	5.	Chạy: `tCamKit-cli --gateway run` (Ctrl+C để dừng) · tự chạy khi bật máy: `tCamKit-cli --gateway install` (Linux: dịch vụ systemd; Windows: in lệnh tạo tác vụ khi đăng nhập) · `--gateway status` · `--gateway cleanup`.
-P	Cần: ffmpeg, curl. Mỗi kênh ghi chép nguyên hình (không nén lại) nên CPU rất nhẹ; phát hiện chuyển động dùng luồng phụ thu nhỏ 2 hình / giây.
+P	Windows: lần đầu chạy web, tường lửa sẽ hỏi – cho phép **Private networks** để điện thoại trong mạng (hoặc qua Tailscale) mở được trang. Cần: ffmpeg, curl. Mỗi kênh ghi chép nguyên hình (không nén lại) nên CPU rất nhẹ; phát hiện chuyển động dùng luồng phụ thu nhỏ 2 hình / giây.
 H2	8-câu-hỏi-thường-gặp	8. Câu hỏi thường gặp
 P	**Camera hiện "Sai tài khoản hoặc mật khẩu"?** Kiểm tra lại trong app của hãng. Ezviz dùng mã xác minh trên tem, Imou dùng Safety Code, Tapo cần *Tài khoản camera* tạo trong app Tapo (không phải tài khoản TP-Link).
 P	**"Không kết nối được"?** Máy tính và camera phải cùng mạng; kiểm tra IP (tScan), cổng RTSP (thường 554) và đã bật RTSP (Reolink, Ezviz).

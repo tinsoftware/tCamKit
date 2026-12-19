@@ -128,6 +128,7 @@ footer{margin-top:48px;padding-top:14px;border-top:1px solid var(--line);color:v
 <li>The table shows IP, <strong>guessed brand</strong>, name / model, open ports, <strong>MAC address</strong>, <strong>serial number</strong> and <strong>found via</strong> (ONVIF / SADP / DHIP / Port). <strong>Not activated</strong> devices (new, no password yet) are marked – set the first password in the device's web page or the vendor's tool. Select a row → <strong>Add to grid</strong> (or double-click): the camera dialog is pre-filled with brand and IP – enter the login, click <strong>Get from ONVIF</strong> or <strong>Check stream</strong>, then <strong>Save</strong>.</li>
 <li><strong>Open web admin</strong> opens the device web page in your browser.</li>
 </ol>
+<p><strong>Windows firewall:</strong> before the first scan the app shows a short guide (see it again with <strong>Firewall…</strong>). When Windows asks <em>"Windows Defender Firewall has blocked some features of this app"</em>: tick <strong>Private networks</strong> → <strong>Allow access</strong>, then click <strong>Discover</strong> again (Windows blocks camera replies while it waits for your choice). If Windows pre-ticks only <em>Public</em>, the network is set to <strong>Public</strong> – switch it to <strong>Private</strong> (Settings › Network &amp; Internet › Properties). If nothing is found on a Public network, the status line says so.</p>
 <p>tScan is <strong>read-only</strong>: it never tries passwords or changes device settings.</p>
 <h2 id="5-trec--recordings">5. tRec – Recordings</h2>
 <p><strong>Timeline (since 0.4)</strong> – at the top: one row per camera, 24 hours of the selected day; <strong>blue bars</strong> = recorded video, <strong>orange ticks</strong> = snapshots.</p>
@@ -185,7 +186,7 @@ footer{margin-top:48px;padding-top:14px;border-top:1px solid var(--line);color:v
 <li>Telegram alerts: create a bot with @BotFather, get the chat id, then <code>tCamKit-cli --gateway telegram --chat &lt;id&gt;</code> (enter the token – it is encrypted like camera passwords) · <code>--gateway telegram-test</code>.</li>
 <li>Run: <code>tCamKit-cli --gateway run</code> (Ctrl+C to stop) · start with the computer: <code>tCamKit-cli --gateway install</code> (Linux: systemd service; Windows: prints the command for a sign-in task) · <code>--gateway status</code> · <code>--gateway cleanup</code>.</li>
 </ol>
-<p>Needs ffmpeg and curl. Channels are recorded by stream copy (no re-encoding), so CPU use is very low; motion detection uses the sub stream scaled down at 2 frames per second.</p>
+<p>Windows: the firewall asks the first time the web page starts – allow <strong>Private networks</strong> so phones on the network (or via Tailscale) can open it. Needs ffmpeg and curl. Channels are recorded by stream copy (no re-encoding), so CPU use is very low; motion detection uses the sub stream scaled down at 2 frames per second.</p>
 <h2 id="8-faq">8. FAQ</h2>
 <p><strong>"Wrong username or password"?</strong> Double-check in the vendor app. Ezviz uses the verification code on the label, Imou the Safety Code, Tapo needs a <em>Camera Account</em> created in the Tapo app (not your TP-Link ID).</p>
 <p><strong>"Cannot connect"?</strong> The computer and camera must share a network; check the IP (tScan), the RTSP port (usually 554) and that RTSP is enabled (Reolink, Ezviz).</p>

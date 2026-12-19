@@ -58,7 +58,7 @@ Kế hoạch và lộ trình: `docs/prd.md`.
 | `tcc_ptz` | bảng PTZ không chặn (`ShowPtz`): 8 hướng + dừng, zoom, tốc độ, preset; `TPtzWorker` hàng đợi lệnh ONVIF tuần tự (Dừng không bao giờ tới trước Quay) | có |
 | `tcc_overview` | Tổng quan (`ShowOverview`): địa điểm / thiết bị / kênh, trực tuyến (`UrlReachable` nền, mỗi thiết bị một luồng, chính rồi dự phòng – không đăng nhập), đang ghi, ổ trống, lỗi gần đây | có |
 | `tcc_camdlg` | hộp thoại Thêm / Sửa camera (Kiểm tra luồng, Lấy từ ONVIF – luồng nền + đồng hồ); ô mật khẩu chỉ ghi (`FOldPass`) | có |
-| `tcc_scan` | tScan – dò, bảng kết quả, `OnAddCamera` → tLive `AddPrepared` | có |
+| `tcc_scan` | tScan – dò, bảng kết quả (MAC, sê-ri, tìm thấy qua), `OnAddCamera` → tLive `AddPrepared`; Windows: hướng dẫn tường lửa trước lần dò đầu (`ShowFwHint`, `CfgFwHintDone`; nút Tường lửa…; `TCC_FW_HINT=1` để thử trên Linux), `WinPublicNetwork` → nhắc đổi mạng Công cộng sang Riêng | có |
 | `tcc_timeline` | lõi thanh thời gian: `ParseSegName` (`YYYY-MM-DD_HH-MM-SS.mp4`, `snap_…jpg`), `ListSegs` / `SegDays` / `CamFolders` (giờ kết thúc = mtime, giới hạn 1 giờ và đoạn kế tiếp), `SegAt`, `WriteConcat` (ffconcat, đường dẫn tuyệt đối, inpoint / outpoint), `ClipArgs`, `SpeedArgs` (setpts / atempo) – CLI `--timeline` / `--clip` | không |
 | `tcc_rec` | tRec – **thanh thời gian** `TTimeline` (mỗi camera một hàng, 24 giờ, lăn chuột phóng to tới 1 giờ, bấm = chọn giờ, bấm đúp = phát nối tiếp qua ffconcat bằng `PlayArgs`, tốc độ ×1–×16, Shift + kéo = chọn đoạn → Xuất `clip_…mp4`), danh sách tệp đã ghi / chụp, xem (ffplay), cắt đoạn (`-c copy`), xoá | có |
 | `tcc_tool` | tTool – tạo đường dẫn RTSP + kiểm tra luồng; tính dung lượng ổ ghi | có |

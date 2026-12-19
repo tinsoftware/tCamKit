@@ -105,6 +105,11 @@ lần lượt địa chỉ chính rồi dự phòng – không đăng nhập); s
    hộp thoại camera điền sẵn hãng, IP – nhập tài khoản, mật khẩu, bấm **Lấy từ ONVIF** hoặc **Kiểm tra luồng**, rồi **Lưu**.
 4. **Mở trang quản trị** mở trang web của thiết bị trong trình duyệt.
 
+**Tường lửa Windows:** lần dò đầu, app hiện hướng dẫn trước (xem lại: nút **Tường lửa…**). Khi Windows hỏi *"Windows Defender Firewall has
+blocked some features of this app"*: tích **Private networks** (mạng riêng) → **Allow access**, rồi bấm **Dò camera** lần nữa (trong lúc chờ bạn
+chọn, Windows chặn trả lời của camera). Nếu Windows chỉ tích sẵn ô *Public*, mạng đang được đặt là **Công cộng** – nên đổi sang **Riêng**
+(Cài đặt › Mạng & Internet › Thuộc tính). Không thấy camera và mạng đang là Công cộng, app sẽ nhắc ở dòng trạng thái.
+
 tScan **chỉ đọc**: không thử mật khẩu, không đổi cấu hình thiết bị.
 
 ## 5. tRec – Ghi hình & xem lại
@@ -188,7 +193,7 @@ tRec (thanh thời gian) đọc được bản ghi của Gateway.
 5. Chạy: `tCamKit-cli --gateway run` (Ctrl+C để dừng) · tự chạy khi bật máy: `tCamKit-cli --gateway install` (Linux: dịch vụ systemd;
    Windows: in lệnh tạo tác vụ khi đăng nhập) · `--gateway status` · `--gateway cleanup`.
 
-Cần: ffmpeg, curl. Mỗi kênh ghi chép nguyên hình (không nén lại) nên CPU rất nhẹ; phát hiện chuyển động dùng luồng phụ thu nhỏ 2 hình / giây.
+Windows: lần đầu chạy web, tường lửa sẽ hỏi – cho phép **Private networks** để điện thoại trong mạng (hoặc qua Tailscale) mở được trang. Cần: ffmpeg, curl. Mỗi kênh ghi chép nguyên hình (không nén lại) nên CPU rất nhẹ; phát hiện chuyển động dùng luồng phụ thu nhỏ 2 hình / giây.
 
 ## 8. Câu hỏi thường gặp
 

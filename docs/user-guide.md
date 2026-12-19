@@ -107,6 +107,11 @@ to each device, main address then backups – no login); channels recording; fre
    the camera dialog is pre-filled with brand and IP – enter the login, click **Get from ONVIF** or **Check stream**, then **Save**.
 4. **Open web admin** opens the device web page in your browser.
 
+**Windows firewall:** before the first scan the app shows a short guide (see it again with **Firewall…**). When Windows asks
+*"Windows Defender Firewall has blocked some features of this app"*: tick **Private networks** → **Allow access**, then click **Discover** again
+(Windows blocks camera replies while it waits for your choice). If Windows pre-ticks only *Public*, the network is set to **Public** – switch it
+to **Private** (Settings › Network & Internet › Properties). If nothing is found on a Public network, the status line says so.
+
 tScan is **read-only**: it never tries passwords or changes device settings.
 
 ## 5. tRec – Recordings
@@ -189,7 +194,7 @@ tRec (timeline) reads the Gateway's recordings.
 5. Run: `tCamKit-cli --gateway run` (Ctrl+C to stop) · start with the computer: `tCamKit-cli --gateway install` (Linux: systemd service;
    Windows: prints the command for a sign-in task) · `--gateway status` · `--gateway cleanup`.
 
-Needs ffmpeg and curl. Channels are recorded by stream copy (no re-encoding), so CPU use is very low; motion detection uses the sub stream scaled down at 2 frames per second.
+Windows: the firewall asks the first time the web page starts – allow **Private networks** so phones on the network (or via Tailscale) can open it. Needs ffmpeg and curl. Channels are recorded by stream copy (no re-encoding), so CPU use is very low; motion detection uses the sub stream scaled down at 2 frames per second.
 
 ## 8. FAQ
 

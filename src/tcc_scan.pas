@@ -25,6 +25,8 @@ type
     FPrefix: string;
     FTimer: TTimer;
     FOnAdd: TAddCamEvent;
+    FPublicNet: Boolean;
+    procedure FwClick(Sender: TObject);
     procedure ScanClick(Sender: TObject);
     procedure StopClick(Sender: TObject);
     procedure AddClick(Sender: TObject);
@@ -44,7 +46,179 @@ type
 implementation
 
 uses
-  StrUtils, tcc_brand, tcc_i18n, tcc_sys;
+  StrUtils, tcc_brand, tcc_i18n, tcc_sys, tcc_settings;
+
+{ cần hướng dẫn tường lửa trước khi dò: Windows (Defender hỏi lần đầu app nghe trả lời UDP / TCP); TCC_FW_HINT=1 để thử nơi khác }
+function FwHintApplies: Boolean;
+begin
+  {$IFDEF WINDOWS}
+  Result := True;
+  {$ELSE}
+  Result := GetEnvironmentVariable('TCC_FW_HINT') = '1';
+  {$ENDIF}
+end;
+
+type
+  TFwDlg = class(TForm)
+  private
+    procedure NetClick(Sender: TObject);
+    procedure OkClick(Sender: TObject);
+    procedure CancelClick(Sender: TObject);
+  end;
+
+procedure TFwDlg.NetClick(Sender: TObject);
+begin
+  OpenInShell('ms-settings:network-status');   {noi18n}
+end;
+
+procedure TFwDlg.OkClick(Sender: TObject);
+begin
+  ModalResult := mrOk;
+end;
+
+procedure TFwDlg.CancelClick(Sender: TObject);
+begin
+  ModalResult := mrCancel;
+end;
+
+{ hộp thoại hướng dẫn tường lửa; True = bắt đầu dò. AskOnly = chỉ xem (nút Đóng) }
+function ShowFwHint(AOwner: TComponent; AskOnly: Boolean): Boolean;
+const
+  LINES = 6;
+var
+  f: TFwDlg;
+  lbl: TLabel;
+  cb: TCheckBox;
+  b: TTccButton;
+  i, y, w: Integer;
+  txt: array[0..LINES - 1] of string;
+  bm: TBitmap;
+
+  { chiều cao nhãn xuống dòng: đếm dòng theo từng từ (đo bằng đúng phông của hộp thoại) }
+  function LinesH(const T: string; AW: Integer): Integer;
+  var
+    k, n: Integer;
+    ln, wd: string;
+  begin
+    n := 1;
+    ln := '';
+    for k := 1 to WordCount(T, [' ']) do
+    begin
+      wd := ExtractWord(k, T, [' ']);
+      if (ln <> '') and (bm.Canvas.TextWidth(ln + ' ' + wd) > AW - S(6)) then
+      begin
+        Inc(n);
+        ln := wd;
+      end
+      else if ln = '' then
+        ln := wd
+      else
+        ln := ln + ' ' + wd;
+    end;
+    Result := n * (bm.Canvas.TextHeight('Ag') + S(2));
+  end;
+
+begin
+  txt[0] := _('Để tìm camera, tCamKit gửi câu hỏi trong mạng nội bộ (ONVIF, SADP, DHIP) và chờ camera trả lời.') + ' ' +
+    _('Lần đầu dò, Windows có thể hiện hộp thoại "Windows Defender Firewall has blocked some features of this app".');
+  txt[1] := '1. ' + _('Tích ô "Private networks" (mạng riêng: nhà, cơ quan) rồi bấm "Allow access" (Cho phép).');
+  txt[2] := '2. ' + _('Chỉ tích "Public networks" (mạng công cộng) nếu bạn tin tưởng mạng đang dùng – không nên ở quán cà phê, sân bay.');
+  txt[3] := '3. ' + _('Nếu Windows chỉ tích sẵn ô Public: mạng này đang được đặt là Công cộng. Nên đổi sang Riêng: Cài đặt › Mạng & Internet › Thuộc tính › Mạng riêng (nút bên dưới).');
+  txt[4] := '4. ' + _('Lần dò đầu có thể chưa thấy camera vì Windows chặn trong lúc chờ bạn chọn – bấm Dò camera lần nữa.');
+  txt[5] := _('tCamKit chỉ nghe trả lời trong mạng nội bộ: không mở cổng ra Internet, không thử mật khẩu, không đổi cấu hình thiết bị.');
+  f := TFwDlg.CreateNew(AOwner, 1);
+  bm := TBitmap.Create;
+  try
+    bm.Canvas.Font.Name := UIFontBody;
+    bm.Canvas.Font.Size := FS(9);
+    f.Caption := _('Trước khi dò camera – tường lửa Windows');
+    f.BorderStyle := bsDialog;
+    f.Position := poOwnerFormCenter;
+    f.Color := clWhite;
+    f.Font.Name := UIFontBody;
+    f.Font.Size := FS(9);
+    f.ClientWidth := S(640);
+    w := f.ClientWidth - S(48);
+    lbl := TLabel.Create(f);
+    lbl.Parent := f;
+    lbl.ShowAccelChar := False;
+    lbl.Caption := _('Cho phép tCamKit trên tường lửa');
+    lbl.Font.Name := UIFontHead;
+    lbl.Font.Size := FS(12);
+    lbl.Font.Style := [fsBold];
+    lbl.Font.Color := ClrInk;
+    lbl.SetBounds(S(24), S(18), w, S(28));
+    y := S(56);
+    for i := 0 to LINES - 1 do
+    begin
+      lbl := TLabel.Create(f);
+      lbl.Parent := f;
+      lbl.ShowAccelChar := False;
+      lbl.WordWrap := True;
+      lbl.AutoSize := False;
+      lbl.Caption := txt[i];
+      if i = LINES - 1 then
+        lbl.Font.Color := ClrMuted
+      else
+        lbl.Font.Color := ClrInk;
+      if (i >= 1) and (i <= 4) then
+        lbl.SetBounds(S(36), y, w - S(12), LinesH(txt[i], w - S(12)))
+      else
+        lbl.SetBounds(S(24), y, w, LinesH(txt[i], w));
+      y := y + lbl.Height + S(10);
+    end;
+    cb := nil;
+    if not AskOnly then
+    begin
+      cb := TCheckBox.Create(f);
+      cb.Parent := f;
+      cb.Caption := _('Không hiện lại trước mỗi lần dò');
+      cb.Checked := True;
+      cb.SetBounds(S(24), y + S(2), w, S(24));
+      y := y + S(34);
+    end;
+    {$IFDEF WINDOWS}
+    b := TTccButton.Create(f);
+    b.Parent := f;
+    b.Caption := _('Mở cài đặt mạng');
+    b.Icon := 'settings-2';
+    b.Kind := bkLight;
+    b.FitWidth;
+    b.SetBounds(S(24), y + S(6), b.Width, S(34));
+    b.OnClick := @f.NetClick;
+    {$ENDIF}
+    b := TTccButton.Create(f);
+    b.Parent := f;
+    if AskOnly then
+      b.Caption := _('Đóng')
+    else
+      b.Caption := _('Hủy');
+    b.Kind := bkLight;
+    b.FitWidth;
+    b.SetBounds(f.ClientWidth - S(24) - b.Width, y + S(6), b.Width, S(34));
+    b.OnClick := @f.CancelClick;
+    if not AskOnly then
+    begin
+      w := b.Left;
+      b := TTccButton.Create(f);
+      b.Parent := f;
+      b.Caption := _('Đã hiểu, bắt đầu dò');
+      b.Icon := 'radar';
+      b.Kind := bkPrimary;
+      b.FitWidth;
+      b.SetBounds(w - S(10) - b.Width, y + S(6), b.Width, S(34));
+      b.OnClick := @f.OkClick;
+    end;
+    f.ClientHeight := y + S(58);
+    Result := f.ShowModal = mrOk;
+    if Result and (cb <> nil) then
+      SetCfgFwHintDone(cb.Checked);
+  finally
+    bm.Free;
+    f.Free;
+  end;
+end;
+
 
 constructor TScanView.Create(AOwner: TComponent; AMode: TMode);
 var
@@ -59,6 +233,8 @@ begin
   AddGap;
   AddBtn(_('Thêm vào lưới xem'), 'plus', bkLight, @AddClick);
   AddBtn(_('Mở trang quản trị'), 'external-link', bkLight, @WebClick);
+  if FwHintApplies then
+    AddBtn(_('Tường lửa…'), 'info', bkLight, @FwClick);
 
   pnlTop := TPanel.Create(Self);
   pnlTop.Parent := Work;
@@ -86,7 +262,11 @@ begin
   LHint.ShowAccelChar := False;
   LHint.Font.Color := ClrMuted;
   LHint.Caption := _('Để trống: dò mọi card mạng (ONVIF, SADP, DHIP, quét cổng). Máy tính phải cùng mạng với camera.');
-  LHint.SetBounds(EPrefix.Left + EPrefix.Width + S(24), S(22), S(700), S(20));
+  LHint.WordWrap := True;
+  LHint.AutoSize := False;
+  LHint.SetBounds(EPrefix.Left + EPrefix.Width + S(24), S(12), pnlTop.ClientWidth - EPrefix.Left - EPrefix.Width - S(40), S(42));
+  LHint.Anchors := [akLeft, akTop, akRight];
+  LHint.Layout := tlCenter;
 
   FList := TListView.Create(Self);
   FList.Parent := Work;
@@ -117,6 +297,7 @@ end;
 procedure TScanView.WorkScan;
 begin
   FFound := DiscoverAll(FPrefix, FCancel, FProg);
+  FPublicNet := WinPublicNetwork;
 end;
 
 procedure TScanView.ScanClick(Sender: TObject);
@@ -125,10 +306,19 @@ begin
     Exit;
   FCancel := False;
   FProg := 0;
+  // Windows: hướng dẫn tường lửa trước lần dò đầu (hộp thoại Defender hiện ra giữa lúc dò và chặn trả lời của camera)
+  if FwHintApplies and not CfgFwHintDone then
+    if not ShowFwHint(GetParentForm(Self), False) then
+      Exit;
   FPrefix := Trim(EPrefix.Text);
   FList.Items.Clear;
   RunWork(@WorkScan, _('Đang dò camera'), @ScanDone);
   FTimer.Enabled := True;
+end;
+
+procedure TScanView.FwClick(Sender: TObject);
+begin
+  ShowFwHint(GetParentForm(Self), True);
 end;
 
 procedure TScanView.StopClick(Sender: TObject);
@@ -156,7 +346,14 @@ begin
   end;
   Fill;
   if Length(FFound) = 0 then
-    SetStatus(_('Không thấy camera nào. Kiểm tra máy tính cùng mạng với camera, hoặc nhập đúng dải mạng rồi dò lại.'))
+  begin
+    if FPublicNet then
+      SetStatus(_('Không thấy camera nào. Windows đang đặt mạng này là Công cộng – tường lửa chặn trả lời của camera: đổi sang Mạng riêng hoặc bấm Tường lửa… để xem cách cho phép, rồi dò lại.'))
+    else if FwHintApplies then
+      SetStatus(_('Không thấy camera nào. Kiểm tra máy tính cùng mạng với camera; nếu vừa bấm Cho phép trên hộp thoại tường lửa, bấm Dò camera lần nữa (xem Tường lửa…).'))
+    else
+      SetStatus(_('Không thấy camera nào. Kiểm tra máy tính cùng mạng với camera, hoặc nhập đúng dải mạng rồi dò lại.'));
+  end
   else
   begin
     SetStatus(Format(_('Tìm thấy %d thiết bị. Chọn một dòng rồi bấm Thêm vào lưới xem.'), [Length(FFound)]));
