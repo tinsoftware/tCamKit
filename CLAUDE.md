@@ -82,11 +82,13 @@ Kế hoạch và lộ trình: `docs/prd.md`.
   (tVietCalendar › Quản trị › tCamKit › Thiết lập → `basic.aff` = `{ "<id>": "https://…" }` hoặc `[{ id, url }]`, chỉ nhận https://) →
   nút *Xem giá* `rel="sponsored nofollow"` + dòng công bố liên kết tiếp thị; chưa có link thì nút trỏ trang chính thức của hãng, không nhãn
   tiếp thị. Nội dung trang là nội dung công khai – không đưa thông tin nội bộ (kế hoạch kinh doanh, dữ liệu khách) vào `guides.js`.
-- **Bài viết SEO** (`src/articles.js`): `ARTICLES` (slug, icon, `date`, `tools` / `related` = slug liên quan; vi / en: name, title, desc ≤ 230
-  ký tự, h1, lead, `secs` [{ h, p, ul, ol, code }], `app` – làm nhanh bằng tCamKit, `faq`) + trang tổng hợp `/bai-viet` (`ARTICLE_HUB`). Mỗi bài:
-  JSON-LD Article + FAQPage + BreadcrumbList 3 cấp, mục lục, ô “Làm nhanh bằng tCamKit” (nút công cụ + tải app), bài liên quan; trang chủ và
-  trang công cụ hiện thẻ bài viết; sitemap có `lastmod`. Thêm bài: một mục `ARTICLES` + slug vào `run_worker_first` (kiểm thử bắt thiếu).
-  Nội dung chỉ mô tả tính năng đã có, dùng dữ liệu mẫu (192.168.1.64, `matkhau`) – không ID / QR / tên thiết bị thật.
+- **Bài viết SEO** (`src/articles.js`) – **đường dẫn giống tFolderAudit**: `/bai-viet` · `/bai-viet/<slug vi>` · `/en/guides` ·
+  `/en/guides/<slug en>` (`artPath`); slug của ngôn ngữ kia → 301 về đúng bài (`articleBySlug`); đường dẫn cũ ở gốc (`/<slug vi>`, `/en/<slug vi>`,
+  `/en/bai-viet` – `LEGACY_ROOT`) → 301. Mỗi bài: `id` cố định (khoá nội bộ, `related` = id), icon, `date`, `tools` (slug công cụ); vi / en:
+  **slug riêng từng ngôn ngữ**, name, title, desc ≤ 230 ký tự, h1, lead, `secs` [{ h, p, ul, ol, code }], `app` – làm nhanh bằng tCamKit, `faq`.
+  JSON-LD Article + FAQPage + BreadcrumbList 3 cấp, canonical + hreflang ghép cặp vi ↔ en, mục lục, ô “Làm nhanh bằng tCamKit”, bài liên quan;
+  trang chủ và trang công cụ hiện thẻ bài viết; sitemap có `lastmod`. Thêm bài: một mục `ARTICLES` (id, slug vi / en chưa dùng) – kiểm thử bắt
+  thiếu trường, slug trùng, id liên quan sai. Nội dung chỉ mô tả tính năng đã có, dữ liệu mẫu (192.168.1.64, `matkhau`) – không ID / QR / tên thiết bị thật.
 - Công cụ: `public/js/rtsp.js` (`/tao-link-rtsp`), `storage.js` (`/tinh-o-cung-camera`), `webcam.js` (`/kiem-tra-webcam`), `list.js`
   (`/chuyen-danh-sach-camera`). **`cam-core.js` là bản JS của `tcc_cams.pas`** (mẫu hãng, `buildUrl`, `maskUrl`, công thức ổ cứng,
   đọc tệp xuất SmartPSS / DSS – không đọc mật khẩu) – **sửa một bên thì sửa cả hai**; kiểm thử `web/test` dùng đúng giá trị của

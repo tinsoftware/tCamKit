@@ -4,7 +4,7 @@
 import { ic } from './icons.js';
 import { BRANDS, buildUrl } from '../public/js/cam-core.js';
 import { CAM_FAQ, CAM_TIPS, CAM_LINES, affLinks } from './guides.js';
-import { ARTICLES, ARTICLE_HUB, ARTICLE_SLUGS } from './articles.js';
+import { ARTICLES, ARTICLE_HUB, artPath, articleById } from './articles.js';
 
 export const SITE = 'https://tcamkit.tinsoftware.net';
 export const INTRO_URL = 'https://tinsoftware.net/app/tcamkit';
@@ -166,7 +166,7 @@ export const PAGES = [
   },
 ];
 
-export const SLUGS = [...TOOLS.map((x) => x.slug), ...PAGES.map((x) => x.slug), ARTICLE_HUB.slug, ...ARTICLE_SLUGS];
+export const SLUGS = [...TOOLS.map((x) => x.slug), ...PAGES.map((x) => x.slug)];
 
 export const T = {
   vi: {
@@ -333,13 +333,13 @@ function articleBody(t, art, hx, home) {
     (s.ul ? `<ul class="tips">${s.ul.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '') +
     (s.ol ? `<ol class="steps">${s.ol.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>` : '') + '</section>';
   const tools = art.tools.map((sl) => TOOLS.find((x) => x.slug === sl)).filter(Boolean);
-  const rel = art.related.map((sl) => ARTICLES.find((x) => x.slug === sl)).filter(Boolean);
-  return `<nav class="crumb"><a href="${home}">tCamKit</a> › <a href="${pathOf(t.lang, ARTICLE_HUB.slug)}">${esc(hx.name)}</a> › <span>${esc(a.name)}</span></nav>
+  const rel = art.related.map(articleById).filter(Boolean);
+  return `<nav class="crumb"><a href="${home}">tCamKit</a> › <a href="${artPath(t.lang)}">${esc(hx.name)}</a> › <span>${esc(a.name)}</span></nav>
 <article><h1>${esc(a.h1)}</h1><p class="meta">${ic('clock')}<span>${esc(hx.upd)}: <time datetime="${art.date}">${art.date}</time> · tinsoftware</span></p><p class="lead">${esc(a.lead)}</p><!--z:top-->
 <nav class="box toc"><h2>${esc(hx.toc)}</h2><ol>${a.secs.map((s, i) => `<li><a href="#s${i + 1}">${esc(s.h)}</a></li>`).join('')}</ol></nav>
 ${a.secs.map(sec).join('')}
 <section class="box appbox"><h2>${ic('wand-sparkles')}${esc(hx.appH)}</h2><p>${esc(a.app)}</p><div class="row">${tools.map((x) => `<a class="btn" href="${pathOf(t.lang, x.slug)}">${ic(x.icon)}<span>${esc(x[t.lang].name)}</span></a>`).join('')}<a class="btn pri" href="${DOWNLOAD_URL}" rel="noopener">${ic('download')}<span>${esc(t.deskBtn)}</span></a></div></section></article><!--z:mid-->
-${rel.length ? `<section class="box"><h2>${ic('book-open')}${esc(hx.relH)}</h2><div class="grid">${rel.map((r) => `<a class="card" href="${pathOf(t.lang, r.slug)}"><h3>${ic(r.icon)}${esc(r[t.lang].name)}</h3><p>${esc(r[t.lang].lead)}</p></a>`).join('')}</div></section>` : ''}`;
+${rel.length ? `<section class="box"><h2>${ic('book-open')}${esc(hx.relH)}</h2><div class="grid">${rel.map((r) => `<a class="card" href="${artPath(t.lang, r)}"><h3>${ic(r.icon)}${esc(r[t.lang].name)}</h3><p>${esc(r[t.lang].lead)}</p></a>`).join('')}</div></section>` : ''}`;
 }
 
 function brandTable(t) {
@@ -362,18 +362,20 @@ function productsBox(t, tt, aff) {
 }
 
 /** lang: vi | en · slug: '' (trang chủ) hoặc một TOOLS[].slug */
-export function renderPage(lang, slug = '', basic = {}) {
+export function renderPage(lang, slug = '', basic = {}, opt = {}) {
   const t = T[lang] || T.vi;
   const tool = TOOLS.find((x) => x.slug === slug) || null;
   const pg = PAGES.find((x) => x.slug === slug) || null;
-  const art = ARTICLES.find((x) => x.slug === slug) || null;
-  const hub = slug === ARTICLE_HUB.slug;
+  const art = opt.art || null;
+  const hub = !!opt.hub;
   const hx = ARTICLE_HUB[t.lang === 'en' ? 'en' : 'vi'];
   const tt = tool ? tool[t.lang] : pg ? pg[t.lang] : art ? art[t.lang] : hub ? hx : null;
   const intro = t.lang === 'en' ? INTRO_URL_EN : INTRO_URL;
-  const canon = abs(t.lang, slug);
+  // bài viết: đường dẫn riêng từng ngôn ngữ (giống tFolderAudit) – /bai-viet/<slug vi> · /en/guides/<slug en>
+  const href = (L) => (art || hub ? artPath(L, art || undefined) : pathOf(L, slug));
+  const canon = SITE + href(t.lang);
   const home = pathOf(t.lang, '');
-  const other = pathOf(t.lang === 'en' ? 'vi' : 'en', slug);
+  const other = href(t.lang === 'en' ? 'vi' : 'en');
   const title = tt ? tt.title : t.title;
   const desc = tt ? tt.desc : t.desc;
   const faq = art ? art[t.lang].faq : hub ? t.faq : pg ? (pg.kind === 'faq' ? CAM_FAQ[t.lang] : t.faq) : tt ? [...tt.faq, ...t.faq.slice(1)] : t.faq;
@@ -395,11 +397,11 @@ export function renderPage(lang, slug = '', basic = {}) {
       author: { '@type': 'Organization', name: 'tinsoftware', url: 'https://tinsoftware.net' },
       publisher: { '@type': 'Organization', name: 'tinsoftware', url: 'https://tinsoftware.net', logo: { '@type': 'ImageObject', url: SITE + '/icon-192.png' } } });
     ld.push({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
-      { '@type': 'ListItem', position: 1, name: 'tCamKit', item: abs(t.lang, '') }, { '@type': 'ListItem', position: 2, name: hx.name, item: abs(t.lang, ARTICLE_HUB.slug) },
+      { '@type': 'ListItem', position: 1, name: 'tCamKit', item: abs(t.lang, '') }, { '@type': 'ListItem', position: 2, name: hx.name, item: SITE + artPath(t.lang) },
       { '@type': 'ListItem', position: 3, name: tt.name, item: canon }] });
   } else if (hub) {
     ld.push({ '@context': 'https://schema.org', '@type': 'CollectionPage', name: hx.h1, url: canon, inLanguage: t.lang,
-      mainEntity: { '@type': 'ItemList', itemListElement: ARTICLES.map((a, i) => ({ '@type': 'ListItem', position: i + 1, url: abs(t.lang, a.slug), name: a[t.lang].h1 })) } });
+      mainEntity: { '@type': 'ItemList', itemListElement: ARTICLES.map((a, i) => ({ '@type': 'ListItem', position: i + 1, url: SITE + artPath(t.lang, a), name: a[t.lang].h1 })) } });
     ld.push({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
       { '@type': 'ListItem', position: 1, name: 'tCamKit', item: abs(t.lang, '') }, { '@type': 'ListItem', position: 2, name: hx.name, item: canon }] });
   } else if (pg) {
@@ -411,8 +413,8 @@ export function renderPage(lang, slug = '', basic = {}) {
   }
   const cards = [...TOOLS, ...PAGES].map((x) => `<a class="card" href="${pathOf(t.lang, x.slug)}"${x.slug === slug ? ' aria-current="page"' : ''}><h3>${ic(x.icon)}${esc(x[t.lang].name)}</h3><p>${esc(x[t.lang].lead)}</p></a>`).join('');
   const u = UI[t.lang];
-  const artCards = (list) => list.map((a) => `<a class="card" href="${pathOf(t.lang, a.slug)}"${a.slug === slug ? ' aria-current="page"' : ''}><h3>${ic(a.icon)}${esc(a[t.lang].name)}</h3><p>${esc(a[t.lang].lead)}</p></a>`).join('');
-  const artBox = (h, list) => list.length ? `<section class="box"><h2>${ic('book-open')}${esc(h)}</h2><div class="grid">${artCards(list)}</div><p class="more"><a href="${pathOf(t.lang, ARTICLE_HUB.slug)}">${esc(hx.allH)} ›</a></p></section>` : '';
+  const artCards = (list) => list.map((a) => `<a class="card" href="${artPath(t.lang, a)}"${a === art ? ' aria-current="page"' : ''}><h3>${ic(a.icon)}${esc(a[t.lang].name)}</h3><p>${esc(a[t.lang].lead)}</p></a>`).join('');
+  const artBox = (h, list) => list.length ? `<section class="box"><h2>${ic('book-open')}${esc(h)}</h2><div class="grid">${artCards(list)}</div><p class="more"><a href="${artPath(t.lang)}">${esc(hx.allH)} ›</a></p></section>` : '';
   const body = art ? articleBody(t, art, hx, home)
     : hub ? `<nav class="crumb"><a href="${home}">tCamKit</a> › <span>${esc(hx.name)}</span></nav><h1>${esc(hx.h1)}</h1><p class="lead">${esc(hx.lead)}</p><!--z:top-->
 <section class="box"><h2>${ic('book-open')}${esc(hx.allH)}</h2><div class="grid">${artCards(ARTICLES)}</div></section><!--z:mid-->`
@@ -432,7 +434,7 @@ ${artBox(hx.name, ARTICLES)}`;
   return `<!doctype html>
 <html lang="${t.lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title><meta name="description" content="${esc(desc)}"><meta name="robots" content="index,follow,max-image-preview:large">
-<link rel="canonical" href="${canon}"><link rel="alternate" hreflang="vi" href="${abs('vi', slug)}"><link rel="alternate" hreflang="en" href="${abs('en', slug)}"><link rel="alternate" hreflang="x-default" href="${abs('vi', slug)}">
+<link rel="canonical" href="${canon}"><link rel="alternate" hreflang="vi" href="${SITE + href('vi')}"><link rel="alternate" hreflang="en" href="${SITE + href('en')}"><link rel="alternate" hreflang="x-default" href="${SITE + href('vi')}">
 <meta property="og:type" content="${art ? 'article' : 'website'}"><meta property="og:site_name" content="tCamKit"><meta property="og:locale" content="${t.lang === 'en' ? 'en_US' : 'vi_VN'}">
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${canon}"><meta property="og:image" content="${SITE}/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#2563eb">
@@ -453,12 +455,19 @@ ${tool ? `<script type="application/json" id="tcc-ui">${ldj(u)}</script><script 
 </body></html>`;
 }
 
+export const renderArticle = (lang, art, basic = {}) => renderPage(lang, '', basic, { art });
+export const renderHub = (lang, basic = {}) => renderPage(lang, '', basic, { hub: true });
+
 export function sitemap() {
   const xs = ['', ...SLUGS].map((s) => {
     const alt = `<xhtml:link rel="alternate" hreflang="vi" href="${abs('vi', s)}"/><xhtml:link rel="alternate" hreflang="en" href="${abs('en', s)}"/><xhtml:link rel="alternate" hreflang="x-default" href="${abs('vi', s)}"/>`;
-    const a = ARTICLES.find((x) => x.slug === s);
-    const lm = a ? `<lastmod>${a.date}</lastmod>` : '';
-    return ['vi', 'en'].map((l) => `<url><loc>${abs(l, s)}</loc>${lm}${alt}<changefreq>${a ? 'monthly' : 'weekly'}</changefreq><priority>${s ? (a ? '0.7' : '0.8') : '1.0'}</priority></url>`).join('');
+    return ['vi', 'en'].map((l) => `<url><loc>${abs(l, s)}</loc>${alt}<changefreq>weekly</changefreq><priority>${s ? '0.8' : '1.0'}</priority></url>`).join('');
   });
+  // bài viết: trang tổng hợp + từng bài, mỗi ngôn ngữ một đường dẫn riêng (hreflang ghép cặp vi ↔ en)
+  for (const a of [null, ...ARTICLES]) {
+    const u = (L) => SITE + artPath(L, a || undefined);
+    const alt = `<xhtml:link rel="alternate" hreflang="vi" href="${u('vi')}"/><xhtml:link rel="alternate" hreflang="en" href="${u('en')}"/><xhtml:link rel="alternate" hreflang="x-default" href="${u('vi')}"/>`;
+    xs.push(['vi', 'en'].map((l) => `<url><loc>${u(l)}</loc>${a ? `<lastmod>${a.date}</lastmod>` : ''}${alt}<changefreq>${a ? 'monthly' : 'weekly'}</changefreq><priority>${a ? '0.7' : '0.8'}</priority></url>`).join(''));
+  }
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">${xs.join('')}</urlset>\n`;
 }

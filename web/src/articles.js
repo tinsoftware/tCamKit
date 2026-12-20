@@ -1,10 +1,11 @@
 // tCamKit web – BÀI VIẾT hướng dẫn (SEO). NỘI DUNG CÔNG KHAI hiện cho người dùng: không đưa dữ liệu thật (tên thiết bị, IP, ID, mã QR
 // của khách), kế hoạch kinh doanh hay liên kết tiếp thị vào đây. Ví dụ dùng địa chỉ giả 192.168.1.64, mật khẩu "matkhau".
-// Mỗi bài: slug (giống nhau ở /vi và /en), icon (web/src/icons.js), date (ngày cập nhật), tools (slug công cụ liên quan),
-// related (slug bài liên quan); vi / en: name (thẻ), title, desc (meta), h1, lead, secs [{ h, p[], ul[], ol[], code[] }], app (làm bằng tCamKit), faq [[hỏi, đáp]].
+// Đường dẫn giống tFolderAudit: /bai-viet · /bai-viet/<slug vi> · /en/guides · /en/guides/<slug en>; slug của ngôn ngữ kia → 301.
+// Mỗi bài: id cố định (khoá nội bộ, related), icon (web/src/icons.js), date (ngày cập nhật), tools (slug công cụ liên quan),
+// related (id bài liên quan); vi / en: slug riêng từng ngôn ngữ, name (thẻ), title, desc (meta), h1, lead, secs [{ h, p[], ul[], ol[], code[] }], app (làm bằng tCamKit), faq [[hỏi, đáp]].
 
 export const ARTICLE_HUB = {
-  slug: 'bai-viet', icon: 'book-open',
+  icon: 'book-open', path: { vi: '/bai-viet', en: '/en/guides' },
   vi: { name: 'Bài viết hướng dẫn camera', title: 'Hướng dẫn camera giám sát: xem trên máy tính, RTSP, ONVIF, xem từ xa, ghi hình | tCamKit',
     desc: 'Bài viết hướng dẫn camera giám sát dễ hiểu: xem camera trên máy tính, link RTSP, ONVIF, tìm IP camera, xem từ xa an toàn, ghi hình bằng máy tính, xem lại đầu ghi, camera PTZ, bảo mật camera.',
     h1: 'Bài viết hướng dẫn camera', lead: 'Hướng dẫn từng bước cho camera Hikvision, Dahua, KBVision, Ezviz, Imou, Tapo, Yoosee… – từ xem trên máy tính, xem từ xa đến ghi hình và bảo mật.',
@@ -17,10 +18,10 @@ export const ARTICLE_HUB = {
 
 export const ARTICLES = [
   {
-    slug: 'xem-camera-tren-may-tinh', icon: 'monitor-play', date: '2026-12-20', tools: ['tao-link-rtsp', 'chuyen-danh-sach-camera'],
-    related: ['rtsp-la-gi', 'tim-ip-camera', 'camera-wifi-p2p-xem-tren-may-tinh'],
+    id: 'view-pc', icon: 'monitor-play', date: '2026-12-20', tools: ['tao-link-rtsp', 'chuyen-danh-sach-camera'],
+    related: ['rtsp', 'find-ip', 'p2p'],
     vi: {
-      name: 'Cách xem camera trên máy tính (mọi hãng)',
+      slug: 'xem-camera-tren-may-tinh', name: 'Cách xem camera trên máy tính (mọi hãng)',
       title: 'Cách xem camera trên máy tính: Hikvision, Dahua, Ezviz, Imou, Tapo trên một màn hình | tCamKit',
       desc: 'Hướng dẫn xem camera giám sát trên máy tính Windows: dùng phần mềm hãng, VLC với link RTSP, hoặc xem chung nhiều hãng trên một lưới bằng tCamKit. Kèm cách lấy IP, mật khẩu và xử lý lỗi thường gặp.',
       h1: 'Cách xem camera trên máy tính – mọi hãng trên một màn hình',
@@ -52,7 +53,7 @@ export const ARTICLES = [
       ],
     },
     en: {
-      name: 'How to view security cameras on a PC',
+      slug: 'view-security-cameras-on-pc', name: 'How to view security cameras on a PC',
       title: 'How to view security cameras on a PC: Hikvision, Dahua, Reolink, Tapo on one screen | tCamKit',
       desc: 'View security cameras on a Windows PC: vendor software, VLC with an RTSP URL, or every brand on one grid with tCamKit. Includes how to get the IP and password, and common fixes.',
       h1: 'How to view security cameras on a PC – every brand on one screen',
@@ -85,9 +86,9 @@ export const ARTICLES = [
     },
   },
   {
-    slug: 'rtsp-la-gi', icon: 'link', date: '2026-12-20', tools: ['tao-link-rtsp'], related: ['onvif-la-gi', 'xem-camera-tren-may-tinh', 'tim-ip-camera'],
+    id: 'rtsp', icon: 'link', date: '2026-12-20', tools: ['tao-link-rtsp'], related: ['onvif', 'view-pc', 'find-ip'],
     vi: {
-      name: 'RTSP là gì? Link RTSP camera theo hãng',
+      slug: 'rtsp-la-gi', name: 'RTSP là gì? Link RTSP camera theo hãng',
       title: 'RTSP là gì? Cách lấy link RTSP camera Hikvision, Dahua, Ezviz, Imou, Tapo, Reolink | tCamKit',
       desc: 'RTSP là gì, link RTSP camera gồm những phần nào, luồng chính và luồng phụ khác gì, cách bật RTSP trên Tapo, Reolink, Ezviz và mẫu đường dẫn của các hãng phổ biến.',
       h1: 'RTSP là gì? Cách lấy link RTSP của camera',
@@ -116,7 +117,7 @@ export const ARTICLES = [
       ],
     },
     en: {
-      name: 'What is RTSP? Camera RTSP URLs by brand',
+      slug: 'what-is-rtsp-camera-url', name: 'What is RTSP? Camera RTSP URLs by brand',
       title: 'What is RTSP? How to get the RTSP URL for Hikvision, Dahua, Reolink, Tapo, Ezviz cameras | tCamKit',
       desc: 'What RTSP is, the parts of a camera RTSP URL, main vs sub stream, how to enable RTSP on Tapo, Reolink and Ezviz, and URL patterns for popular brands.',
       h1: 'What is RTSP? How to get your camera’s RTSP URL',
@@ -146,9 +147,9 @@ export const ARTICLES = [
     },
   },
   {
-    slug: 'onvif-la-gi', icon: 'network', date: '2026-12-20', tools: ['tao-link-rtsp'], related: ['rtsp-la-gi', 'tim-ip-camera', 'dieu-khien-camera-ptz'],
+    id: 'onvif', icon: 'network', date: '2026-12-20', tools: ['tao-link-rtsp'], related: ['rtsp', 'find-ip', 'ptz'],
     vi: {
-      name: 'ONVIF là gì? Dùng camera khác hãng chung đầu ghi',
+      slug: 'onvif-la-gi', name: 'ONVIF là gì? Dùng camera khác hãng chung đầu ghi',
       title: 'ONVIF là gì? Profile S, G, T – dùng camera khác hãng chung đầu ghi, phần mềm | tCamKit',
       desc: 'ONVIF là chuẩn chung để camera, đầu ghi và phần mềm khác hãng nói chuyện với nhau: tự dò camera, lấy link luồng, điều khiển PTZ. Giải thích Profile S, G, T và cách bật ONVIF.',
       h1: 'ONVIF là gì? Vì sao camera nên có ONVIF',
@@ -177,7 +178,7 @@ export const ARTICLES = [
       ],
     },
     en: {
-      name: 'What is ONVIF? Mix camera brands on one NVR',
+      slug: 'what-is-onvif', name: 'What is ONVIF? Mix camera brands on one NVR',
       title: 'What is ONVIF? Profile S, G, T – mix camera brands with NVRs and software | tCamKit',
       desc: 'ONVIF is the common standard that lets cameras, NVRs and software from different brands work together: discovery, stream URLs, PTZ control. Profiles S, G and T explained, plus how to enable ONVIF.',
       h1: 'What is ONVIF? Why your camera should have it',
@@ -207,9 +208,9 @@ export const ARTICLES = [
     },
   },
   {
-    slug: 'tim-ip-camera', icon: 'radar', date: '2026-12-20', tools: ['tao-link-rtsp'], related: ['onvif-la-gi', 'xem-camera-tren-may-tinh', 'bao-mat-camera'],
+    id: 'find-ip', icon: 'radar', date: '2026-12-20', tools: ['tao-link-rtsp'], related: ['onvif', 'view-pc', 'security'],
     vi: {
-      name: 'Cách tìm địa chỉ IP camera, đầu ghi',
+      slug: 'tim-ip-camera', name: 'Cách tìm địa chỉ IP camera, đầu ghi',
       title: 'Cách tìm địa chỉ IP camera, đầu ghi Hikvision, Dahua trong mạng – kể cả khi quên | tCamKit',
       desc: 'Các cách tìm IP camera và đầu ghi: dò ONVIF, SADP (Hikvision), ConfigTool (Dahua), danh sách thiết bị trên router, app của hãng. Kèm lưu ý tường lửa Windows và đặt IP cố định.',
       h1: 'Cách tìm địa chỉ IP của camera và đầu ghi',
@@ -235,7 +236,7 @@ export const ARTICLES = [
       ],
     },
     en: {
-      name: 'How to find a camera’s or NVR’s IP address',
+      slug: 'find-camera-ip-address', name: 'How to find a camera’s or NVR’s IP address',
       title: 'How to find the IP address of a Hikvision, Dahua camera or NVR on your network | tCamKit',
       desc: 'Ways to find camera and NVR IP addresses: ONVIF discovery, SADP (Hikvision), ConfigTool (Dahua), the router’s device list, the vendor app – plus Windows firewall tips and fixed IPs.',
       h1: 'How to find the IP address of a camera or NVR',
@@ -262,9 +263,9 @@ export const ARTICLES = [
     },
   },
   {
-    slug: 'xem-camera-tu-xa', icon: 'globe', date: '2026-12-20', tools: [], related: ['bao-mat-camera', 'camera-wifi-p2p-xem-tren-may-tinh', 'ghi-hinh-camera-bang-may-tinh'],
+    id: 'remote', icon: 'globe', date: '2026-12-20', tools: [], related: ['security', 'p2p', 'record-pc'],
     vi: {
-      name: 'Xem camera từ xa an toàn: P2P, DDNS hay VPN?',
+      slug: 'xem-camera-tu-xa', name: 'Xem camera từ xa an toàn: P2P, DDNS hay VPN?',
       title: 'Xem camera từ xa an toàn qua 4G, mạng khác: P2P, mở cổng DDNS hay VPN (Tailscale)? | tCamKit',
       desc: 'So sánh các cách xem camera từ xa: app P2P của hãng, mở cổng + tên miền DDNS, VPN (Tailscale, WireGuard). Vì sao không nên mở cổng camera ra Internet và cách thiết lập an toàn.',
       h1: 'Xem camera từ xa an toàn: P2P, DDNS hay VPN?',
@@ -286,7 +287,7 @@ export const ARTICLES = [
       ],
     },
     en: {
-      name: 'Safe remote camera viewing: P2P, DDNS or VPN?',
+      slug: 'remote-camera-viewing-p2p-ddns-vpn', name: 'Safe remote camera viewing: P2P, DDNS or VPN?',
       title: 'View security cameras remotely and safely: P2P app, port forwarding + DDNS, or VPN (Tailscale)? | tCamKit',
       desc: 'Compare ways to view cameras remotely: the vendor P2P app, port forwarding with DDNS, or a VPN (Tailscale, WireGuard). Why you should not expose camera ports and how to set it up safely.',
       h1: 'Safe remote camera viewing: P2P, DDNS or VPN?',
@@ -309,9 +310,9 @@ export const ARTICLES = [
     },
   },
   {
-    slug: 'ghi-hinh-camera-bang-may-tinh', icon: 'hard-drive', date: '2026-12-20', tools: ['tinh-o-cung-camera'], related: ['camera-ghi-duoc-bao-lau', 'xem-lai-trich-xuat-camera', 'xem-camera-tu-xa'],
+    id: 'record-pc', icon: 'hard-drive', date: '2026-12-20', tools: ['tinh-o-cung-camera'], related: ['storage', 'playback', 'remote'],
     vi: {
-      name: 'Ghi hình camera bằng máy tính thay đầu ghi',
+      slug: 'ghi-hinh-camera-bang-may-tinh', name: 'Ghi hình camera bằng máy tính thay đầu ghi',
       title: 'Ghi hình camera bằng máy tính, mini PC, Raspberry Pi thay đầu ghi: có nên không? | tCamKit',
       desc: 'Dùng máy tính, mini PC hay Raspberry Pi làm đầu ghi camera: ưu nhược điểm so với đầu ghi, cần phần cứng gì, tốn bao nhiêu ổ cứng, cách ghi 24/7, theo lịch, theo chuyển động và cảnh báo.',
       h1: 'Ghi hình camera bằng máy tính thay đầu ghi',
@@ -339,7 +340,7 @@ export const ARTICLES = [
       ],
     },
     en: {
-      name: 'Record cameras with a PC instead of an NVR',
+      slug: 'record-cameras-with-pc-instead-of-nvr', name: 'Record cameras with a PC instead of an NVR',
       title: 'Record security cameras with a PC, mini PC or Raspberry Pi instead of an NVR | tCamKit',
       desc: 'Using a PC, mini PC or Raspberry Pi as a camera recorder: pros and cons vs an NVR, hardware, storage, 24/7, scheduled and motion recording, and alerts.',
       h1: 'Recording cameras with a PC instead of an NVR',
@@ -368,9 +369,9 @@ export const ARTICLES = [
     },
   },
   {
-    slug: 'camera-ghi-duoc-bao-lau', icon: 'calculator', date: '2026-12-20', tools: ['tinh-o-cung-camera'], related: ['ghi-hinh-camera-bang-may-tinh', 'xem-lai-trich-xuat-camera'],
+    id: 'storage', icon: 'calculator', date: '2026-12-20', tools: ['tinh-o-cung-camera'], related: ['record-pc', 'playback'],
     vi: {
-      name: 'Camera ghi được bao nhiêu ngày? Cách tính ổ cứng',
+      slug: 'camera-ghi-duoc-bao-lau', name: 'Camera ghi được bao nhiêu ngày? Cách tính ổ cứng',
       title: 'Camera ghi được bao nhiêu ngày? Cách tính ổ cứng đầu ghi, thẻ nhớ theo độ phân giải, H.265 | tCamKit',
       desc: 'Cách tính dung lượng ổ cứng, thẻ nhớ cho camera: bitrate, độ phân giải, H.264 / H.265, số ngày lưu. Ví dụ 4 – 8 camera 1080p, 2K và mẹo để lưu được lâu hơn.',
       h1: 'Camera ghi được bao nhiêu ngày? Cách tính ổ cứng',
@@ -395,7 +396,7 @@ export const ARTICLES = [
       ],
     },
     en: {
-      name: 'How long can cameras record? Storage math',
+      slug: 'cctv-storage-how-many-days', name: 'How long can cameras record? Storage math',
       title: 'How many days can security cameras record? NVR hard drive and memory card calculator | tCamKit',
       desc: 'How to size hard drives and memory cards for cameras: bitrate, resolution, H.264 / H.265, retention days. Examples for 4 – 8 cameras at 1080p and 2K, plus tips to keep footage longer.',
       h1: 'How long can cameras record? Storage math',
@@ -421,9 +422,9 @@ export const ARTICLES = [
     },
   },
   {
-    slug: 'xem-lai-trich-xuat-camera', icon: 'history', date: '2026-12-20', tools: ['chuyen-danh-sach-camera'], related: ['ghi-hinh-camera-bang-may-tinh', 'camera-ghi-duoc-bao-lau', 'xem-camera-tren-may-tinh'],
+    id: 'playback', icon: 'history', date: '2026-12-20', tools: ['chuyen-danh-sach-camera'], related: ['record-pc', 'storage', 'view-pc'],
     vi: {
-      name: 'Xem lại và trích xuất video camera, đầu ghi',
+      slug: 'xem-lai-trich-xuat-camera', name: 'Xem lại và trích xuất video camera, đầu ghi',
       title: 'Cách xem lại camera và trích xuất video từ đầu ghi Hikvision, Dahua ra máy tính, USB | tCamKit',
       desc: 'Cách xem lại (playback) camera trên đầu ghi, điện thoại, máy tính; tải đoạn ghi ra MP4 qua RTSP, xuất ra USB; mở tệp .dav, .264; cắt đoạn gửi công an, bảo hiểm.',
       h1: 'Xem lại camera và trích xuất video từ đầu ghi',
@@ -448,7 +449,7 @@ export const ARTICLES = [
       ],
     },
     en: {
-      name: 'Play back and export camera / NVR video',
+      slug: 'nvr-playback-export-video', name: 'Play back and export camera / NVR video',
       title: 'How to play back cameras and export video from a Hikvision, Dahua NVR to PC or USB | tCamKit',
       desc: 'Play back cameras on the NVR, phone or PC; download clips to MP4 over RTSP, export to USB; open .dav and .264 files; trim clips for police or insurance.',
       h1: 'Playing back cameras and exporting NVR video',
@@ -474,9 +475,9 @@ export const ARTICLES = [
     },
   },
   {
-    slug: 'dieu-khien-camera-ptz', icon: 'move', date: '2026-12-20', tools: [], related: ['onvif-la-gi', 'xem-camera-tren-may-tinh'],
+    id: 'ptz', icon: 'move', date: '2026-12-20', tools: [], related: ['onvif', 'view-pc'],
     vi: {
-      name: 'Điều khiển camera xoay PTZ và vị trí đặt trước',
+      slug: 'dieu-khien-camera-ptz', name: 'Điều khiển camera xoay PTZ và vị trí đặt trước',
       title: 'Điều khiển camera xoay PTZ trên máy tính: xoay, zoom, vị trí đặt trước (preset) qua ONVIF | tCamKit',
       desc: 'Camera PTZ là gì, cách điều khiển xoay, nghiêng, zoom trên máy tính qua ONVIF, lưu và gọi vị trí đặt trước (preset), tuần tra và lưu ý với camera wifi xoay 360°.',
       h1: 'Điều khiển camera xoay PTZ và vị trí đặt trước',
@@ -500,7 +501,7 @@ export const ARTICLES = [
       ],
     },
     en: {
-      name: 'Control PTZ cameras and presets',
+      slug: 'ptz-camera-control-presets', name: 'Control PTZ cameras and presets',
       title: 'Control PTZ cameras on a PC: pan, tilt, zoom and presets over ONVIF | tCamKit',
       desc: 'What a PTZ camera is, how to pan, tilt and zoom from a PC over ONVIF, save and recall presets, patrols, and notes for 360° Wi-Fi cameras.',
       h1: 'Controlling PTZ cameras and presets',
@@ -525,9 +526,9 @@ export const ARTICLES = [
     },
   },
   {
-    slug: 'camera-wifi-p2p-xem-tren-may-tinh', icon: 'cctv', date: '2026-12-20', tools: ['tao-link-rtsp'], related: ['xem-camera-tren-may-tinh', 'rtsp-la-gi', 'bao-mat-camera'],
+    id: 'p2p', icon: 'cctv', date: '2026-12-20', tools: ['tao-link-rtsp'], related: ['view-pc', 'rtsp', 'security'],
     vi: {
-      name: 'Camera wifi giá rẻ (Yoosee, V360 Pro, iCSee…) xem trên máy tính được không?',
+      slug: 'camera-wifi-p2p-xem-tren-may-tinh', name: 'Camera wifi giá rẻ (Yoosee, V360 Pro, iCSee…) xem trên máy tính được không?',
       title: 'Camera Yoosee, V360 Pro, iCSee, CareCam xem trên máy tính được không? Cách kiểm tra RTSP | tCamKit',
       desc: 'Camera wifi giá rẻ dùng app P2P (Yoosee, V360 Pro, iCSee, CareCam…) có xem được trên máy tính, phần mềm chung không? Cách kiểm tra RTSP / ONVIF, link Yoosee, và lưu ý khi chia sẻ mã QR.',
       h1: 'Camera wifi giá rẻ dùng app P2P có xem trên máy tính được không?',
@@ -553,7 +554,7 @@ export const ARTICLES = [
       ],
     },
     en: {
-      name: 'Can budget Wi-Fi cameras (Yoosee, V360 Pro, iCSee…) be viewed on a PC?',
+      slug: 'p2p-wifi-camera-on-pc-yoosee-v360', name: 'Can budget Wi-Fi cameras (Yoosee, V360 Pro, iCSee…) be viewed on a PC?',
       title: 'Can Yoosee, V360 Pro, iCSee, CareCam cameras be viewed on a PC? How to check for RTSP | tCamKit',
       desc: 'Can budget P2P Wi-Fi cameras (Yoosee, V360 Pro, iCSee, CareCam…) be viewed on a PC or in multi-brand software? How to check for RTSP / ONVIF, the Yoosee URL, and a warning about share QR codes.',
       h1: 'Can budget P2P Wi-Fi cameras be viewed on a PC?',
@@ -580,9 +581,9 @@ export const ARTICLES = [
     },
   },
   {
-    slug: 'bao-mat-camera', icon: 'lock-keyhole', date: '2026-12-20', tools: [], related: ['xem-camera-tu-xa', 'tim-ip-camera', 'camera-wifi-p2p-xem-tren-may-tinh'],
+    id: 'security', icon: 'lock-keyhole', date: '2026-12-20', tools: [], related: ['remote', 'find-ip', 'p2p'],
     vi: {
-      name: 'Bảo mật camera giám sát: 10 việc nên làm',
+      slug: 'bao-mat-camera', name: 'Bảo mật camera giám sát: 10 việc nên làm',
       title: 'Bảo mật camera giám sát: 10 việc nên làm để camera không bị xem trộm, hack | tCamKit',
       desc: 'Hướng dẫn bảo mật camera và đầu ghi: đổi mật khẩu, cập nhật firmware, không mở cổng, tắt UPnP, tách mạng camera, cẩn thận mã QR chia sẻ, phần mềm lưu mật khẩu mã hóa.',
       h1: 'Bảo mật camera giám sát: 10 việc nên làm',
@@ -613,7 +614,7 @@ export const ARTICLES = [
       ],
     },
     en: {
-      name: 'Security camera security: 10 things to do',
+      slug: 'security-camera-security-tips', name: 'Security camera security: 10 things to do',
       title: 'Security camera security: 10 things to do so your cameras aren’t spied on or hacked | tCamKit',
       desc: 'How to secure cameras and NVRs: change passwords, update firmware, don’t forward ports, turn off UPnP, isolate the camera network, guard share QR codes, use software that encrypts passwords.',
       h1: 'Security camera security: 10 things to do',
@@ -646,4 +647,9 @@ export const ARTICLES = [
   },
 ];
 
-export const ARTICLE_SLUGS = ARTICLES.map((a) => a.slug);
+/** đường dẫn trang tổng hợp (không có a) hoặc một bài – giống tFolderAudit: /bai-viet/<slug vi> · /en/guides/<slug en> */
+export const artPath = (lang, a) => ARTICLE_HUB.path[lang === 'en' ? 'en' : 'vi'] + (a ? '/' + a[lang === 'en' ? 'en' : 'vi'].slug : '');
+export const articleById = (id) => ARTICLES.find((a) => a.id === id) || null;
+export const articleBySlug = (lang, slug) => ARTICLES.find((a) => a[lang === 'en' ? 'en' : 'vi'].slug === slug) || null;
+/** bài từng đặt ở gốc tên miền (/<slug vi>, /en/<slug vi> – bản đầu, vài giờ) → 301 về đường dẫn mới */
+export const LEGACY_ROOT = ['bai-viet', ...ARTICLES.map((a) => a.vi.slug)];
