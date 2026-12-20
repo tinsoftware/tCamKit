@@ -4,6 +4,7 @@
 import { ic } from './icons.js';
 import { BRANDS, buildUrl } from '../public/js/cam-core.js';
 import { CAM_FAQ, CAM_TIPS, CAM_LINES, affLinks } from './guides.js';
+import { ARTICLES, ARTICLE_HUB, ARTICLE_SLUGS } from './articles.js';
 
 export const SITE = 'https://tcamkit.tinsoftware.net';
 export const INTRO_URL = 'https://tinsoftware.net/app/tcamkit';
@@ -165,7 +166,7 @@ export const PAGES = [
   },
 ];
 
-export const SLUGS = [...TOOLS.map((x) => x.slug), ...PAGES.map((x) => x.slug)];
+export const SLUGS = [...TOOLS.map((x) => x.slug), ...PAGES.map((x) => x.slug), ARTICLE_HUB.slug, ...ARTICLE_SLUGS];
 
 export const T = {
   vi: {
@@ -176,7 +177,7 @@ export const T = {
     toolsH: 'Công cụ & hướng dẫn', open: 'Mở công cụ', howH: 'Cách dùng', faqH: 'Câu hỏi thường gặp', brandsH: 'Đường dẫn RTSP theo hãng',
     brandCols: ['Hãng', 'Luồng chính', 'Luồng phụ'],
     deskH: 'tCamKit bản máy tính (Windows, Linux)', deskBtn: 'Tải tCamKit miễn phí', deskNote: 'Windows 10/11 64-bit, chạy luôn không cần cài.', about: 'Giới thiệu tCamKit',
-    desk: ['tLive – xem trực tiếp: camera Hikvision, Dahua, KBVision, Imou, Ezviz, Tapo, Uniview, Reolink, ONVIF trên một lưới 1 / 4 / 9 / 16 ô; chụp ảnh, ghi hình một chạm.', 'tScan – tìm camera: dò camera và đầu ghi trong mạng (ONVIF, cổng RTSP), đoán hãng, lấy đường dẫn luồng tự động.', 'tRec – ghi hình & xem lại: video MP4 theo camera, ngày giờ; cắt đoạn; mở video xuất từ đầu ghi.', 'tTool – tạo link RTSP, kiểm tra luồng (độ phân giải, FPS, chuẩn nén), tính ổ cứng ghi hình. Nhập danh sách thiết bị từ SmartPSS / DSS.'],
+    desk: ['tLive – xem trực tiếp: camera và đầu ghi Hikvision, Dahua, KBVision, Imou, Ezviz, Tapo, Uniview, Reolink, ONVIF trên một lưới 1 – 36 ô; nhiều địa điểm, tự chuyển LAN / DDNS / VPN, điều khiển PTZ, chụp ảnh, ghi hình một chạm.', 'tScan – tìm camera: dò ONVIF, Hikvision SADP, Dahua DHIP và cổng RTSP trên mọi card mạng; hãng, model, MAC, số sê-ri.', 'tRec – xem lại: thanh thời gian 24 giờ, tua nhanh, từng khung hình, xuất đoạn MP4; tải đoạn ghi từ đầu ghi; mở .dav, .264.', 'tTool & tCam Gateway – tạo link RTSP, kiểm tra luồng, tính ổ cứng; máy luôn bật (cả Raspberry Pi) ghi theo lịch, cảnh báo chuyển động qua Telegram, web xem trên điện thoại.'],
     rights: 'Chỉ xem camera bạn sở hữu hoặc được phép truy cập.', local: 'Chạy ngay trên trình duyệt – không gửi mật khẩu, hình ảnh hay tệp lên máy chủ.',
     theme: 'Giao diện sáng / tối', langBtn: 'English', privacy: 'Quyền riêng tư', terms: 'Điều khoản', home: 'Tất cả công cụ',
     faq: [
@@ -193,7 +194,7 @@ export const T = {
     toolsH: 'Tools & guides', open: 'Open tool', howH: 'How to use', faqH: 'FAQ', brandsH: 'RTSP URL by brand',
     brandCols: ['Brand', 'Main stream', 'Sub stream'],
     deskH: 'tCamKit for desktop (Windows, Linux)', deskBtn: 'Download tCamKit free', deskNote: 'Windows 10/11 64-bit, portable – no installer.', about: 'About tCamKit',
-    desk: ['tLive – live view: Hikvision, Dahua, Imou, Ezviz, Tapo, Uniview, Reolink, ONVIF cameras on one 1 / 4 / 9 / 16 grid; one-click snapshot and recording.', 'tScan – find cameras: ONVIF and RTSP-port discovery on your network, brand guess, automatic stream URLs.', 'tRec – recordings: MP4 per camera and date, trim, open NVR exports.', 'tTool – RTSP URL builder, stream check (resolution, FPS, codec), storage calculator. Imports SmartPSS / DSS device lists.'],
+    desk: ['tLive – live view: Hikvision, Dahua, Imou, Ezviz, Tapo, Uniview, Reolink, ONVIF cameras and NVRs on one 1 – 36 tile grid; multiple sites, automatic LAN / DDNS / VPN failover, PTZ control, one-click snapshot and recording.', 'tScan – find cameras: ONVIF, Hikvision SADP, Dahua DHIP and RTSP-port discovery on every network adapter; brand, model, MAC, serial.', 'tRec – playback: 24-hour timeline, fast-forward, frame by frame, MP4 clip export; download clips from NVRs; opens .dav and .264.', 'tTool & tCam Gateway – RTSP URL builder, stream check, storage calculator; an always-on box (even a Raspberry Pi) records on schedule, sends motion alerts to Telegram, phone web view.'],
     rights: 'Only view cameras you own or are allowed to access.', local: 'Runs in your browser – passwords, images and files are never uploaded.',
     theme: 'Light / dark', langBtn: 'Tiếng Việt', privacy: 'Privacy', terms: 'Terms', home: 'All tools',
     faq: [
@@ -284,7 +285,10 @@ canvas.wave{width:100%;height:160px;border:1px solid var(--line);border-radius:1
 label.f.wide{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);margin:12px 0}.urlrow{display:flex;gap:8px}.urlrow input{flex:1;min-width:0;font-family:ui-monospace,Consolas,monospace;font-size:14px}
 .big{font-size:18px;font-weight:600;margin:10px 0}video.cam{width:100%;max-height:520px;background:#0f172a;border-radius:14px}
 .tbl{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted);font-weight:600}td code{font-size:13px;word-break:break-all}
-.tips{padding-left:22px}.tips li{margin:5px 0}.prods{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:14px}.prod{border:1px solid var(--line);border-radius:14px;padding:16px}.prod h3{display:flex;gap:8px;align-items:center;margin:0 0 4px;font-size:18px}.prod ul{padding-left:20px;margin:8px 0}.prod .ex{font-weight:600;margin:6px 0}.disc{border-top:1px solid var(--line);padding-top:10px}
+.tips{padding-left:22px}.tips li{margin:5px 0}
+.art h2{margin-top:0}.art p{margin:8px 0}.art pre{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;overflow-x:auto;margin:8px 0}.art pre code{word-break:break-all;white-space:pre-wrap}
+.meta{display:flex;gap:6px;align-items:center;color:var(--muted);font-size:14px;margin:-4px 0 8px}.toc h2{font-size:17px;margin:0 0 6px}.toc ol{margin:0;padding-left:22px}.toc li{margin:3px 0}
+.appbox{border-color:var(--c)}.more{margin:10px 0 0;text-align:right}.prods{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:14px}.prod{border:1px solid var(--line);border-radius:14px;padding:16px}.prod h3{display:flex;gap:8px;align-items:center;margin:0 0 4px;font-size:18px}.prod ul{padding-left:20px;margin:8px 0}.prod .ex{font-weight:600;margin:6px 0}.disc{border-top:1px solid var(--line);padding-top:10px}
 footer{max-width:1040px;margin:0 auto;padding:20px 18px 40px;color:var(--muted);font-size:14px}footer a{color:var(--muted)}.zone{margin:16px 0}`;
 
 /** khung công cụ: các ô có id cố định – public/js/<tool>.js gắn xử lý */
@@ -320,6 +324,24 @@ ${fld('sf', u.fps, 'type="number" min="1" max="60" value="15"')}${fld('sn', u.ca
 }
 
 /** bảng đường dẫn RTSP theo hãng – nội dung tĩnh cho SEO (trang Tạo link RTSP) */
+/** một bài viết: mục lục, các phần, ô “Làm nhanh bằng tCamKit” (công cụ liên quan + tải app), bài liên quan */
+function articleBody(t, art, hx, home) {
+  const a = art[t.lang];
+  const sec = (s, i) => `<section class="box art" id="s${i + 1}"><h2>${esc(s.h)}</h2>` +
+    (s.p || []).map((x) => `<p>${esc(x)}</p>`).join('') +
+    (s.code ? s.code.map((x) => `<pre><code>${esc(x)}</code></pre>`).join('') : '') +
+    (s.ul ? `<ul class="tips">${s.ul.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : '') +
+    (s.ol ? `<ol class="steps">${s.ol.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>` : '') + '</section>';
+  const tools = art.tools.map((sl) => TOOLS.find((x) => x.slug === sl)).filter(Boolean);
+  const rel = art.related.map((sl) => ARTICLES.find((x) => x.slug === sl)).filter(Boolean);
+  return `<nav class="crumb"><a href="${home}">tCamKit</a> › <a href="${pathOf(t.lang, ARTICLE_HUB.slug)}">${esc(hx.name)}</a> › <span>${esc(a.name)}</span></nav>
+<article><h1>${esc(a.h1)}</h1><p class="meta">${ic('clock')}<span>${esc(hx.upd)}: <time datetime="${art.date}">${art.date}</time> · tinsoftware</span></p><p class="lead">${esc(a.lead)}</p><!--z:top-->
+<nav class="box toc"><h2>${esc(hx.toc)}</h2><ol>${a.secs.map((s, i) => `<li><a href="#s${i + 1}">${esc(s.h)}</a></li>`).join('')}</ol></nav>
+${a.secs.map(sec).join('')}
+<section class="box appbox"><h2>${ic('wand-sparkles')}${esc(hx.appH)}</h2><p>${esc(a.app)}</p><div class="row">${tools.map((x) => `<a class="btn" href="${pathOf(t.lang, x.slug)}">${ic(x.icon)}<span>${esc(x[t.lang].name)}</span></a>`).join('')}<a class="btn pri" href="${DOWNLOAD_URL}" rel="noopener">${ic('download')}<span>${esc(t.deskBtn)}</span></a></div></section></article><!--z:mid-->
+${rel.length ? `<section class="box"><h2>${ic('book-open')}${esc(hx.relH)}</h2><div class="grid">${rel.map((r) => `<a class="card" href="${pathOf(t.lang, r.slug)}"><h3>${ic(r.icon)}${esc(r[t.lang].name)}</h3><p>${esc(r[t.lang].lead)}</p></a>`).join('')}</div></section>` : ''}`;
+}
+
 function brandTable(t) {
   const row = (b) => `<tr><td>${esc(b.name)}</td><td><code>${esc(buildUrl(b.key, '192.168.1.64', { user: b.user || 'user', pass: 'pass', main: true }))}</code></td><td><code>${esc(buildUrl(b.key, '192.168.1.64', { user: b.user || 'user', pass: 'pass', main: false }))}</code></td></tr>`;
   return `<section class="box"><h2>${ic('cctv')}${esc(t.brandsH)}</h2><div class="tbl"><table><thead><tr>${t.brandCols.map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${BRANDS.map(row).join('')}</tbody></table></div></section>`;
@@ -344,14 +366,17 @@ export function renderPage(lang, slug = '', basic = {}) {
   const t = T[lang] || T.vi;
   const tool = TOOLS.find((x) => x.slug === slug) || null;
   const pg = PAGES.find((x) => x.slug === slug) || null;
-  const tt = tool ? tool[t.lang] : pg ? pg[t.lang] : null;
+  const art = ARTICLES.find((x) => x.slug === slug) || null;
+  const hub = slug === ARTICLE_HUB.slug;
+  const hx = ARTICLE_HUB[t.lang === 'en' ? 'en' : 'vi'];
+  const tt = tool ? tool[t.lang] : pg ? pg[t.lang] : art ? art[t.lang] : hub ? hx : null;
   const intro = t.lang === 'en' ? INTRO_URL_EN : INTRO_URL;
   const canon = abs(t.lang, slug);
   const home = pathOf(t.lang, '');
   const other = pathOf(t.lang === 'en' ? 'vi' : 'en', slug);
   const title = tt ? tt.title : t.title;
   const desc = tt ? tt.desc : t.desc;
-  const faq = pg ? (pg.kind === 'faq' ? CAM_FAQ[t.lang] : t.faq) : tt ? [...tt.faq, ...t.faq.slice(1)] : t.faq;
+  const faq = art ? art[t.lang].faq : hub ? t.faq : pg ? (pg.kind === 'faq' ? CAM_FAQ[t.lang] : t.faq) : tt ? [...tt.faq, ...t.faq.slice(1)] : t.faq;
   const ld = [
     {
       '@context': 'https://schema.org', '@type': 'WebApplication', name: tt ? `tCamKit – ${tt.name}` : 'tCamKit Web', url: canon, description: desc,
@@ -364,6 +389,19 @@ export function renderPage(lang, slug = '', basic = {}) {
     ld.push({ '@context': 'https://schema.org', '@type': 'HowTo', name: tt.h1, step: tt.steps.map((s, i) => ({ '@type': 'HowToStep', position: i + 1, text: s })) });
     ld.push({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
       { '@type': 'ListItem', position: 1, name: 'tCamKit', item: abs(t.lang, '') }, { '@type': 'ListItem', position: 2, name: tt.name, item: canon }] });
+  } else if (art) {
+    ld.push({ '@context': 'https://schema.org', '@type': 'Article', headline: tt.h1, description: desc, inLanguage: t.lang, url: canon,
+      mainEntityOfPage: canon, datePublished: art.date, dateModified: art.date, image: SITE + '/og.png',
+      author: { '@type': 'Organization', name: 'tinsoftware', url: 'https://tinsoftware.net' },
+      publisher: { '@type': 'Organization', name: 'tinsoftware', url: 'https://tinsoftware.net', logo: { '@type': 'ImageObject', url: SITE + '/icon-192.png' } } });
+    ld.push({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'tCamKit', item: abs(t.lang, '') }, { '@type': 'ListItem', position: 2, name: hx.name, item: abs(t.lang, ARTICLE_HUB.slug) },
+      { '@type': 'ListItem', position: 3, name: tt.name, item: canon }] });
+  } else if (hub) {
+    ld.push({ '@context': 'https://schema.org', '@type': 'CollectionPage', name: hx.h1, url: canon, inLanguage: t.lang,
+      mainEntity: { '@type': 'ItemList', itemListElement: ARTICLES.map((a, i) => ({ '@type': 'ListItem', position: i + 1, url: abs(t.lang, a.slug), name: a[t.lang].h1 })) } });
+    ld.push({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'tCamKit', item: abs(t.lang, '') }, { '@type': 'ListItem', position: 2, name: hx.name, item: canon }] });
   } else if (pg) {
     ld.push({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
       { '@type': 'ListItem', position: 1, name: 'tCamKit', item: abs(t.lang, '') }, { '@type': 'ListItem', position: 2, name: tt.name, item: canon }] });
@@ -373,22 +411,29 @@ export function renderPage(lang, slug = '', basic = {}) {
   }
   const cards = [...TOOLS, ...PAGES].map((x) => `<a class="card" href="${pathOf(t.lang, x.slug)}"${x.slug === slug ? ' aria-current="page"' : ''}><h3>${ic(x.icon)}${esc(x[t.lang].name)}</h3><p>${esc(x[t.lang].lead)}</p></a>`).join('');
   const u = UI[t.lang];
-  const body = pg
+  const artCards = (list) => list.map((a) => `<a class="card" href="${pathOf(t.lang, a.slug)}"${a.slug === slug ? ' aria-current="page"' : ''}><h3>${ic(a.icon)}${esc(a[t.lang].name)}</h3><p>${esc(a[t.lang].lead)}</p></a>`).join('');
+  const artBox = (h, list) => list.length ? `<section class="box"><h2>${ic('book-open')}${esc(h)}</h2><div class="grid">${artCards(list)}</div><p class="more"><a href="${pathOf(t.lang, ARTICLE_HUB.slug)}">${esc(hx.allH)} ›</a></p></section>` : '';
+  const body = art ? articleBody(t, art, hx, home)
+    : hub ? `<nav class="crumb"><a href="${home}">tCamKit</a> › <span>${esc(hx.name)}</span></nav><h1>${esc(hx.h1)}</h1><p class="lead">${esc(hx.lead)}</p><!--z:top-->
+<section class="box"><h2>${ic('book-open')}${esc(hx.allH)}</h2><div class="grid">${artCards(ARTICLES)}</div></section><!--z:mid-->`
+    : pg
     ? `<nav class="crumb"><a href="${home}">tCamKit</a> › <span>${esc(tt.name)}</span></nav><h1>${esc(tt.h1)}</h1><p class="lead">${esc(tt.lead)}</p><!--z:top-->
 ${pg.kind === 'faq' ? `<section class="box"><h2>${ic('wand-sparkles')}${esc(tt.tipsH)}</h2><ul class="tips">${CAM_TIPS[t.lang].map((x) => `<li>${esc(x)}</li>`).join('')}</ul></section>` : productsBox(t, tt, affLinks(basic))}<!--z:mid-->`
     : tt
     ? `<nav class="crumb"><a href="${home}">tCamKit</a> › <span>${esc(tt.name)}</span></nav><h1>${esc(tt.h1)}</h1><p class="lead">${esc(tt.lead)}</p><!--z:top-->
 <section class="box tool" id="tool">${toolBox(tool, u)}</section>
 <p class="rights">${ic('shield-check')}<span>${esc(t.local)} ${esc(t.rights)}</span></p>
-<section class="box"><h2>${ic('circle-help')}${esc(t.howH)}</h2><ol class="steps">${tt.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></section>${tool.js === 'rtsp' ? brandTable(t) : ''}<!--z:mid-->`
+<section class="box"><h2>${ic('circle-help')}${esc(t.howH)}</h2><ol class="steps">${tt.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></section>${tool.js === 'rtsp' ? brandTable(t) : ''}<!--z:mid-->
+${artBox(hx.relH, ARTICLES.filter((a) => a.tools.includes(tool.slug)))}`
     : `<h1><span class="app"><b>t</b>CamKit</span> • ${esc(t.h1)}</h1><p class="lead">${esc(t.lead)}</p><!--z:top-->
-<section class="box"><h2>${ic('layout-grid')}${esc(t.toolsH)}</h2><div class="grid">${cards}</div></section><!--z:mid-->`;
+<section class="box"><h2>${ic('layout-grid')}${esc(t.toolsH)}</h2><div class="grid">${cards}</div></section><!--z:mid-->
+${artBox(hx.name, ARTICLES)}`;
   const cta = tool ? tt.cta : '';
   return `<!doctype html>
 <html lang="${t.lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${esc(title)}</title><meta name="description" content="${esc(desc)}"><meta name="robots" content="index,follow,max-image-preview:large">
 <link rel="canonical" href="${canon}"><link rel="alternate" hreflang="vi" href="${abs('vi', slug)}"><link rel="alternate" hreflang="en" href="${abs('en', slug)}"><link rel="alternate" hreflang="x-default" href="${abs('vi', slug)}">
-<meta property="og:type" content="website"><meta property="og:site_name" content="tCamKit"><meta property="og:locale" content="${t.lang === 'en' ? 'en_US' : 'vi_VN'}">
+<meta property="og:type" content="${art ? 'article' : 'website'}"><meta property="og:site_name" content="tCamKit"><meta property="og:locale" content="${t.lang === 'en' ? 'en_US' : 'vi_VN'}">
 <meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${canon}"><meta property="og:image" content="${SITE}/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#2563eb">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/icon-192.png" sizes="192x192" type="image/png"><link rel="preload" href="/fonts/exo2-lat.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/fonts/exo2-vi.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/fonts/eco.css">
@@ -411,7 +456,9 @@ ${tool ? `<script type="application/json" id="tcc-ui">${ldj(u)}</script><script 
 export function sitemap() {
   const xs = ['', ...SLUGS].map((s) => {
     const alt = `<xhtml:link rel="alternate" hreflang="vi" href="${abs('vi', s)}"/><xhtml:link rel="alternate" hreflang="en" href="${abs('en', s)}"/><xhtml:link rel="alternate" hreflang="x-default" href="${abs('vi', s)}"/>`;
-    return ['vi', 'en'].map((l) => `<url><loc>${abs(l, s)}</loc>${alt}<changefreq>weekly</changefreq><priority>${s ? '0.8' : '1.0'}</priority></url>`).join('');
+    const a = ARTICLES.find((x) => x.slug === s);
+    const lm = a ? `<lastmod>${a.date}</lastmod>` : '';
+    return ['vi', 'en'].map((l) => `<url><loc>${abs(l, s)}</loc>${lm}${alt}<changefreq>${a ? 'monthly' : 'weekly'}</changefreq><priority>${s ? (a ? '0.7' : '0.8') : '1.0'}</priority></url>`).join('');
   });
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">${xs.join('')}</urlset>\n`;
 }

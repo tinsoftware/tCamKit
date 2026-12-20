@@ -3,6 +3,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../src/worker.js';
 import { SLUGS, SITE, TOOLS, PAGES, renderPage } from '../src/page.js';
+import { ARTICLES, ARTICLE_HUB } from '../src/articles.js';
+import { ICONS } from '../src/icons.js';
+import { readFileSync } from 'node:fs';
 import * as C from '../public/js/cam-core.js';
 
 const get = (path) => worker.fetch(new Request('https://tcamkit.tinsoftware.net' + path), {});
@@ -129,4 +132,39 @@ test('Gợi ý chọn camera: chưa cấu hình → chỉ trang hãng, không nh
   assert.ok(withAff.includes('liên kết tiếp thị'));
   const arr = renderPage('en', 'goi-y-camera', { aff: [{ id: 'poe-ip', url: 'https://example.com/p' }] });
   assert.ok(arr.includes('See price') && arr.includes('affiliate links'));
+});
+
+test('bài viết: Article + FAQPage + Breadcrumb 3 cấp, mục lục, liên kết hợp lệ, đủ 2 ngôn ngữ', async () => {
+  const slugs = new Set(SLUGS);
+  for (const a of ARTICLES) {
+    assert.ok(ICONS[a.icon], `biểu tượng ${a.icon}`);
+    for (const sl of [...a.tools, ...a.related]) assert.ok(slugs.has(sl), `${a.slug} → ${sl}`);
+    for (const lang of ['vi', 'en']) {
+      const x = a[lang];
+      assert.ok(x && x.title && x.desc && x.h1 && x.secs.length >= 3 && x.faq.length >= 2 && x.app, `${a.slug} ${lang}`);
+      assert.ok(x.desc.length <= 230, `${a.slug} ${lang}: mô tả quá dài (${x.desc.length})`);
+      const r = await get(`${lang === 'en' ? '/en' : ''}/${a.slug}`);
+      assert.equal(r.status, 200, a.slug);
+      const h = await r.text();
+      for (const k of ['"@type":"Article"', '"@type":"FAQPage"', '"@type":"BreadcrumbList"', 'property="og:type" content="article"', 'href="#s1"', `${lang === 'en' ? '/en' : ''}/${ARTICLE_HUB.slug}"`])
+        assert.ok(h.includes(k), `${a.slug} ${lang}: ${k}`);
+      assert.ok(!h.includes('type="module"'));
+      // dữ liệu mẫu, không phải dữ liệu thật của người dùng
+      assert.ok(!/CFEO|V360-|@gmail/i.test(h.replace('tinsoftware89@gmail.com', '')), a.slug);
+    }
+  }
+  const hub = await (await get('/bai-viet')).text();
+  assert.ok(hub.includes('"@type":"CollectionPage"'));
+  for (const a of ARTICLES) assert.ok(hub.includes(`href="/${a.slug}"`), a.slug);
+  const home = await (await get('/en')).text();
+  assert.ok(home.includes('href="/en/rtsp-la-gi"'));
+  const tool = await (await get('/tao-link-rtsp')).text();
+  assert.ok(tool.includes('href="/rtsp-la-gi"'), 'công cụ có bài liên quan');
+  const sm = await (await get('/sitemap.xml')).text();
+  assert.ok(sm.includes('<lastmod>'));
+});
+
+test('wrangler run_worker_first có mọi trang', () => {
+  const w = readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8');
+  for (const s of SLUGS) assert.ok(w.includes(`"/${s}"`), s);
 });
