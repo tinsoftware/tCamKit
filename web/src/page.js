@@ -4,7 +4,7 @@
 import { ic } from './icons.js';
 import { BRANDS, buildUrl } from '../public/js/cam-core.js';
 import { CAM_FAQ, CAM_TIPS, CAM_LINES, affLinks } from './guides.js';
-import { ARTICLES, ARTICLE_HUB, artPath, articleById } from './articles.js';
+import { ARTICLES, ARTICLE_HUB, TOPICS, artPath, articleById, topicById, topicPath } from './articles.js';
 
 export const SITE = 'https://tcamkit.tinsoftware.net';
 export const INTRO_URL = 'https://tinsoftware.net/app/tcamkit';
@@ -288,7 +288,7 @@ label.f.wide{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var
 .tips{padding-left:22px}.tips li{margin:5px 0}
 .art h2{margin-top:0}.art p{margin:8px 0}.art pre{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;overflow-x:auto;margin:8px 0}.art pre code{word-break:break-all;white-space:pre-wrap}
 .meta{display:flex;gap:6px;align-items:center;color:var(--muted);font-size:14px;margin:-4px 0 8px}.toc h2{font-size:17px;margin:0 0 6px}.toc ol{margin:0;padding-left:22px}.toc li{margin:3px 0}
-.appbox{border-color:var(--c)}.more{margin:10px 0 0;text-align:right}.prods{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:14px}.prod{border:1px solid var(--line);border-radius:14px;padding:16px}.prod h3{display:flex;gap:8px;align-items:center;margin:0 0 4px;font-size:18px}.prod ul{padding-left:20px;margin:8px 0}.prod .ex{font-weight:600;margin:6px 0}.disc{border-top:1px solid var(--line);padding-top:10px}
+.appbox{border-color:var(--c)}.tchips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px}.tchips a{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);border-radius:999px;padding:6px 12px;text-decoration:none;color:var(--ink);background:var(--card);font-size:14px}.tchips a[aria-current]{border-color:var(--c);color:var(--c)}.box h2 a{text-decoration:none;color:inherit}.more{margin:10px 0 0;text-align:right}.prods{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:14px}.prod{border:1px solid var(--line);border-radius:14px;padding:16px}.prod h3{display:flex;gap:8px;align-items:center;margin:0 0 4px;font-size:18px}.prod ul{padding-left:20px;margin:8px 0}.prod .ex{font-weight:600;margin:6px 0}.disc{border-top:1px solid var(--line);padding-top:10px}
 footer{max-width:1040px;margin:0 auto;padding:20px 18px 40px;color:var(--muted);font-size:14px}footer a{color:var(--muted)}.zone{margin:16px 0}`;
 
 /** khung công cụ: các ô có id cố định – public/js/<tool>.js gắn xử lý */
@@ -324,6 +324,9 @@ ${fld('sf', u.fps, 'type="number" min="1" max="60" value="15"')}${fld('sn', u.ca
 }
 
 /** bảng đường dẫn RTSP theo hãng – nội dung tĩnh cho SEO (trang Tạo link RTSP) */
+/** dải chuyên mục (trang Blog, chuyên mục, bài) */
+const catChips = (L, cur = null) => `<nav class="tchips">${TOPICS.map((tp) => `<a href="${topicPath(L, tp)}"${tp === cur ? ' aria-current="page"' : ''}>${ic(tp.icon)}<span>${esc(tp[L][0])}</span></a>`).join('')}</nav>`;
+
 /** một bài viết: mục lục, các phần, ô “Làm nhanh bằng tCamKit” (công cụ liên quan + tải app), bài liên quan */
 function articleBody(t, art, hx, home) {
   const a = art[t.lang];
@@ -334,7 +337,8 @@ function articleBody(t, art, hx, home) {
     (s.ol ? `<ol class="steps">${s.ol.map((x) => `<li>${esc(x)}</li>`).join('')}</ol>` : '') + '</section>';
   const tools = art.tools.map((sl) => TOOLS.find((x) => x.slug === sl)).filter(Boolean);
   const rel = art.related.map(articleById).filter(Boolean);
-  return `<nav class="crumb"><a href="${home}">tCamKit</a> › <a href="${artPath(t.lang)}">${esc(hx.name)}</a> › <span>${esc(a.name)}</span></nav>
+  const tp = topicById(art.topic);
+  return `<nav class="crumb"><a href="${home}">tCamKit</a> › <a href="${artPath(t.lang)}">${esc(hx.name)}</a> › <a href="${topicPath(t.lang, tp)}">${esc(tp[t.lang][0])}</a></nav>
 <article><h1>${esc(a.h1)}</h1><p class="meta">${ic('clock')}<span>${esc(hx.upd)}: <time datetime="${art.date}">${art.date}</time> · tinsoftware</span></p><p class="lead">${esc(a.lead)}</p><!--z:top-->
 <nav class="box toc"><h2>${esc(hx.toc)}</h2><ol>${a.secs.map((s, i) => `<li><a href="#s${i + 1}">${esc(s.h)}</a></li>`).join('')}</ol></nav>
 ${a.secs.map(sec).join('')}
@@ -368,17 +372,20 @@ export function renderPage(lang, slug = '', basic = {}, opt = {}) {
   const pg = PAGES.find((x) => x.slug === slug) || null;
   const art = opt.art || null;
   const hub = !!opt.hub;
+  const topic = opt.topic || null;
   const hx = ARTICLE_HUB[t.lang === 'en' ? 'en' : 'vi'];
-  const tt = tool ? tool[t.lang] : pg ? pg[t.lang] : art ? art[t.lang] : hub ? hx : null;
+  const tpx = topic ? { name: topic[t.lang][0], h1: topic[t.lang][0], lead: topic[t.lang][1], title: hx.topicTitle.replace('{t}', topic[t.lang][0]),
+    desc: `${topic[t.lang][1]} ${ARTICLES.filter((a) => a.topic === topic.id).map((a) => a[t.lang].name).join(' · ')}`.slice(0, 230) } : null;
+  const tt = tool ? tool[t.lang] : pg ? pg[t.lang] : art ? art[t.lang] : hub ? hx : topic ? tpx : null;
   const intro = t.lang === 'en' ? INTRO_URL_EN : INTRO_URL;
   // bài viết: đường dẫn riêng từng ngôn ngữ (giống tFolderAudit) – /bai-viet/<slug vi> · /en/guides/<slug en>
-  const href = (L) => (art || hub ? artPath(L, art || undefined) : pathOf(L, slug));
+  const href = (L) => (topic ? topicPath(L, topic) : art || hub ? artPath(L, art || undefined) : pathOf(L, slug));
   const canon = SITE + href(t.lang);
   const home = pathOf(t.lang, '');
   const other = href(t.lang === 'en' ? 'vi' : 'en');
   const title = tt ? tt.title : t.title;
   const desc = tt ? tt.desc : t.desc;
-  const faq = art ? art[t.lang].faq : hub ? t.faq : pg ? (pg.kind === 'faq' ? CAM_FAQ[t.lang] : t.faq) : tt ? [...tt.faq, ...t.faq.slice(1)] : t.faq;
+  const faq = art ? art[t.lang].faq : hub || topic ? t.faq : pg ? (pg.kind === 'faq' ? CAM_FAQ[t.lang] : t.faq) : tt ? [...tt.faq, ...t.faq.slice(1)] : t.faq;
   const ld = [
     {
       '@context': 'https://schema.org', '@type': 'WebApplication', name: tt ? `tCamKit – ${tt.name}` : 'tCamKit Web', url: canon, description: desc,
@@ -393,12 +400,20 @@ export function renderPage(lang, slug = '', basic = {}, opt = {}) {
       { '@type': 'ListItem', position: 1, name: 'tCamKit', item: abs(t.lang, '') }, { '@type': 'ListItem', position: 2, name: tt.name, item: canon }] });
   } else if (art) {
     ld.push({ '@context': 'https://schema.org', '@type': 'Article', headline: tt.h1, description: desc, inLanguage: t.lang, url: canon,
-      mainEntityOfPage: canon, datePublished: art.date, dateModified: art.date, image: SITE + '/og.png',
+      mainEntityOfPage: canon, articleSection: topicById(art.topic)[t.lang][0], datePublished: art.date, dateModified: art.date, image: SITE + '/og.png',
       author: { '@type': 'Organization', name: 'tinsoftware', url: 'https://tinsoftware.net' },
       publisher: { '@type': 'Organization', name: 'tinsoftware', url: 'https://tinsoftware.net', logo: { '@type': 'ImageObject', url: SITE + '/icon-192.png' } } });
     ld.push({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
       { '@type': 'ListItem', position: 1, name: 'tCamKit', item: abs(t.lang, '') }, { '@type': 'ListItem', position: 2, name: hx.name, item: SITE + artPath(t.lang) },
-      { '@type': 'ListItem', position: 3, name: tt.name, item: canon }] });
+      { '@type': 'ListItem', position: 3, name: topicById(art.topic)[t.lang][0], item: SITE + topicPath(t.lang, topicById(art.topic)) },
+      { '@type': 'ListItem', position: 4, name: tt.name, item: canon }] });
+  } else if (topic) {
+    const list = ARTICLES.filter((a) => a.topic === topic.id);
+    ld.push({ '@context': 'https://schema.org', '@type': 'CollectionPage', name: tpx.h1, url: canon, inLanguage: t.lang,
+      mainEntity: { '@type': 'ItemList', itemListElement: list.map((a, i) => ({ '@type': 'ListItem', position: i + 1, url: SITE + artPath(t.lang, a), name: a[t.lang].h1 })) } });
+    ld.push({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'tCamKit', item: abs(t.lang, '') }, { '@type': 'ListItem', position: 2, name: hx.name, item: SITE + artPath(t.lang) },
+      { '@type': 'ListItem', position: 3, name: tpx.name, item: canon }] });
   } else if (hub) {
     ld.push({ '@context': 'https://schema.org', '@type': 'CollectionPage', name: hx.h1, url: canon, inLanguage: t.lang,
       mainEntity: { '@type': 'ItemList', itemListElement: ARTICLES.map((a, i) => ({ '@type': 'ListItem', position: i + 1, url: SITE + artPath(t.lang, a), name: a[t.lang].h1 })) } });
@@ -416,8 +431,11 @@ export function renderPage(lang, slug = '', basic = {}, opt = {}) {
   const artCards = (list) => list.map((a) => `<a class="card" href="${artPath(t.lang, a)}"${a === art ? ' aria-current="page"' : ''}><h3>${ic(a.icon)}${esc(a[t.lang].name)}</h3><p>${esc(a[t.lang].lead)}</p></a>`).join('');
   const artBox = (h, list) => list.length ? `<section class="box"><h2>${ic('book-open')}${esc(h)}</h2><div class="grid">${artCards(list)}</div><p class="more"><a href="${artPath(t.lang)}">${esc(hx.allH)} ›</a></p></section>` : '';
   const body = art ? articleBody(t, art, hx, home)
-    : hub ? `<nav class="crumb"><a href="${home}">tCamKit</a> › <span>${esc(hx.name)}</span></nav><h1>${esc(hx.h1)}</h1><p class="lead">${esc(hx.lead)}</p><!--z:top-->
-<section class="box"><h2>${ic('book-open')}${esc(hx.allH)}</h2><div class="grid">${artCards(ARTICLES)}</div></section><!--z:mid-->`
+    : hub ? `<nav class="crumb"><a href="${home}">tCamKit</a> › <span>${esc(hx.name)}</span></nav><h1>${esc(hx.h1)}</h1><p class="lead">${esc(hx.lead)}</p>${catChips(t.lang)}<!--z:top-->
+${TOPICS.map((tp) => `<section class="box" id="${tp.id}"><h2>${ic(tp.icon)}<a href="${topicPath(t.lang, tp)}">${esc(tp[t.lang][0])}</a></h2><p class="note">${esc(tp[t.lang][1])}</p><div class="grid">${artCards(ARTICLES.filter((a) => a.topic === tp.id))}</div></section>`).join('')}<!--z:mid-->`
+    : topic ? `<nav class="crumb"><a href="${home}">tCamKit</a> › <a href="${artPath(t.lang)}">${esc(hx.name)}</a> › <span>${esc(tpx.name)}</span></nav><h1>${esc(tpx.h1)}</h1><p class="lead">${esc(tpx.lead)}</p><!--z:top-->
+<section class="box"><div class="grid">${artCards(ARTICLES.filter((a) => a.topic === topic.id))}</div></section>
+<section class="box"><h2>${ic('book-open')}${esc(hx.others)}</h2>${catChips(t.lang, topic)}</section><!--z:mid-->`
     : pg
     ? `<nav class="crumb"><a href="${home}">tCamKit</a> › <span>${esc(tt.name)}</span></nav><h1>${esc(tt.h1)}</h1><p class="lead">${esc(tt.lead)}</p><!--z:top-->
 ${pg.kind === 'faq' ? `<section class="box"><h2>${ic('wand-sparkles')}${esc(tt.tipsH)}</h2><ul class="tips">${CAM_TIPS[t.lang].map((x) => `<li>${esc(x)}</li>`).join('')}</ul></section>` : productsBox(t, tt, affLinks(basic))}<!--z:mid-->`
@@ -443,13 +461,13 @@ ${artBox(hx.name, ARTICLES)}`;
 <script>try{var m=localStorage.getItem('tcc-theme')||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');document.documentElement.dataset.theme=m}catch(e){}</script>
 <style>${CSS}</style></head><body>
 <header><a class="brand" href="${home}"><img src="/favicon.svg" alt="" width="38" height="38"><span><b>t</b><i>CamKit</i><small>${esc(t.sub)}</small></span></a>
-<nav class="eco-ics"><a class="eco-ic" href="${other}" hreflang="${t.lang === 'en' ? 'vi' : 'en'}" title="${esc(t.langBtn)}" aria-label="${esc(t.langBtn)}">${ic('languages')}</a><button class="eco-ic" id="th" type="button" title="${esc(t.theme)}" aria-label="${esc(t.theme)}">${ic('sun')}</button><a class="eco-ic" href="${intro}" title="${esc(t.about)}" aria-label="${esc(t.about)}">${ic('info')}</a></nav></header>
+<nav class="eco-ics"><a class="eco-ic" href="${other}" hreflang="${t.lang === 'en' ? 'vi' : 'en'}" title="${esc(t.langBtn)}" aria-label="${esc(t.langBtn)}">${ic('languages')}</a><a class="eco-ic" href="${artPath(t.lang)}" title="${esc(hx.name)}" aria-label="${esc(hx.name)}">${ic('book-open')}</a><button class="eco-ic" id="th" type="button" title="${esc(t.theme)}" aria-label="${esc(t.theme)}">${ic('sun')}</button><a class="eco-ic" href="${intro}" title="${esc(t.about)}" aria-label="${esc(t.about)}">${ic('info')}</a></nav></header>
 <main>${body}
 ${tt ? `<section class="box"><h2>${ic('layout-grid')}${esc(t.toolsH)}</h2><div class="grid">${cards}</div></section>` : ''}
 <section class="box faq" id="faq"><h2>${ic('circle-help')}${esc(t.faqH)}</h2>${faq.map(([q, a], i) => `<details${(i === 0 && tt) || pg?.kind === 'faq' ? ' open' : ''}><summary><span>${esc(q)}</span>${ic('chevron-down')}</summary><p>${esc(a)}</p></details>`).join('')}</section>
 <section class="box desk"><h2>${ic('laptop')}${esc(t.deskH)}</h2>${cta ? `<p>${esc(cta)}</p>` : ''}<ul>${t.desk.map((x) => '<li>' + esc(x) + '</li>').join('')}</ul>
 <div class="row"><a class="btn pri" href="${DOWNLOAD_URL}" rel="noopener">${ic('download')}<span>${esc(t.deskBtn)}</span></a><a class="btn" href="${intro}">${ic('info')}<span>${esc(t.about)}</span></a><span class="note">${esc(t.deskNote)}</span></div></section><!--z:foot--></main>
-<footer><a href="https://tinsoftware.net">tinsoftware</a> · <a href="${home}">${esc(t.home)}</a> · <a href="/privacy">${esc(t.privacy)}</a> · <a href="/terms">${esc(t.terms)}</a></footer>
+<footer><a href="https://tinsoftware.net">tinsoftware</a> · <a href="${home}">${esc(t.home)}</a> · <a href="${artPath(t.lang)}">${esc(hx.name)}</a> · <a href="/privacy">${esc(t.privacy)}</a> · <a href="/terms">${esc(t.terms)}</a></footer>
 <script>(()=>{const th=document.getElementById('th'),S=${JSON.stringify(ic('sun'))},M=${JSON.stringify(ic('moon'))},set=()=>{th.innerHTML=document.documentElement.dataset.theme==='dark'?M:S};set();th.onclick=()=>{const d=document.documentElement,n=d.dataset.theme==='dark'?'light':'dark';d.dataset.theme=n;try{localStorage.setItem('tcc-theme',n)}catch(e){}set()}})()</script>
 ${tool ? `<script type="application/json" id="tcc-ui">${ldj(u)}</script><script type="module" src="/js/${tool.js}.js"></script>` : ''}
 </body></html>`;
@@ -457,6 +475,7 @@ ${tool ? `<script type="application/json" id="tcc-ui">${ldj(u)}</script><script 
 
 export const renderArticle = (lang, art, basic = {}) => renderPage(lang, '', basic, { art });
 export const renderHub = (lang, basic = {}) => renderPage(lang, '', basic, { hub: true });
+export const renderTopic = (lang, topic, basic = {}) => renderPage(lang, '', basic, { topic });
 
 export function sitemap() {
   const xs = ['', ...SLUGS].map((s) => {
@@ -464,6 +483,11 @@ export function sitemap() {
     return ['vi', 'en'].map((l) => `<url><loc>${abs(l, s)}</loc>${alt}<changefreq>weekly</changefreq><priority>${s ? '0.8' : '1.0'}</priority></url>`).join('');
   });
   // bài viết: trang tổng hợp + từng bài, mỗi ngôn ngữ một đường dẫn riêng (hreflang ghép cặp vi ↔ en)
+  for (const tp of TOPICS) {
+    const u = (L) => SITE + topicPath(L, tp);
+    const alt = `<xhtml:link rel="alternate" hreflang="vi" href="${u('vi')}"/><xhtml:link rel="alternate" hreflang="en" href="${u('en')}"/><xhtml:link rel="alternate" hreflang="x-default" href="${u('vi')}"/>`;
+    xs.push(['vi', 'en'].map((l) => `<url><loc>${u(l)}</loc>${alt}<changefreq>weekly</changefreq><priority>0.7</priority></url>`).join(''));
+  }
   for (const a of [null, ...ARTICLES]) {
     const u = (L) => SITE + artPath(L, a || undefined);
     const alt = `<xhtml:link rel="alternate" hreflang="vi" href="${u('vi')}"/><xhtml:link rel="alternate" hreflang="en" href="${u('en')}"/><xhtml:link rel="alternate" hreflang="x-default" href="${u('vi')}"/>`;

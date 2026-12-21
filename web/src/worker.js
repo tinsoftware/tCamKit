@@ -1,10 +1,11 @@
 // tCamKit – bản web (Cloudflare Worker): tcamkit.tinsoftware.net
 //  - Trang HTML dựng sẵn cho SEO: / · /en · /<công cụ> · /en/<công cụ> (page.js); công cụ chạy trên trình duyệt (public/js).
+//  - Blog: /blog · /blog/<slug> · /blog/cat/<chuyên mục> · /en/blog/… (articles.js – TS-SKILL mục 5).
 //  - Quản trị từ tVietCalendar › Quản trị › tCamKit › Thiết lập (basic.js): SEO trang chủ, robots, sitemap, ads.txt, mã chèn, khu vực chèn.
 //  - /privacy, /terms → trang chính sách của tCamKit trên tinsoftware.net.
 //  - Không nhận file của người dùng, không lưu gì.
-import { renderPage, renderArticle, renderHub, sitemap, SLUGS, SITE, INTRO_URL } from './page.js';
-import { articleBySlug, artPath, LEGACY_ROOT } from './articles.js';
+import { renderPage, renderArticle, renderHub, renderTopic, sitemap, SLUGS, SITE, INTRO_URL } from './page.js';
+import { articleBySlug, artPath, topicBySlug, topicPath, LEGACY_ROOT } from './articles.js';
 import { getBasic, getZones, zonesWith, cspWith, htmlWith, robotsTxt, sitemapWith } from './basic.js';
 
 export const VERSION = '0.1.0';
@@ -28,32 +29,35 @@ export default {
       const ads = String((await getBasic(env)).adsTxt || '').trim();
       return ads ? new Response(ads + '\n', { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=300' } }) : new Response('Not found', { status: 404 });
     }
-    // bài viết (giống tFolderAudit): /bai-viet[/<slug vi>] · /en/guides[/<slug en>]; slug của ngôn ngữ kia → 301 về đúng bài
-    const am = /^(\/bai-viet|\/en\/guides)(?:\/([a-z0-9-]+))?$/.exec(p);
-    if (am) {
+    // đường dẫn cũ của bài viết (20/12/2026): /bai-viet[/…], /en/guides[/…], /en/bai-viet → /blog[/…], /en/blog[/…]
+    const old = /^(\/bai-viet|\/en\/guides|\/en\/bai-viet)(\/[a-z0-9-]+)?$/.exec(p);
+    if (old) return Response.redirect(url.origin + (old[1] === '/bai-viet' ? '/blog' : '/en/blog') + (old[2] || '') + url.search, 301);
+    // blog (TS-SKILL mục 5, mẫu tFolderAudit): /blog · /blog/<slug> · /blog/cat/<chuyên mục> (vi) – /en/blog · /en/blog/<slug> · /en/blog/cat/<category> (en);
+    // /chuyen-muc/, /category/ → /cat/; slug của ngôn ngữ kia → 301 về đúng trang
+    const bm = /^(\/en)?\/blog(?:\/(cat|chuyen-muc|category))?(?:\/([a-z0-9-]+))?$/.exec(p);
+    if (bm) {
       if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Method not allowed', { status: 405 });
-      const lang = am[1] === '/en/guides' ? 'en' : 'vi';
-      let art = null;
-      if (am[2]) {
-        art = articleBySlug(lang, am[2]);
-        if (!art) {
-          const o = articleBySlug(lang === 'en' ? 'vi' : 'en', am[2]);
-          if (o) return Response.redirect(url.origin + artPath(lang, o), 301);
-          return new Response('Not found', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8', ...SEC } });
-        }
+      const lang = bm[1] ? 'en' : 'vi', oth = lang === 'en' ? 'vi' : 'en';
+      const nf = () => new Response('Not found', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8', ...SEC } });
+      let art = null, tp = null;
+      if (bm[2]) {
+        if (!bm[3]) return Response.redirect(url.origin + artPath(lang), 301);
+        if (bm[2] !== 'cat') { const c = topicBySlug(lang, bm[3]) || topicBySlug(oth, bm[3]); return c ? Response.redirect(url.origin + topicPath(lang, c), 301) : nf(); }
+        tp = topicBySlug(lang, bm[3]);
+        if (!tp) { const o = topicBySlug(oth, bm[3]); return o ? Response.redirect(url.origin + topicPath(lang, o), 301) : nf(); }
+      } else if (bm[3]) {
+        art = articleBySlug(lang, bm[3]);
+        if (!art) { const o = articleBySlug(oth, bm[3]); return o ? Response.redirect(url.origin + artPath(lang, o), 301) : nf(); }
       }
       const b = await getBasic(env), z = await getZones(env);
-      return new Response(zonesWith(htmlWith(art ? renderArticle(lang, art, b) : renderHub(lang, b), b, false), z), {
+      const page = art ? renderArticle(lang, art, b) : tp ? renderTopic(lang, tp, b) : renderHub(lang, b);
+      return new Response(zonesWith(htmlWith(page, b, false), z), {
         headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300', 'Content-Security-Policy': cspWith(CSP, b, z), ...SEC },
       });
     }
-    // đường dẫn cũ (bài viết từng đặt ở gốc: /<slug>, /en/<slug>, /en/bai-viet) → 301 về đường dẫn mới
+    // bài từng đặt ở gốc tên miền (/<slug>, /en/<slug> – 20/12/2026) → 301 về /blog/…
     const lg = /^(\/en)?\/([a-z0-9-]+)$/.exec(p);
-    if (lg && LEGACY_ROOT.includes(lg[2])) {
-      const lang = lg[1] ? 'en' : 'vi';
-      const a = lg[2] === 'bai-viet' ? null : articleBySlug('vi', lg[2]);
-      return Response.redirect(url.origin + artPath(lang, a || undefined), 301);
-    }
+    if (lg && LEGACY_ROOT.includes(lg[2])) return Response.redirect(url.origin + artPath(lg[1] ? 'en' : 'vi', articleBySlug('vi', lg[2])), 301);
     const m = /^(?:\/(en))?(?:\/([a-z0-9-]+))?$/.exec(p === '/' ? '' : p);
     if (m && (!m[2] || SLUGS.includes(m[2]))) {
       if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Method not allowed', { status: 405 });

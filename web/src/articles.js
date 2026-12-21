@@ -1,24 +1,44 @@
 // tCamKit web – BÀI VIẾT hướng dẫn (SEO). NỘI DUNG CÔNG KHAI hiện cho người dùng: không đưa dữ liệu thật (tên thiết bị, IP, ID, mã QR
 // của khách), kế hoạch kinh doanh hay liên kết tiếp thị vào đây. Ví dụ dùng địa chỉ giả 192.168.1.64, mật khẩu "matkhau".
-// Đường dẫn giống tFolderAudit: /bai-viet · /bai-viet/<slug vi> · /en/guides · /en/guides/<slug en>; slug của ngôn ngữ kia → 301.
-// Mỗi bài: id cố định (khoá nội bộ, related), icon (web/src/icons.js), date (ngày cập nhật), tools (slug công cụ liên quan),
+// Đường dẫn blog chung mọi site tinsoftware (TS-SKILL mục 5, mẫu tFolderAudit): /blog · /blog/<slug> · /blog/cat/<chuyên mục> (vi) ·
+// /en/blog · /en/blog/<slug> · /en/blog/cat/<category> (en); slug ngôn ngữ kia → 301; /chuyen-muc/, /category/ → /cat/;
+// đường dẫn cũ /bai-viet[/…], /en/guides[/…], bài ở gốc tên miền → 301 (worker.js).
+// Mỗi bài: id cố định (khoá nội bộ, related), topic (id chuyên mục – TOPICS), icon (web/src/icons.js), date (ngày cập nhật), tools (slug công cụ liên quan),
 // related (id bài liên quan); vi / en: slug riêng từng ngôn ngữ, name (thẻ), title, desc (meta), h1, lead, secs [{ h, p[], ul[], ol[], code[] }], app (làm bằng tCamKit), faq [[hỏi, đáp]].
 
+/** chuyên mục – thứ tự hiện ở trang Blog; id = khoá nội bộ (bài trỏ tới), slug = /blog/cat/<vi> · /en/blog/cat/<en>; [tên, mô tả] */
+export const TOPICS = [
+  { id: 'xem-camera', slug: { vi: 'xem-camera', en: 'viewing-cameras' }, icon: 'monitor-play',
+    vi: ['Xem camera mọi hãng', 'Xem camera trên máy tính, gom nhiều hãng một màn hình, camera wifi giá rẻ, điều khiển camera xoay PTZ.'],
+    en: ['Viewing cameras', 'Watch cameras on a PC, every brand on one screen, budget Wi-Fi cameras, PTZ control.'] },
+  { id: 'ket-noi', slug: { vi: 'rtsp-onvif-mang', en: 'rtsp-onvif-network' }, icon: 'network',
+    vi: ['RTSP, ONVIF & mạng', 'Link RTSP theo hãng, chuẩn ONVIF, tìm địa chỉ IP camera và đầu ghi trong mạng.'],
+    en: ['RTSP, ONVIF & network', 'RTSP URLs by brand, the ONVIF standard, finding camera and NVR IP addresses.'] },
+  { id: 'ghi-hinh', slug: { vi: 'ghi-hinh-xem-lai', en: 'recording-playback' }, icon: 'hard-drive',
+    vi: ['Ghi hình & xem lại', 'Ghi hình bằng máy tính, tính ổ cứng, xem lại và trích xuất video từ đầu ghi.'],
+    en: ['Recording & playback', 'Recording with a PC, storage sizing, playing back and exporting NVR video.'] },
+  { id: 'an-toan', slug: { vi: 'xem-tu-xa-bao-mat', en: 'remote-security' }, icon: 'lock-keyhole',
+    vi: ['Xem từ xa & bảo mật', 'Xem camera từ xa an toàn (P2P, DDNS, VPN) và bảo vệ camera khỏi bị xem trộm.'],
+    en: ['Remote access & security', 'Safe remote viewing (P2P, DDNS, VPN) and keeping cameras from being spied on.'] },
+];
+
 export const ARTICLE_HUB = {
-  icon: 'book-open', path: { vi: '/bai-viet', en: '/en/guides' },
+  icon: 'book-open', path: { vi: '/blog', en: '/en/blog' },
   vi: { name: 'Bài viết hướng dẫn camera', title: 'Hướng dẫn camera giám sát: xem trên máy tính, RTSP, ONVIF, xem từ xa, ghi hình | tCamKit',
     desc: 'Bài viết hướng dẫn camera giám sát dễ hiểu: xem camera trên máy tính, link RTSP, ONVIF, tìm IP camera, xem từ xa an toàn, ghi hình bằng máy tính, xem lại đầu ghi, camera PTZ, bảo mật camera.',
     h1: 'Bài viết hướng dẫn camera', lead: 'Hướng dẫn từng bước cho camera Hikvision, Dahua, KBVision, Ezviz, Imou, Tapo, Yoosee… – từ xem trên máy tính, xem từ xa đến ghi hình và bảo mật.',
-    read: 'Đọc bài', upd: 'Cập nhật', toc: 'Nội dung bài', appH: 'Làm nhanh bằng tCamKit', relH: 'Bài viết liên quan', toolsRel: 'Công cụ liên quan', allH: 'Tất cả bài viết' },
+    read: 'Đọc bài', upd: 'Cập nhật', toc: 'Nội dung bài', appH: 'Làm nhanh bằng tCamKit', relH: 'Bài viết liên quan', toolsRel: 'Công cụ liên quan', allH: 'Tất cả bài viết',
+    cats: 'Chuyên mục', others: 'Chuyên mục khác', topicTitle: '{t} – bài viết hướng dẫn camera | tCamKit' },
   en: { name: 'Camera guides', title: 'Security camera guides: view on PC, RTSP, ONVIF, remote viewing, recording | tCamKit',
     desc: 'Plain-language security camera guides: view cameras on a computer, RTSP URLs, ONVIF, find a camera’s IP, safe remote viewing, record with a PC, NVR playback, PTZ, camera security.',
     h1: 'Security camera guides', lead: 'Step-by-step guides for Hikvision, Dahua, Ezviz, Imou, Tapo, Reolink, Yoosee… cameras – from viewing on a PC and remote access to recording and security.',
-    read: 'Read', upd: 'Updated', toc: 'In this guide', appH: 'Do it faster with tCamKit', relH: 'Related guides', toolsRel: 'Related tools', allH: 'All guides' },
+    read: 'Read', upd: 'Updated', toc: 'In this guide', appH: 'Do it faster with tCamKit', relH: 'Related guides', toolsRel: 'Related tools', allH: 'All guides',
+    cats: 'Categories', others: 'Other categories', topicTitle: '{t} – security camera guides | tCamKit' },
 };
 
 export const ARTICLES = [
   {
-    id: 'view-pc', icon: 'monitor-play', date: '2026-12-20', tools: ['tao-link-rtsp', 'chuyen-danh-sach-camera'],
+    id: 'view-pc', topic: 'xem-camera', icon: 'monitor-play', date: '2026-12-20', tools: ['tao-link-rtsp', 'chuyen-danh-sach-camera'],
     related: ['rtsp', 'find-ip', 'p2p'],
     vi: {
       slug: 'xem-camera-tren-may-tinh', name: 'Cách xem camera trên máy tính (mọi hãng)',
@@ -86,7 +106,7 @@ export const ARTICLES = [
     },
   },
   {
-    id: 'rtsp', icon: 'link', date: '2026-12-20', tools: ['tao-link-rtsp'], related: ['onvif', 'view-pc', 'find-ip'],
+    id: 'rtsp', topic: 'ket-noi', icon: 'link', date: '2026-12-20', tools: ['tao-link-rtsp'], related: ['onvif', 'view-pc', 'find-ip'],
     vi: {
       slug: 'rtsp-la-gi', name: 'RTSP là gì? Link RTSP camera theo hãng',
       title: 'RTSP là gì? Cách lấy link RTSP camera Hikvision, Dahua, Ezviz, Imou, Tapo, Reolink | tCamKit',
@@ -147,7 +167,7 @@ export const ARTICLES = [
     },
   },
   {
-    id: 'onvif', icon: 'network', date: '2026-12-20', tools: ['tao-link-rtsp'], related: ['rtsp', 'find-ip', 'ptz'],
+    id: 'onvif', topic: 'ket-noi', icon: 'network', date: '2026-12-20', tools: ['tao-link-rtsp'], related: ['rtsp', 'find-ip', 'ptz'],
     vi: {
       slug: 'onvif-la-gi', name: 'ONVIF là gì? Dùng camera khác hãng chung đầu ghi',
       title: 'ONVIF là gì? Profile S, G, T – dùng camera khác hãng chung đầu ghi, phần mềm | tCamKit',
@@ -208,7 +228,7 @@ export const ARTICLES = [
     },
   },
   {
-    id: 'find-ip', icon: 'radar', date: '2026-12-20', tools: ['tao-link-rtsp'], related: ['onvif', 'view-pc', 'security'],
+    id: 'find-ip', topic: 'ket-noi', icon: 'radar', date: '2026-12-20', tools: ['tao-link-rtsp'], related: ['onvif', 'view-pc', 'security'],
     vi: {
       slug: 'tim-ip-camera', name: 'Cách tìm địa chỉ IP camera, đầu ghi',
       title: 'Cách tìm địa chỉ IP camera, đầu ghi Hikvision, Dahua trong mạng – kể cả khi quên | tCamKit',
@@ -263,7 +283,7 @@ export const ARTICLES = [
     },
   },
   {
-    id: 'remote', icon: 'globe', date: '2026-12-20', tools: [], related: ['security', 'p2p', 'record-pc'],
+    id: 'remote', topic: 'an-toan', icon: 'globe', date: '2026-12-20', tools: [], related: ['security', 'p2p', 'record-pc'],
     vi: {
       slug: 'xem-camera-tu-xa', name: 'Xem camera từ xa an toàn: P2P, DDNS hay VPN?',
       title: 'Xem camera từ xa an toàn qua 4G, mạng khác: P2P, mở cổng DDNS hay VPN (Tailscale)? | tCamKit',
@@ -310,7 +330,7 @@ export const ARTICLES = [
     },
   },
   {
-    id: 'record-pc', icon: 'hard-drive', date: '2026-12-20', tools: ['tinh-o-cung-camera'], related: ['storage', 'playback', 'remote'],
+    id: 'record-pc', topic: 'ghi-hinh', icon: 'hard-drive', date: '2026-12-20', tools: ['tinh-o-cung-camera'], related: ['storage', 'playback', 'remote'],
     vi: {
       slug: 'ghi-hinh-camera-bang-may-tinh', name: 'Ghi hình camera bằng máy tính thay đầu ghi',
       title: 'Ghi hình camera bằng máy tính, mini PC, Raspberry Pi thay đầu ghi: có nên không? | tCamKit',
@@ -369,7 +389,7 @@ export const ARTICLES = [
     },
   },
   {
-    id: 'storage', icon: 'calculator', date: '2026-12-20', tools: ['tinh-o-cung-camera'], related: ['record-pc', 'playback'],
+    id: 'storage', topic: 'ghi-hinh', icon: 'calculator', date: '2026-12-20', tools: ['tinh-o-cung-camera'], related: ['record-pc', 'playback'],
     vi: {
       slug: 'camera-ghi-duoc-bao-lau', name: 'Camera ghi được bao nhiêu ngày? Cách tính ổ cứng',
       title: 'Camera ghi được bao nhiêu ngày? Cách tính ổ cứng đầu ghi, thẻ nhớ theo độ phân giải, H.265 | tCamKit',
@@ -422,7 +442,7 @@ export const ARTICLES = [
     },
   },
   {
-    id: 'playback', icon: 'history', date: '2026-12-20', tools: ['chuyen-danh-sach-camera'], related: ['record-pc', 'storage', 'view-pc'],
+    id: 'playback', topic: 'ghi-hinh', icon: 'history', date: '2026-12-20', tools: ['chuyen-danh-sach-camera'], related: ['record-pc', 'storage', 'view-pc'],
     vi: {
       slug: 'xem-lai-trich-xuat-camera', name: 'Xem lại và trích xuất video camera, đầu ghi',
       title: 'Cách xem lại camera và trích xuất video từ đầu ghi Hikvision, Dahua ra máy tính, USB | tCamKit',
@@ -475,7 +495,7 @@ export const ARTICLES = [
     },
   },
   {
-    id: 'ptz', icon: 'move', date: '2026-12-20', tools: [], related: ['onvif', 'view-pc'],
+    id: 'ptz', topic: 'xem-camera', icon: 'move', date: '2026-12-20', tools: [], related: ['onvif', 'view-pc'],
     vi: {
       slug: 'dieu-khien-camera-ptz', name: 'Điều khiển camera xoay PTZ và vị trí đặt trước',
       title: 'Điều khiển camera xoay PTZ trên máy tính: xoay, zoom, vị trí đặt trước (preset) qua ONVIF | tCamKit',
@@ -526,7 +546,7 @@ export const ARTICLES = [
     },
   },
   {
-    id: 'p2p', icon: 'cctv', date: '2026-12-20', tools: ['tao-link-rtsp'], related: ['view-pc', 'rtsp', 'security'],
+    id: 'p2p', topic: 'xem-camera', icon: 'cctv', date: '2026-12-20', tools: ['tao-link-rtsp'], related: ['view-pc', 'rtsp', 'security'],
     vi: {
       slug: 'camera-wifi-p2p-xem-tren-may-tinh', name: 'Camera wifi giá rẻ (Yoosee, V360 Pro, iCSee…) xem trên máy tính được không?',
       title: 'Camera Yoosee, V360 Pro, iCSee, CareCam xem trên máy tính được không? Cách kiểm tra RTSP | tCamKit',
@@ -581,7 +601,7 @@ export const ARTICLES = [
     },
   },
   {
-    id: 'security', icon: 'lock-keyhole', date: '2026-12-20', tools: [], related: ['remote', 'find-ip', 'p2p'],
+    id: 'security', topic: 'an-toan', icon: 'lock-keyhole', date: '2026-12-20', tools: [], related: ['remote', 'find-ip', 'p2p'],
     vi: {
       slug: 'bao-mat-camera', name: 'Bảo mật camera giám sát: 10 việc nên làm',
       title: 'Bảo mật camera giám sát: 10 việc nên làm để camera không bị xem trộm, hack | tCamKit',
@@ -650,6 +670,9 @@ export const ARTICLES = [
 /** đường dẫn trang tổng hợp (không có a) hoặc một bài – giống tFolderAudit: /bai-viet/<slug vi> · /en/guides/<slug en> */
 export const artPath = (lang, a) => ARTICLE_HUB.path[lang === 'en' ? 'en' : 'vi'] + (a ? '/' + a[lang === 'en' ? 'en' : 'vi'].slug : '');
 export const articleById = (id) => ARTICLES.find((a) => a.id === id) || null;
+export const topicById = (id) => TOPICS.find((x) => x.id === id) || null;
+export const topicBySlug = (lang, slug) => TOPICS.find((x) => x.slug[lang === 'en' ? 'en' : 'vi'] === slug) || null;
+export const topicPath = (lang, tp) => ARTICLE_HUB.path[lang === 'en' ? 'en' : 'vi'] + '/cat/' + tp.slug[lang === 'en' ? 'en' : 'vi'];
 export const articleBySlug = (lang, slug) => ARTICLES.find((a) => a[lang === 'en' ? 'en' : 'vi'].slug === slug) || null;
-/** bài từng đặt ở gốc tên miền (/<slug vi>, /en/<slug vi> – bản đầu, vài giờ) → 301 về đường dẫn mới */
-export const LEGACY_ROOT = ['bai-viet', ...ARTICLES.map((a) => a.vi.slug)];
+/** bài từng đặt ở gốc tên miền (/<slug vi>, /en/<slug vi> – 20/12/2026, vài giờ) → 301 về /blog/… */
+export const LEGACY_ROOT = ARTICLES.map((a) => a.vi.slug);
