@@ -39,7 +39,7 @@ export const ARTICLE_HUB = {
 export const ARTICLES = [
   {
     id: 'view-pc', topic: 'xem-camera', icon: 'monitor-play', date: '2026-12-20', tools: ['tao-link-rtsp', 'chuyen-danh-sach-camera'],
-    related: ['rtsp', 'find-ip', 'p2p'],
+    related: ['rtsp', 'find-ip', 'p2p', 'lag'],
     vi: {
       slug: 'xem-camera-tren-may-tinh', name: 'Cách xem camera trên máy tính (mọi hãng)',
       title: 'Cách xem camera trên máy tính: Hikvision, Dahua, Ezviz, Imou, Tapo trên một màn hình | tCamKit',
@@ -228,7 +228,7 @@ export const ARTICLES = [
     },
   },
   {
-    id: 'find-ip', topic: 'ket-noi', icon: 'radar', date: '2026-12-20', tools: ['tao-link-rtsp'], related: ['onvif', 'view-pc', 'security'],
+    id: 'find-ip', topic: 'ket-noi', icon: 'radar', date: '2026-12-20', tools: ['tao-link-rtsp'], related: ['onvif', 'view-pc', 'nvr-channels'],
     vi: {
       slug: 'tim-ip-camera', name: 'Cách tìm địa chỉ IP camera, đầu ghi',
       title: 'Cách tìm địa chỉ IP camera, đầu ghi Hikvision, Dahua trong mạng – kể cả khi quên | tCamKit',
@@ -283,7 +283,7 @@ export const ARTICLES = [
     },
   },
   {
-    id: 'remote', topic: 'an-toan', icon: 'globe', date: '2026-12-20', tools: [], related: ['security', 'p2p', 'record-pc'],
+    id: 'remote', topic: 'an-toan', icon: 'globe', date: '2026-12-20', tools: [], related: ['multi-site', 'security', 'p2p'],
     vi: {
       slug: 'xem-camera-tu-xa', name: 'Xem camera từ xa an toàn: P2P, DDNS hay VPN?',
       title: 'Xem camera từ xa an toàn qua 4G, mạng khác: P2P, mở cổng DDNS hay VPN (Tailscale)? | tCamKit',
@@ -330,7 +330,7 @@ export const ARTICLES = [
     },
   },
   {
-    id: 'record-pc', topic: 'ghi-hinh', icon: 'hard-drive', date: '2026-12-20', tools: ['tinh-o-cung-camera'], related: ['storage', 'playback', 'remote'],
+    id: 'record-pc', topic: 'ghi-hinh', icon: 'hard-drive', date: '2026-12-20', tools: ['tinh-o-cung-camera'], related: ['storage', 'playback', 'motion-alert'],
     vi: {
       slug: 'ghi-hinh-camera-bang-may-tinh', name: 'Ghi hình camera bằng máy tính thay đầu ghi',
       title: 'Ghi hình camera bằng máy tính, mini PC, Raspberry Pi thay đầu ghi: có nên không? | tCamKit',
@@ -665,6 +665,244 @@ export const ARTICLES = [
       ],
     },
   },
+  {
+    id: 'lag', topic: 'xem-camera', icon: 'refresh-cw', date: '2026-12-21', tools: [], related: ['view-pc', 'storage', 'remote'],
+    vi: {
+      slug: 'camera-bi-giat-lag-mat-ket-noi', name: 'Camera bị giật, lag, mất kết nối: cách xử lý',
+      title: 'Camera bị giật, lag, chậm, mất kết nối: nguyên nhân và cách xử lý | tCamKit',
+      desc: 'Vì sao camera xem bị giật, trễ vài giây, hay mất kết nối, màn hình đen? Kiểm tra wifi, luồng chính / phụ, bitrate, H.265, số người xem cùng lúc, đường truyền khi xem từ xa.',
+      h1: 'Camera bị giật, lag, mất kết nối: nguyên nhân và cách xử lý',
+      lead: 'Hình đứng hình, trễ vài giây hay chập chờn lúc có lúc không thường đến từ vài nguyên nhân quen thuộc. Kiểm tra lần lượt dưới đây là tìm ra chỗ nghẽn.',
+      secs: [
+        { h: 'Biết đúng triệu chứng trước', ul: [
+          'Giật, đứng hình rồi chạy tiếp: thiếu băng thông (wifi yếu, đường truyền chậm) hoặc máy giải mã không kịp.',
+          'Trễ đều vài giây nhưng mượt: bình thường với luồng phát qua mạng; trễ quá 3 – 5 giây thì giảm khung hình / dùng luồng phụ.',
+          'Mất hẳn rồi tự có lại: camera khởi động lại (nguồn yếu, quá nóng), wifi rớt, hoặc camera đổi IP.',
+          'Báo sai mật khẩu dù không đổi: camera tạm khoá do nhập sai nhiều lần, hoặc có máy khác đang dùng mật khẩu cũ.'] },
+        { h: 'Camera wifi: sóng và nguồn', ul: [
+          'Xem mức sóng trong app của hãng; dưới 2 vạch thì dời router, thêm bộ phát mesh hoặc dùng camera có dây.',
+          'Wifi 2,4 GHz xuyên tường tốt hơn 5 GHz; tránh đặt camera sau tường bê tông dày, gần lò vi sóng.',
+          'Nguồn yếu (dây dài, củ sạc kém) làm camera tự khởi động lại, nhất là ban đêm khi bật hồng ngoại.',
+          'Đặt IP cố định cho camera trong router để phần mềm xem không mất dấu sau khi camera khởi động lại.'] },
+        { h: 'Luồng chính, luồng phụ và bitrate', ul: [
+          'Xem lưới 4 – 16 ô nên dùng luồng phụ (720p trở xuống); chỉ ô phóng to mới cần luồng chính 2K / 4K.',
+          'Bitrate luồng chính quá cao (8 – 16 Mbps) dễ nghẽn wifi; 2K H.265 thường đủ 2 – 4 Mbps.',
+          'Máy tính cũ giải mã H.265 chậm: nếu một ô H.265 giật mà ô H.264 mượt, đổi luồng phụ sang H.264.',
+          'Khung hình 12 – 15 hình / giây đủ cho giám sát và nhẹ hơn nhiều so với 25 – 30.'] },
+        { h: 'Nhiều người xem cùng lúc, xem từ xa', ul: [
+          'Mỗi camera chỉ nhận vài kết nối luồng cùng lúc; app điện thoại, đầu ghi, phần mềm máy tính đều tính – tắt bớt nơi không xem.',
+          'Xem từ xa dùng tốc độ tải lên (upload) của mạng nhà – thường nhỏ hơn nhiều tốc độ tải xuống. Xem luồng phụ khi ở ngoài.',
+          'Đầu ghi xem nhiều kênh từ xa: giới hạn băng thông ra ngoài của đầu ghi cũng làm giật.'] },
+      ],
+      app: 'Lưới tLive của tCamKit tự dùng luồng phụ khi xem nhiều ô và luồng chính khi phóng to (bật Luồng chính riêng từng ô bằng chuột phải); góc dưới mỗi ô ghi đường kết nối · chuẩn nén · độ phân giải · FPS để biết ngay ô nào nặng. Mất kết nối thì tự nối lại; sai mật khẩu chờ 60 giây mới thử lại để camera không khoá tài khoản; Tổng quan cho biết thiết bị nào đang không kết nối được.',
+      faq: [
+        ['Xem camera trễ bao nhiêu giây là bình thường?', 'Khoảng 0,5 – 2 giây với luồng RTSP trong mạng nhà; qua app đám mây có thể 2 – 5 giây. Trễ lâu hơn thường do mạng nghẽn.'],
+        ['Camera ban ngày mượt, ban đêm giật?', 'Ban đêm ảnh nhiễu hạt nên bitrate tăng, cộng thêm hồng ngoại tốn điện – kiểm tra nguồn, đặt bitrate trần, giảm khung hình.'],
+      ],
+    },
+    en: {
+      slug: 'camera-lag-choppy-disconnect-fix', name: 'Camera lag, choppy video, disconnects: fixes',
+      title: 'Security camera lagging, choppy or disconnecting: causes and fixes | tCamKit',
+      desc: 'Why camera video stutters, lags a few seconds, drops out or goes black: check Wi-Fi, main vs sub stream, bitrate, H.265, how many viewers connect at once, and remote upload speed.',
+      h1: 'Camera lag, choppy video and disconnects: causes and fixes',
+      lead: 'Freezing, seconds of delay or a feed that comes and goes usually comes down to a few familiar causes. Work through the checks below to find the bottleneck.',
+      secs: [
+        { h: 'Pin down the symptom first', ul: [
+          'Stutters, freezes then continues: not enough bandwidth (weak Wi-Fi, slow link) or the PC cannot decode fast enough.',
+          'A steady delay of a few seconds but smooth: normal for network streams; over 3 – 5 seconds, lower the frame rate / use the sub stream.',
+          'Drops out completely then returns: the camera rebooted (weak power, overheating), Wi-Fi dropped, or its IP changed.',
+          'Wrong password though nothing changed: the camera locked itself after failed logins, or another device still uses the old password.'] },
+        { h: 'Wi-Fi cameras: signal and power', ul: [
+          'Check signal strength in the vendor app; under 2 bars, move the router, add a mesh node or use a wired camera.',
+          '2.4 GHz Wi-Fi goes through walls better than 5 GHz; avoid thick concrete walls and microwaves.',
+          'Weak power (long cables, poor adapters) makes cameras reboot, especially at night with infrared on.',
+          'Give cameras fixed IPs in the router so viewing software doesn’t lose them after a reboot.'] },
+        { h: 'Main stream, sub stream and bitrate', ul: [
+          'For 4 – 16 tile grids use sub streams (720p or less); only an enlarged tile needs the 2K / 4K main stream.',
+          'A very high main-stream bitrate (8 – 16 Mbps) chokes Wi-Fi; 2K H.265 is usually fine at 2 – 4 Mbps.',
+          'Old PCs decode H.265 slowly: if H.265 tiles stutter but H.264 ones are smooth, switch the sub stream to H.264.',
+          '12 – 15 fps is enough for surveillance and much lighter than 25 – 30.'] },
+        { h: 'Several viewers, remote viewing', ul: [
+          'Each camera accepts only a few simultaneous stream connections; phone apps, NVRs and PC software all count – close the ones not in use.',
+          'Remote viewing uses your home upload speed – usually far below download. Watch sub streams when away.',
+          'NVRs viewed remotely: the NVR’s own outbound bandwidth limit also causes stutter.'] },
+      ],
+      app: 'tCamKit’s tLive grid uses sub streams for multi-tile views and main streams when enlarged (turn on Main stream per tile with a right-click); each tile shows path · codec · resolution · FPS so you see at once which tile is heavy. Lost connections reconnect automatically; a wrong password waits 60 seconds before retrying so the camera doesn’t lock the account; Overview shows which devices are unreachable.',
+      faq: [
+        ['How much delay is normal?', 'About 0.5 – 2 seconds for RTSP on your home network; 2 – 5 seconds through a cloud app. More usually means congestion.'],
+        ['Smooth by day, choppy at night?', 'Night images are noisy so bitrate rises, and infrared draws more power – check the power supply, cap the bitrate, lower the frame rate.'],
+      ],
+    },
+  },
+  {
+    id: 'nvr-channels', topic: 'ket-noi', icon: 'list', date: '2026-12-21', tools: ['tao-link-rtsp', 'chuyen-danh-sach-camera'], related: ['rtsp', 'onvif', 'find-ip'],
+    vi: {
+      slug: 'xem-tat-ca-kenh-dau-ghi', name: 'Xem đủ mọi kênh của đầu ghi',
+      title: 'Xem tất cả kênh camera của đầu ghi Hikvision, Dahua trên máy tính: dò kênh, tên kênh | tCamKit',
+      desc: 'Kết nối đầu ghi mà chỉ xem được kênh 1? Cách đầu ghi đánh số kênh, link RTSP từng kênh, dò kênh có camera, lấy tên kênh từ đầu ghi và ẩn kênh trống.',
+      h1: 'Xem đủ mọi kênh của đầu ghi trên máy tính',
+      lead: 'Đầu ghi 4, 8, 16 kênh có một địa chỉ IP nhưng mỗi kênh là một luồng riêng. Nhập IP đầu ghi vào phần mềm xem mà chỉ thấy kênh 1 là vì chưa khai báo các kênh còn lại.',
+      secs: [
+        { h: 'Đầu ghi đánh số kênh thế nào?', ul: [
+          'Hikvision / HiLook: kênh N luồng chính là /Streaming/Channels/N01, luồng phụ N02 (kênh 1 = 101, kênh 12 = 1201).',
+          'Dahua / KBVision / Imou: /cam/realmonitor?channel=N&subtype=0 (chính) hoặc subtype=1 (phụ).',
+          'Đầu ghi có camera IP gắn vào cổng PoE hoặc thêm qua mạng: số kênh theo thứ tự trong danh sách camera của đầu ghi, không phải theo cổng.',
+          'Kênh chưa gắn camera vẫn có số, chỉ là không có hình.'] },
+        { h: 'Dò xem kênh nào có camera', p: ['Cách nhanh nhất là hỏi thẳng đầu ghi: Hikvision có danh sách kênh qua ISAPI, Dahua qua CGI, đầu ghi ONVIF trả về danh sách nguồn video – kèm luôn tên kênh đã đặt trên đầu ghi (Cổng trước, Kho…). Đầu ghi không trả lời thì thử mở luồng phụ từng kênh: kênh nào có hình là kênh đang dùng.'] },
+        { h: 'Sắp xếp cho dễ xem', ul: [
+          'Ẩn kênh trống để lưới không có ô đen.',
+          'Đặt tên kênh rõ ràng; nhiều đầu ghi thì nhóm theo địa điểm.',
+          'Xem tất cả kênh của một đầu ghi trên một trang; nhiều hơn 16 kênh thì chia trang hoặc tự xoay trang.',
+          'Tài khoản dùng để xem nên là tài khoản riêng chỉ có quyền xem trực tiếp / xem lại.'] },
+      ],
+      app: 'Trong tCamKit, thêm đầu ghi một lần rồi bấm Dò kênh: app hỏi Hikvision ISAPI, Dahua CGI hoặc ONVIF để lấy số kênh và tên kênh, không được thì thử luồng từng kênh và ẩn kênh trống. Cây thiết bị hiện từng kênh; chuột phải để chọn kênh hiển thị, đổi tên, ẩn kênh, xem tất cả kênh hoặc ghi cả đầu ghi. Đã có danh sách thiết bị trong SmartPSS / DSS thì nhập tệp .xml để khỏi gõ lại.',
+      faq: [
+        ['Đầu ghi 8 kênh nhưng gắn thêm camera IP có được không?', 'Tuỳ đầu ghi: nhiều đầu ghi lai (XVR) cho thêm vài kênh IP ngoài số kênh analog. Kênh thêm có số tiếp theo trong danh sách.'],
+        ['Có cần mở cổng cho từng kênh không?', 'Không. Mọi kênh đi chung cổng RTSP (thường 554) của đầu ghi; khác nhau ở đường dẫn.'],
+      ],
+    },
+    en: {
+      slug: 'view-all-nvr-channels', name: 'View every channel of your NVR',
+      title: 'View all channels of a Hikvision, Dahua NVR on a PC: channel detection and names | tCamKit',
+      desc: 'Connected the NVR but only see channel 1? How NVRs number channels, the RTSP URL per channel, detecting which channels have cameras, reading channel names and hiding empty ones.',
+      h1: 'View every channel of your NVR on a PC',
+      lead: 'A 4, 8 or 16-channel NVR has one IP address, but each channel is a separate stream. If viewing software only shows channel 1, the other channels simply haven’t been set up.',
+      secs: [
+        { h: 'How NVRs number channels', ul: [
+          'Hikvision / HiLook: channel N main stream is /Streaming/Channels/N01, sub stream N02 (channel 1 = 101, channel 12 = 1201).',
+          'Dahua / Amcrest / Imou: /cam/realmonitor?channel=N&subtype=0 (main) or subtype=1 (sub).',
+          'IP cameras on PoE ports or added over the network: numbered by their order in the NVR’s camera list, not by port.',
+          'Channels without a camera still exist – they just have no video.'] },
+        { h: 'Find which channels have cameras', p: ['The fastest way is to ask the NVR: Hikvision lists channels over ISAPI, Dahua over CGI, ONVIF NVRs report their video sources – including the channel names set on the NVR (Front gate, Store…). If the NVR doesn’t answer, open each channel’s sub stream: channels with video are in use.'] },
+        { h: 'Organize for easy viewing', ul: [
+          'Hide empty channels so the grid has no black tiles.',
+          'Give channels clear names; with several NVRs, group them by site.',
+          'Show all channels of one NVR on one page; over 16 channels, use pages or an automatic page tour.',
+          'Use a dedicated account with live view / playback rights only.'] },
+      ],
+      app: 'In tCamKit, add the NVR once and click Detect channels: the app asks Hikvision ISAPI, Dahua CGI or ONVIF for the channel count and names, otherwise tries each channel’s stream and hides empty ones. The device tree lists each channel; right-click to choose visible channels, rename or hide them, view all channels or record the whole NVR. Already have the device list in SmartPSS / DSS? Import its .xml file instead of retyping.',
+      faq: [
+        ['Can an 8-channel NVR take extra IP cameras?', 'Depends on the model: many hybrid recorders (XVR) add a few IP channels on top of the analog ones, numbered after them.'],
+        ['Do I need to forward a port per channel?', 'No. All channels share the NVR’s RTSP port (usually 554); only the path differs.'],
+      ],
+    },
+  },
+  {
+    id: 'motion-alert', topic: 'ghi-hinh', icon: 'triangle-alert', date: '2026-12-21', tools: [], related: ['record-pc', 'storage', 'security'],
+    vi: {
+      slug: 'canh-bao-chuyen-dong-telegram', name: 'Phát hiện chuyển động & cảnh báo qua Telegram',
+      title: 'Phát hiện chuyển động camera và gửi cảnh báo kèm ảnh qua Telegram, ghi hình khi có người | tCamKit',
+      desc: 'Cách camera phát hiện chuyển động, cài đặt độ nhạy và vùng để bớt báo nhầm, ghi hình khi có chuyển động, gửi ảnh cảnh báo về Telegram bằng bot riêng của bạn.',
+      h1: 'Phát hiện chuyển động và cảnh báo qua Telegram',
+      lead: 'Không ai ngồi xem camera cả ngày. Phát hiện chuyển động giúp chỉ ghi khi có chuyện và báo ngay về điện thoại kèm ảnh – miễn là cài đúng để không bị báo nhầm liên tục.',
+      secs: [
+        { h: 'Camera phát hiện chuyển động thế nào?', ul: [
+          'Cách phổ biến: so sánh từng khung hình với khung trước – nhiều điểm ảnh thay đổi là có chuyển động.',
+          'Camera / đầu ghi đời mới có nhận dạng người, xe (AI) – ít báo nhầm hơn nhiều.',
+          'Phần mềm trên máy tính cũng làm được trên luồng phụ thu nhỏ – nhẹ máy, không phụ thuộc hãng camera.'] },
+        { h: 'Bớt báo nhầm', ul: [
+          'Mưa, lá cây lay, đèn xe quét, côn trùng bay sát ống kính ban đêm, lúc camera chuyển hồng ngoại là nguyên nhân hay gặp.',
+          'Giảm độ nhạy từng bước, tới khi người đi qua vẫn báo mà cây lay thì không.',
+          'Đặt thời gian chờ giữa 2 lần báo (VD 2 phút) để một người đi qua không thành hàng chục tin.',
+          'Chỉ báo theo lịch (giờ đóng cửa, ban đêm) nếu ban ngày người qua lại thường xuyên.'] },
+        { h: 'Cảnh báo qua Telegram', ol: [
+          'Trong Telegram, nhắn @BotFather › /newbot để tạo bot riêng và nhận token (giữ bí mật như mật khẩu).',
+          'Nhắn một tin bất kỳ cho bot vừa tạo, rồi lấy mã cuộc trò chuyện (chat id) của bạn – hoặc thêm bot vào nhóm gia đình để cả nhà cùng nhận.',
+          'Nhập token và chat id vào phần mềm, gửi thử một tin.',
+          'Mỗi lần có chuyển động, bot gửi ảnh chụp lúc đó kèm tên camera và giờ.'] },
+        { h: 'Ghi khi có chuyển động', p: ['Thay vì ghi liên tục, chỉ ghi khi có chuyển động và thêm khoảng một phút sau đó – ổ cứng lưu được lâu hơn nhiều lần, xem lại cũng nhanh vì chỉ có đoạn có chuyện. Vị trí quan trọng (cửa ra vào, quầy thu ngân) vẫn nên ghi liên tục.'] },
+      ],
+      app: 'tCam Gateway (tCamKit-cli --gateway) chạy trên máy luôn bật, kể cả Raspberry Pi: phát hiện chuyển động trên luồng phụ cho từng kênh (độ nhạy chỉnh được), chụp ảnh và gửi Telegram bằng bot của bạn, thời gian chờ giữa 2 lần báo, ghi luôn / theo lịch / chỉ khi có chuyển động. Token Telegram được mã hóa, không ghi ra nhật ký; ảnh chụp hiện trên thanh thời gian tRec để xem lại đúng lúc.',
+      faq: [
+        ['Cảnh báo Telegram có tốn phí không?', 'Không. Bot Telegram miễn phí; ảnh gửi đi chỉ tốn chút dung lượng mạng của máy chạy phần mềm.'],
+        ['Camera đã có báo chuyển động trong app hãng, cần gì thêm?', 'App hãng đủ dùng với một hãng. Gom nhiều hãng vào một kênh báo, ảnh nhận về một chỗ, ghi theo chuyển động lên ổ cứng của bạn thì cần phần mềm chung.'],
+      ],
+    },
+    en: {
+      slug: 'motion-alerts-telegram', name: 'Motion detection & Telegram alerts',
+      title: 'Camera motion detection with photo alerts on Telegram and motion-triggered recording | tCamKit',
+      desc: 'How cameras detect motion, tuning sensitivity and zones to cut false alarms, recording only on motion, and sending photo alerts to Telegram with your own bot.',
+      h1: 'Motion detection and Telegram alerts',
+      lead: 'Nobody watches cameras all day. Motion detection records only when something happens and alerts your phone with a photo – as long as it’s tuned so it doesn’t cry wolf.',
+      secs: [
+        { h: 'How cameras detect motion', ul: [
+          'The common way: compare each frame with the previous one – many changed pixels means motion.',
+          'Newer cameras / NVRs add person and vehicle detection (AI) – far fewer false alarms.',
+          'PC software can do it too, on a scaled-down sub stream – light on CPU and brand-independent.'] },
+        { h: 'Cutting false alarms', ul: [
+          'Rain, swaying trees, sweeping headlights, insects near the lens at night and the infrared switch are the usual culprits.',
+          'Lower sensitivity step by step until a person walking past still triggers but trees don’t.',
+          'Set a cooldown between alerts (e.g. 2 minutes) so one visitor isn’t dozens of messages.',
+          'Alert only on a schedule (closing hours, night) where daytime traffic is constant.'] },
+        { h: 'Alerts on Telegram', ol: [
+          'In Telegram, message @BotFather › /newbot to create your own bot and get its token (keep it secret like a password).',
+          'Send any message to the new bot, then get your chat id – or add the bot to a family group so everyone gets alerts.',
+          'Enter the token and chat id in the software and send a test message.',
+          'On motion, the bot sends a snapshot with the camera name and time.'] },
+        { h: 'Record on motion', p: ['Instead of recording continuously, record only on motion plus about a minute after – the drive lasts many times longer and playback is quick because only eventful parts exist. Key spots (entrances, tills) should still record continuously.'] },
+      ],
+      app: 'tCam Gateway (tCamKit-cli --gateway) runs on an always-on box, even a Raspberry Pi: motion detection on each channel’s sub stream (adjustable sensitivity), a snapshot sent to Telegram with your own bot, a cooldown between alerts, and continuous / scheduled / motion-only recording. The Telegram token is encrypted and never logged; snapshots appear on tRec’s timeline so you can jump to the moment.',
+      faq: [
+        ['Do Telegram alerts cost anything?', 'No. Telegram bots are free; photos only use a little bandwidth on the machine running the software.'],
+        ['My camera app already sends motion alerts – why more?', 'The vendor app is fine for one brand. To put several brands into one alert channel, keep photos in one place and record motion to your own drive, you need brand-independent software.'],
+      ],
+    },
+  },
+  {
+    id: 'multi-site', topic: 'an-toan', icon: 'layout-grid', date: '2026-12-21', tools: [], related: ['remote', 'nvr-channels', 'security'],
+    vi: {
+      slug: 'xem-camera-nhieu-dia-diem', name: 'Xem camera nhiều cửa hàng, chi nhánh một màn hình',
+      title: 'Xem camera nhiều cửa hàng, chi nhánh, kho trên một màn hình: địa điểm, DDNS, VPN | tCamKit',
+      desc: 'Chủ chuỗi cửa hàng, nhà nhiều nơi: gom camera mọi địa điểm, mọi hãng lên một màn hình, kết nối qua VPN hoặc DDNS, tự chuyển đường khi mạng đổi, theo dõi chỗ nào mất kết nối.',
+      h1: 'Xem camera nhiều cửa hàng, chi nhánh trên một màn hình',
+      lead: 'Có cửa hàng, kho, nhà riêng – mỗi nơi một đầu ghi, đôi khi mỗi nơi một hãng. Xem từng app một rất mất thời gian; gom về một màn hình cần sắp xếp theo địa điểm và một cách kết nối ổn định tới từng nơi.',
+      secs: [
+        { h: 'Sắp xếp theo địa điểm', ul: [
+          'Mỗi địa điểm (cửa hàng, chi nhánh, kho, nhà) là một nhóm; bên trong là đầu ghi / camera và từng kênh.',
+          'Đặt tên kênh theo vị trí thật (Quầy, Cửa sau, Bãi xe) để nhìn là biết.',
+          'Bấm một địa điểm là xem mọi kênh nơi đó; xem tất cả thì dùng nhiều trang hoặc tự xoay trang.'] },
+        { h: 'Kết nối tới từng nơi', ul: [
+          'An toàn nhất: VPN – cài Tailscale / WireGuard trên một máy hoặc router ở mỗi nơi, máy xem tham gia cùng mạng VPN.',
+          'Tên miền DDNS + mở cổng RTSP: dùng được nhưng rủi ro bị quét mật khẩu – chỉ khi không có cách khác, và dùng mật khẩu rất mạnh.',
+          'Ở ngay cửa hàng thì dùng IP nội bộ cho nhanh. Phần mềm tốt nên lưu nhiều địa chỉ cho cùng thiết bị và tự chọn đường đang chạy.'] },
+        { h: 'Biết ngay chỗ nào có vấn đề', ul: [
+          'Một màn hình tổng quan: bao nhiêu thiết bị trực tuyến, chỗ nào mất kết nối, kênh nào đang ghi, ổ còn trống bao nhiêu.',
+          'Mất kết nối cả một địa điểm thường là mất điện / mất mạng ở đó – gọi người tại chỗ kiểm tra trước khi nghĩ camera hỏng.',
+          'Ghi tại chỗ (đầu ghi hoặc máy ghi) để mất mạng vẫn có bản ghi; màn hình trung tâm chỉ để xem.'] },
+      ],
+      app: 'tCamKit sắp thiết bị theo Địa điểm › Đầu ghi › Kênh (kéo thả để chuyển địa điểm). Mỗi thiết bị có địa chỉ chính và địa chỉ dự phòng (DDNS, IP VPN): app thử lần lượt và tự chuyển, góc ô ghi đường đang dùng LAN / VPN / WAN. Tổng quan cho biết số địa điểm, thiết bị trực tuyến, kênh đang ghi và ổ trống. Danh sách camera mọi địa điểm được mã hóa; chuyển sang máy khác bằng tệp sao lưu có mật khẩu.',
+      faq: [
+        ['Mỗi cửa hàng một hãng camera có gom chung được không?', 'Được, nếu đầu ghi / camera có RTSP hoặc ONVIF – hầu hết đầu ghi Hikvision, Dahua, KBVision, Uniview đều có.'],
+        ['Mạng cửa hàng không có IP tĩnh, xem từ xa thế nào?', 'Dùng VPN kiểu Tailscale – không cần IP tĩnh, không cần mở cổng, chạy được cả sau CGNAT của nhà mạng.'],
+      ],
+    },
+    en: {
+      slug: 'monitor-multiple-sites', name: 'Monitor several shops / branches on one screen',
+      title: 'View cameras from multiple shops, branches and warehouses on one screen: sites, DDNS, VPN | tCamKit',
+      desc: 'Run several shops or properties? Put cameras from every site and brand on one screen, connect over VPN or DDNS, fail over automatically when the network changes, and spot offline sites.',
+      h1: 'Monitor cameras from several shops and branches on one screen',
+      lead: 'A shop, a warehouse, your home – each with its own NVR, sometimes each a different brand. Checking app after app wastes time; one screen needs site-based organisation and a reliable path to every location.',
+      secs: [
+        { h: 'Organise by site', ul: [
+          'Each site (shop, branch, warehouse, home) is a group holding its NVRs / cameras and their channels.',
+          'Name channels after real places (Till, Back door, Car park) so they are obvious at a glance.',
+          'Click a site to see all its channels; for everything at once, use pages or an automatic page tour.'] },
+        { h: 'Connecting to each site', ul: [
+          'Safest: a VPN – Tailscale / WireGuard on a machine or router at each site, with the viewing PC on the same VPN.',
+          'A DDNS name + forwarded RTSP port works but invites password scanning – only as a last resort, with a very strong password.',
+          'On site, the local IP is fastest. Good software keeps several addresses per device and picks the one that works.'] },
+        { h: 'See problems at once', ul: [
+          'One overview: devices online, which are unreachable, channels recording, free storage.',
+          'A whole site offline is usually a power or Internet cut there – ask someone on site before assuming the cameras failed.',
+          'Record locally (NVR or recorder box) so footage survives network outages; the central screen is for viewing.'] },
+      ],
+      app: 'tCamKit organises devices as Site › NVR › Channel (drag to move between sites). Each device has a main address plus backups (DDNS, VPN IP): the app tries them in turn and switches automatically, and each tile shows the path in use – LAN / VPN / WAN. Overview shows sites, devices online, channels recording and free storage. The camera list for all sites is encrypted; move it to another PC with a password-protected backup file.',
+      faq: [
+        ['Can shops with different camera brands be combined?', 'Yes, if their NVRs / cameras support RTSP or ONVIF – nearly all Hikvision, Dahua, Uniview NVRs do.'],
+        ['The shop has no static IP – how to view remotely?', 'Use a Tailscale-style VPN – no static IP, no port forwarding, and it works behind ISP CGNAT.'],
+      ],
+    },
+  },
 ];
 
 /** đường dẫn trang tổng hợp (không có a) hoặc một bài – giống tFolderAudit: /bai-viet/<slug vi> · /en/guides/<slug en> */
@@ -675,4 +913,5 @@ export const topicBySlug = (lang, slug) => TOPICS.find((x) => x.slug[lang === 'e
 export const topicPath = (lang, tp) => ARTICLE_HUB.path[lang === 'en' ? 'en' : 'vi'] + '/cat/' + tp.slug[lang === 'en' ? 'en' : 'vi'];
 export const articleBySlug = (lang, slug) => ARTICLES.find((a) => a[lang === 'en' ? 'en' : 'vi'].slug === slug) || null;
 /** bài từng đặt ở gốc tên miền (/<slug vi>, /en/<slug vi> – 20/12/2026, vài giờ) → 301 về /blog/… */
-export const LEGACY_ROOT = ARTICLES.map((a) => a.vi.slug);
+export const LEGACY_ROOT = ['xem-camera-tren-may-tinh', 'rtsp-la-gi', 'onvif-la-gi', 'tim-ip-camera', 'xem-camera-tu-xa', 'ghi-hinh-camera-bang-may-tinh',
+  'camera-ghi-duoc-bao-lau', 'xem-lai-trich-xuat-camera', 'dieu-khien-camera-ptz', 'camera-wifi-p2p-xem-tren-may-tinh', 'bao-mat-camera'];   // cố định – không thêm bài mới
