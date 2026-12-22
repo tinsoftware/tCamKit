@@ -27,6 +27,11 @@ Click one of the 4 cards, or **drop** onto the window – the app opens the righ
 - recordings, NVR exports (`.mp4`, `.dav`, `.264`…), images → tRec;
 - an `rtsp://…` URL passed to the app → tTool (stream check).
 
+**One window:** opening tCamKit again while it runs (shortcut, a file from Explorer) passes the file / command to the running window
+(restored if minimized) – the same camera list is never opened twice.
+**Explorer context menu** (Windows, turn on in Settings › General): **t C a m K i t ▸** on folders (*Play back recordings in this folder*,
+*Open tCamKit – live view*), on videos `.mp4 .mkv .mov .ts .avi` (*Play back with tCamKit*) and on lists `.tcc .m3u .tccbak`.
+
 **Home** (or Esc) goes back; each mode keeps its work (cameras keep recording) when you switch.
 Inside a mode, the **header** has buttons to jump to tLive, tScan, tRec, tTool – or **Ctrl+1 … Ctrl+4**.
 
@@ -40,15 +45,24 @@ colour = update status) · **Language** (VI / EN) · **Text size** (90 – 175 %
 | red **0.5.0 · outdated** | a newer version has been out 30+ days, or you are 2+ versions behind | update |
 | dark **0.5.2** | not checked yet / offline | check now |
 
-**Settings**: **General** (language, text size, data folder) · **Tools** (ffmpeg, ffprobe, ffplay status) ·
+**Settings**: **General** (language, text size, Explorer context menu, **Live view**: GPU decoding, pause live view when minimized /
+in another mode – recording continues; data folder) · **Tools** (ffmpeg, ffprobe, ffplay status) ·
 **Linked apps** (open / install other tinsoftware apps: tFolderAudit, tNetKit, tVideoAuto, tCleanKit, tMediaKit, tDesKit) ·
-**License & updates** (TCC-… key or tKit suite key TKS-…, update check, **Install folder**: Open folder · **Move…**).
+**AI assistants (MCP)** (button **Add to every AI assistant on this computer** – Claude Desktop, Claude Code, Cursor, Windsurf, VS Code,
+Codex… – then ask *"Which cameras are offline?"*, *"Which hours did the front gate record yesterday?"*, *"Snapshot channel 2 of the warehouse
+NVR"*; read-only, never returns camera passwords) · **License & updates** (TCC-… key or tKit suite key TKS-…, update check, **Install folder**:
+Open folder · **Move…**).
 Installing another tinsoftware app from Linked apps: pick **exactly the folder to install into** (no extra sub-folder; suggested next to your other tKit apps);
 installed apps also get **Move…** – everything is copied and checked before the old folder is deleted, settings are kept, shortcuts are fixed.
 
 ## 3. tLive – Live view
 
 The screen is laid out like CCTV software: the **device tree** on the left, the **channel grid** in the middle.
+
+**Light on the computer with many cameras:** large grids use the **sub stream** and fewer frames per second as the grid grows (4 tiles: 5 fps ·
+9: 4 · 16: 3 · 25 – 36: 2); one enlarged tile uses the **main stream**. Only the grid page on screen opens streams; minimizing the window or
+switching to another mode pauses live view (recording continues). With a graphics card, decoding runs on the GPU; if that fails the channel
+falls back to the CPU.
 
 **Device tree (left)** – *All devices* › NVR / camera › each channel; green dot = video, orange = connecting, red = error.
 - Buttons: **Add** · **Edit** · **Delete** · **Import list** (.tcc, .m3u, .csv, SmartPSS / DSS .xml) · **Export list** (no passwords).
@@ -182,6 +196,8 @@ Estimates use an average bitrate – busy scenes and noisy nights need more.
 | `--clip <camera \| folder> --from "2026-01-31 08:30" --to "2026-01-31 08:45" <clip.mp4> [--dir <recordings folder>]` | export a clip from recorded files |
 | `--storage [--res 1080p] [--codec h265] [--fps 15] [--cams 8] [--days 30] [--hdd 4]` | storage calculator |
 | `--capabilities` · `--find-app <key>` · `--detect <file…>` · `--version` | tKit Link, diagnostics |
+| `--mcp` · `--mcp-config` · `--mcp-clients` · `--mcp-install <name\|all>` · `--mcp-uninstall <name\|all>` | MCP server for AI assistants (read-only: `list_devices`, `device_status`, `recordings`, `gateway_events`, `snapshot`, `find_cameras`, `storage_estimate`, `rtsp_url`, `brands`) – adds itself to the assistants' config, backing up the old file |
+| `--explorer-menu on\|off` | Windows: turn the Explorer context menu on / off (mass deployment) |
 
 Exit codes: 0 ok · 1 error / not found · 2 bad arguments.
 

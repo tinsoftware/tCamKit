@@ -104,6 +104,7 @@ type
     StatusBar: TPanel;
     LblStatus: TLabel;
     Promo: TTccPromo;
+    FInbox: TTimer;   // hộp thư một cửa sổ (tcc_single)
     UpdTimer: TTimer;
     UpdThread: TThread;
     UpdSilent: Boolean;
@@ -131,6 +132,8 @@ type
     procedure BodyResize(Sender: TObject);
     procedure CardClick(Sender: TObject);
     procedure FormDropFiles(Sender: TObject; const FileNames: array of string);
+    procedure HandleArgs(const A: TStringArray);
+    procedure InboxTick(Sender: TObject);
     procedure OpenDropped(Files: TStrings);
     procedure FormShowFirst(Sender: TObject);
     procedure OpenMode(AMode: TMode; const FileName: string);
@@ -159,7 +162,7 @@ implementation
 
 uses
   StrUtils, tcc_brand, tcc_i18n, tcc_sys, tcc_media, tcc_live, tcc_scan, tcc_rec, tcc_tool, tcc_upddlg, tcc_settings, tcc_guideform, tcc_tools,
-  tkit_link;
+  tkit_link, tcc_single, tcc_xmenu;
 
 type
   { hỏi máy chủ cập nhật / tải gói cập nhật trong luồng nền – giao diện hỏi Finished theo bộ đếm giờ }
@@ -593,6 +596,7 @@ end;
 constructor TMainForm.Create(AOwner: TComponent);
 begin
   inherited CreateNew(AOwner, 1);
+  ApplyLiveCfg;   // giải mã GPU, tạm dừng xem khi ẩn (Cài đặt › Chung › Xem trực tiếp)
   BuildUI;
 end;
 
@@ -980,7 +984,7 @@ end;
 { mở bằng "tCamKit <file>" (Explorer › Mở bằng) → vào đúng chế độ sau khi cửa sổ hiện }
 procedure TMainForm.FormShowFirst(Sender: TObject);
 var
-  L: TStringList;
+  a: TStringArray;
   i: Integer;
   m: TMode;
 begin
@@ -988,6 +992,8 @@ begin
   CleanTemp;
   // vừa được Di chuyển… tới đây (--moved-from): xoá thư mục cũ, sửa lối tắt & dịch vụ Gateway (skill tkit-link mục 6c)
   MovedCheck;
+  // menu chuột phải Explorer đã bật: exe dời chỗ / đổi ngôn ngữ → ghi lại (skill tkit-link mục 7c)
+  XMenuRefresh;
   // tự kiểm tra bản mới khi mở app – tối đa 1 lần / ngày, im lặng nếu lỗi mạng
   if UpdateCheckDue and (GetEnvironmentVariable('TCC_OPEN') = '') and (GetEnvironmentVariable('TCC_DLG') = '') then
     StartCheck(True);
@@ -1001,31 +1007,63 @@ begin
     if ActiveView is TLiveView then
       TLiveView(ActiveView).TestEditFirst;
   end;
+  // TCC_DLG=settings:N mở Cài đặt ở trang N (0 Chung · 1 Công cụ · 2 Ứng dụng liên kết · 3 Trợ lý AI · 4 Bản quyền)
+  if StartsStr('settings:', GetEnvironmentVariable('TCC_DLG')) then   {noi18n}
+    ShowSettings(Self, StrToIntDef(Copy(GetEnvironmentVariable('TCC_DLG'), 10, 2), 0), @CheckClick, @RelaunchApp);
   if GetEnvironmentVariable('TCC_DLG') = 'overview' then
   begin
     OpenMode(mdLive, '');
     if ActiveView is TLiveView then
       TLiveView(ActiveView).OverviewClick(nil);
   end;
-  // tKit Link: "tCamKit --mode tlive|tscan|trec|ttool" mở thẳng chế độ (cap "mode")
-  for i := 1 to ArgCount - 1 do
-    if (Arg(i) = '--mode') and ModeOfKey(Arg(i + 1), m) then
+  SetLength(a, ArgCount);
+  for i := 1 to ArgCount do
+    a[i - 1] := Arg(i);
+  HandleArgs(a);
+  // một cửa sổ: lần mở sau gửi tham số qua hộp thư (tcc_single) – hỏi mỗi 0,4 giây
+  FInbox := TTimer.Create(Self);
+  FInbox.Interval := 400;
+  FInbox.OnTimer := @InboxTick;
+end;
+
+{ tham số lúc mở app hoặc do lần mở sau chuyển sang: "--mode tlive|tscan|trec|ttool" (tKit Link, cap "mode"),
+  tệp / thư mục (Explorer, kéo thả lên lối tắt) – mở đúng chế độ như kéo thả vào cửa sổ }
+procedure TMainForm.HandleArgs(const A: TStringArray);
+var
+  L: TStringList;
+  i: Integer;
+  m: TMode;
+begin
+  for i := 0 to High(A) - 1 do
+    if (A[i] = '--mode') and ModeOfKey(A[i + 1], m) then
       OpenMode(m, '');
-  if ArgCount >= 1 then
-  begin
-    L := TStringList.Create;
-    try
-      for i := 1 to ArgCount do
-        if (i > 1) and (Arg(i - 1) = '--moved-from') then   // thư mục cũ của Di chuyển… – không phải tệp cần mở
-          Continue
-        else if FileExists(Arg(i)) or DirectoryExists(Arg(i)) then
-          L.Add(Arg(i));
-      if L.Count > 0 then
-        OpenDropped(L);
-    finally
-      L.Free;
-    end;
+  L := TStringList.Create;
+  try
+    for i := 0 to High(A) do
+      if (i > 0) and ((A[i - 1] = '--moved-from') or (A[i - 1] = '--mode')) then   // giá trị của tham số – không phải tệp cần mở
+        Continue
+      else if (A[i] <> '') and (FileExists(A[i]) or DirectoryExists(A[i])) then
+        L.Add(A[i]);
+    if L.Count > 0 then
+      OpenDropped(L);
+  finally
+    L.Free;
   end;
+end;
+
+procedure TMainForm.InboxTick(Sender: TObject);
+var
+  a: TStringArray;
+begin
+  if not SingleTake(a) then
+    Exit;
+  // đưa cửa sổ lên trước (đang thu nhỏ thì mở lại)
+  if WindowState = wsMinimized then
+    WindowState := wsNormal;
+  Show;
+  BringToFront;
+  Application.BringToFront;
+  HandleArgs(a);
 end;
 
 procedure TMainForm.OpenMode(AMode: TMode; const FileName: string);

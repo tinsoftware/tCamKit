@@ -9,7 +9,7 @@ program tcc;
 uses
   {$IFDEF UNIX}cthreads,{$ENDIF}
   Interfaces, Forms, Dialogs, SysUtils, tcc_sys,
-  tcc_brand, tcc_cli, tcc_ui, tcc_i18n, tkit_link, tcc_update, tcc_settings, tcc_kitlink, tcc_license, tcc_main;
+  tcc_brand, tcc_cli, tcc_ui, tcc_i18n, tkit_link, tcc_update, tcc_settings, tcc_kitlink, tcc_license, tcc_single, tcc_main;
 
 {$R *.res}
 
@@ -45,6 +45,9 @@ begin
   KitLinkInit;   // tKit Link: tải HTTPS, SHA-256, dịch (KitTranslate) – trang Cài đặt › Ứng dụng liên kết
   if not RelaunchLock then
   begin
+    // một cửa sổ: chuyển tham số (tệp, --mode) sang cửa sổ đang chạy rồi thoát (tcc_single)
+    if SingleForward then
+      Halt(0);
     Application.Initialize;
     MessageDlg(AppName, _('tCamKit đang chạy.'), mtInformation, [mbOK], 0);
     Halt(0);

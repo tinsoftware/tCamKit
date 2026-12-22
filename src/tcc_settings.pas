@@ -22,12 +22,19 @@ procedure SetCfgPromoHidden(V: Boolean);
 { tScan: đã xem hướng dẫn tường lửa (không hiện lại trước mỗi lần dò) }
 function CfgFwHintDone: Boolean;
 procedure SetCfgFwHintDone(V: Boolean);
+{ tLive: giải mã bằng card đồ hoạ (GPU) · tạm dừng xem khi ẩn / thu nhỏ – ApplyLiveCfg đưa vào tcc_stream }
+function CfgHwDecode: Boolean;
+procedure SetCfgHwDecode(V: Boolean);
+function CfgPauseHidden: Boolean;
+procedure SetCfgPauseHidden(V: Boolean);
+procedure ApplyLiveCfg;
 
 const
   SP_GENERAL = 0;
   SP_TOOLS = 1;
   SP_LINK = 2;
-  SP_PRO = 3;
+  SP_AI = 3;
+  SP_PRO = 4;
 
 { OnCheckUpdate: kiểm tra bản mới (cửa sổ chính báo kết quả) · OnRelaunch: mở lại app để áp dụng ngôn ngữ / cỡ chữ }
 procedure ShowSettings(AOwner: TComponent; Page: Integer; OnCheckUpdate, OnRelaunch: TNotifyEvent);
@@ -38,7 +45,7 @@ implementation
 uses
   IniFiles, Math, StrUtils, Process, Forms, Controls, Graphics, StdCtrls, ExtCtrls, Dialogs, LCLIntf,
   tkit_link, tcc_brand, tcc_ui, tcc_sys, tcc_i18n, tcc_tools, tcc_media, tcc_update, tcc_license, tcc_proform,
-  tcc_kitlink;
+  tcc_kitlink, tcc_stream, tcc_xmenu, tcc_mcp, tcc_mcpclients;
 
 { ───────── settings.ini ───────── }
 
@@ -126,6 +133,43 @@ procedure SetCfgFwHintDone(V: Boolean);
 begin
   WriteS('fwHintDone', IfThen(V, '1', '0'));
 end;
+
+function CfgHwDecode: Boolean;
+begin
+  Result := ReadS('hwDecode', '1') = '1';
+end;
+
+procedure SetCfgHwDecode(V: Boolean);
+begin
+  WriteS('hwDecode', IfThen(V, '1', '0'));
+  ApplyLiveCfg;
+end;
+
+function CfgPauseHidden: Boolean;
+begin
+  Result := ReadS('pauseHidden', '1') = '1';
+end;
+
+procedure SetCfgPauseHidden(V: Boolean);
+begin
+  WriteS('pauseHidden', IfThen(V, '1', '0'));
+  ApplyLiveCfg;
+end;
+
+procedure ApplyLiveCfg;
+begin
+  StreamHwAccel := CfgHwDecode;
+  LivePauseHidden := CfgPauseHidden;
+end;
+
+{ đường dẫn bản dòng lệnh cho trợ lý AI chạy "--mcp" }
+function McpCliPath: string;
+begin
+  Result := ExtractFilePath(ExpandFileName(ParamStr(0))) + ExeName('tCamKit-cli');   {noi18n}
+  if not FileExists(Result) then
+    Result := ExpandFileName(ParamStr(0));   // bản giao diện cũng chạy được --mcp
+end;
+
 
 { ───────── đo chữ (nhãn chưa hiện thì AutoSize chưa tính được – tGKIT mục 7) ───────── }
 
@@ -277,17 +321,19 @@ type
   TSettingsForm = class(TShellDlg)
   private
     FNav: TPanel;
-    FNavBtn: array[0..3] of TTccButton;
-    FPages: array[0..3] of TScrollBox;
+    FNavBtn: array[0..4] of TTccButton;
+    FPages: array[0..4] of TScrollBox;
     FCur: TScrollBox;
     FY, FW: Integer;
     FOnCheck, FOnRelaunch: TNotifyEvent;
     CLang, CZoom: TComboBox;
-    XPromo, XUpd: TCheckBox;
+    XPromo, XUpd, XHw, XPause, XMenu: TCheckBox;
     LblTools, LblPro, LblClean, LblTmp: TLabel;
     LblLink: array of TLabel;
     LnkMove, LnkAbout: array of TTccButton;   // Di chuyển… – chỉ hiện khi app đó đã có trên máy (skill tkit-link mục 6c)
     LblInstDir: TLabel;
+    LblMcp: array of TLabel;
+    MemoMcp: TMemo;
     FLoading: Boolean;
     procedure NavClick(Sender: TObject);
     procedure ShowPage(I: Integer);
@@ -301,6 +347,8 @@ type
     procedure LangChange(Sender: TObject);
     procedure ZoomChange(Sender: TObject);
     procedure PromoChange(Sender: TObject);
+    procedure LiveChange(Sender: TObject);
+    procedure MenuChange(Sender: TObject);
     procedure UpdChange(Sender: TObject);
     procedure DataClick(Sender: TObject);
     procedure ToolsDirClick(Sender: TObject);
@@ -314,6 +362,9 @@ type
     procedure CleanClick(Sender: TObject);
     procedure RefreshTools;
     procedure RefreshLinks;
+    procedure RefreshMcp;
+    procedure McpAllClick(Sender: TObject);
+    procedure McpOneClick(Sender: TObject);
     procedure RefreshClean;
     procedure AskRelaunch;
   public
@@ -322,7 +373,7 @@ type
 
 constructor TSettingsForm.CreateDlg(AOwner: TComponent; OnCheck, OnRelaunch: TNotifyEvent);
 const
-  PAGE_ICONS: array[0..3] of string = ('sliders-horizontal', 'wrench', 'link', 'badge-check');
+  PAGE_ICONS: array[0..4] of string = ('sliders-horizontal', 'wrench', 'link', 'bot', 'badge-check');
 var
   i: Integer;
   b: TTccButton;
@@ -364,6 +415,20 @@ begin
   XPromo := Check(_('Hiện ô giới thiệu app tinsoftware ở thanh trạng thái'));
   XPromo.Checked := not CfgPromoHidden;
   XPromo.OnChange := @PromoChange;
+  if XMenuSupported then
+  begin
+    XMenu := Check(Format(_('Menu chuột phải Explorer (%s): xem lại thư mục ghi, video, mở danh sách camera'), [XMenuTitle]));
+    XMenu.Checked := XMenuInstalled;
+    XMenu.OnChange := @MenuChange;
+  end;
+  Sec(_('Xem trực tiếp'));
+  XHw := Check(_('Giải mã hình bằng card đồ hoạ (GPU) khi máy có – nhẹ CPU khi xem nhiều camera'));
+  XHw.Checked := CfgHwDecode;
+  XHw.OnChange := @LiveChange;
+  XPause := Check(_('Tạm dừng xem khi thu nhỏ cửa sổ hoặc chuyển sang chế độ khác (đang ghi vẫn ghi tiếp)'));
+  XPause.Checked := CfgPauseHidden;
+  XPause.OnChange := @LiveChange;
+  Note(_('Lưới nhiều ô tự dùng luồng phụ và giảm số hình / giây; phóng to một ô dùng luồng chính. GPU lỗi thì kênh đó tự chuyển sang giải mã bằng CPU.'), ClrMuted);
   Sec(_('Dữ liệu'));
   Note(_('Dữ liệu lưu tại: ') + DataDir + IfThen(IsPortable, _('  (portable – cạnh file exe)'), ''), ClrMuted);
   b := Btn(_('Mở thư mục dữ liệu'), 'folder-open', bkLight, S(24), @DataClick);
@@ -422,7 +487,42 @@ begin
   EndPage;
 
   // ── Bản quyền & cập nhật
-  NewPage(SP_PRO, _('Bản quyền & cập nhật'), PAGE_ICONS[3]);
+  // ── Trợ lý AI (MCP) – skill tkit-link mục 7a (bố cục giống mọi app tKit có --mcp)
+  NewPage(SP_AI, _('Trợ lý AI (MCP)'), PAGE_ICONS[3]);
+  Sec(_('Trợ lý AI (MCP)'));
+  Note(_('Hỏi trợ lý AI bằng lời: "Camera nào đang mất kết nối?", "Hôm qua cổng trước ghi được những giờ nào?", "Chụp kênh 2 của đầu ghi kho".') + ' ' +
+    _('Trợ lý AI tự chạy tCamKit-cli --mcp, không cần mở app. Chỉ đọc – không thêm / sửa / xoá camera và không bao giờ trả mật khẩu camera.'), ClrText);
+  Sec(_('Thêm nhanh vào trợ lý AI trên máy này'));
+  Btn(_('Thêm vào mọi trợ lý AI có trên máy'), 'plug', bkPrimary, S(24), @McpAllClick);
+  Inc(FY, S(48));
+  SetLength(LblMcp, Length(MCP_CLIENTS));
+  for i := 0 to High(MCP_CLIENTS) do
+  begin
+    LblMcp[i] := Note(MCP_CLIENTS[i].Name, ClrText);
+    LblMcp[i].Width := FW - S(250);
+    b := Btn(_('Thêm / sửa'), 'plus', bkLight, S(24) + FW - S(230), @McpOneClick);
+    b.Top := LblMcp[i].Top - S(6);
+    b.Tag := i;
+    b := Btn(_('Gỡ'), 'trash-2', bkLight, b.Left + b.Width + S(8), @McpOneClick);
+    b.Top := LblMcp[i].Top - S(6);
+    b.Tag := 100 + i;
+    Inc(FY, S(16));
+  end;
+  RefreshMcp;
+  Sec(_('Tự sửa tay (nếu cần)'));
+  Note(_('Claude Desktop: Settings › Developer › Edit Config, dán đoạn dưới vào rồi thoát hẳn và mở lại. Claude Code: claude mcp add --scope user tcamkit -- "<đường dẫn tCamKit-cli>" --mcp rồi claude mcp list.'), ClrMuted);
+  MemoMcp := TMemo.Create(Self);
+  MemoMcp.Parent := FCur;
+  MemoMcp.ReadOnly := True;
+  MemoMcp.ScrollBars := ssAutoBoth;
+  MemoMcp.Font.Name := 'Consolas';   {noi18n}
+  MemoMcp.Text := McpConfigSnippet(McpCliPath);
+  MemoMcp.SetBounds(S(24), FY, FW, S(150));
+  Inc(FY, S(160));
+  Note(_('Câu hỏi mẫu: "Liệt kê camera ở cửa hàng" · "Kiểm tra camera nào đang offline" · "Ổ 4 TB lưu được bao nhiêu ngày cho 8 camera 4MP H.265?" · "Tìm camera trong mạng".'), ClrMuted);
+  EndPage;
+
+  NewPage(SP_PRO, _('Bản quyền & cập nhật'), PAGE_ICONS[4]);
   Sec(_('Bản quyền Pro'));
   LblPro := Note(ProSettingsText, ClrText);
   LblPro.Height := S(44);
@@ -466,7 +566,7 @@ begin
   Note(_('Di chuyển… chép cả thư mục cài sang chỗ mới (giữ cấu hình, danh sách camera đã mã hóa, giấy phép, dữ liệu portable), mở lại app ở chỗ mới rồi xoá chỗ cũ; tự sửa lối tắt Desktop / Start menu.'), ClrMuted);
   EndPage;
 
-  for i := 0 to 3 do
+  for i := 0 to 4 do
     FNavBtn[i].Tag := i;
   ClientHeight := Min(S(640), Screen.WorkAreaHeight * 85 div 100 - S(40));
   FLoading := False;
@@ -595,8 +695,8 @@ procedure TSettingsForm.ShowPage(I: Integer);
 var
   k: Integer;
 begin
-  I := EnsureRange(I, 0, 3);
-  for k := 0 to 3 do
+  I := EnsureRange(I, 0, 4);
+  for k := 0 to 4 do
   begin
     FPages[k].Visible := k = I;
     if k = I then
@@ -607,7 +707,9 @@ begin
   if I = SP_TOOLS then
     RefreshTools
   else if I = SP_LINK then
-    RefreshLinks;
+    RefreshLinks
+  else if I = SP_AI then
+    RefreshMcp;
 end;
 
 procedure TSettingsForm.AskRelaunch;
@@ -644,6 +746,115 @@ procedure TSettingsForm.PromoChange(Sender: TObject);
 begin
   if not FLoading then
     SetCfgPromoHidden(not XPromo.Checked);
+end;
+
+procedure TSettingsForm.LiveChange(Sender: TObject);
+begin
+  if FLoading then
+    Exit;
+  SetCfgHwDecode(XHw.Checked);
+  SetCfgPauseHidden(XPause.Checked);
+end;
+
+procedure TSettingsForm.RefreshMcp;
+var
+  i: Integer;
+  st: TMcpClientState;
+  t: string;
+begin
+  for i := 0 to High(LblMcp) do
+  begin
+    st := McpClientState(i);
+    if st.Broken then
+      t := _('tệp lỗi – bấm Thêm / sửa để sửa')
+    else if st.Configured then
+      t := _('đã thêm')
+    else if st.Installed then
+      t := _('có trên máy – chưa thêm')
+    else
+      t := _('chưa cài');
+    LblMcp[i].Caption := MCP_CLIENTS[i].Name + ' – ' + t;
+    if st.Configured and not st.Broken then
+      LblMcp[i].Font.Color := ClrOk
+    else if st.Broken then
+      LblMcp[i].Font.Color := ClrWarn
+    else
+      LblMcp[i].Font.Color := ClrText;
+  end;
+end;
+
+procedure McpReport(const Lines: string; AnyOk: Boolean);
+begin
+  if AnyOk then
+    MessageDlg(AppName, Lines + LineEnding + LineEnding + _('Bước cuối: thoát hẳn trợ lý AI (Claude Desktop: chuột phải biểu tượng ở khay hệ thống › Quit) rồi mở lại.') +
+      LineEnding + LineEnding + _('Thử hỏi: "Camera nào của tôi đang offline?"'), mtInformation, [mbOK], 0)
+  else
+    MessageDlg(AppName, Lines, mtWarning, [mbOK], 0);
+end;
+
+procedure TSettingsForm.McpAllClick(Sender: TObject);
+var
+  i: Integer;
+  msg, lines: string;
+  st: TMcpClientState;
+  ok, any, anyOk: Boolean;
+begin
+  lines := '';
+  any := False;
+  anyOk := False;
+  Screen.Cursor := crHourGlass;
+  try
+    for i := 0 to High(MCP_CLIENTS) do
+    begin
+      st := McpClientState(i);
+      if not st.Installed then
+        Continue;
+      any := True;
+      ok := McpClientInstall(i, McpCliPath, [], msg);
+      anyOk := anyOk or ok;
+      lines := lines + IfThen(ok, '✓ ', '✗ ') + MCP_CLIENTS[i].Name + IfThen(ok, '', ': ' + msg) + LineEnding;   {noi18n}
+    end;
+  finally
+    Screen.Cursor := crDefault;
+  end;
+  RefreshMcp;
+  if not any then
+    MessageDlg(AppName, _('Không thấy trợ lý AI nào trên máy này. Cài Claude Desktop (claude.ai/download) rồi bấm lại, hoặc bấm Thêm / sửa ở từng dòng.'), mtInformation, [mbOK], 0)
+  else
+    McpReport(Trim(lines), anyOk);
+end;
+
+procedure TSettingsForm.McpOneClick(Sender: TObject);
+var
+  i: Integer;
+  msg: string;
+  ok, remove: Boolean;
+begin
+  i := TComponent(Sender).Tag;
+  remove := i >= 100;
+  if remove then
+    Dec(i, 100);
+  if (i < 0) or (i > High(MCP_CLIENTS)) then
+    Exit;
+  if remove then
+    ok := McpClientUninstall(i, msg)
+  else
+    ok := McpClientInstall(i, McpCliPath, [], msg);
+  RefreshMcp;
+  if remove then
+    MessageDlg(AppName, IfThen(ok, '✓ ', '✗ ') + MCP_CLIENTS[i].Name + ': ' + IfThen(ok, _('đã gỡ'), msg), mtInformation, [mbOK], 0)   {noi18n}
+  else
+    McpReport(IfThen(ok, '✓ ', '✗ ') + MCP_CLIENTS[i].Name + IfThen(msg <> '', LineEnding + msg, ''), ok);   {noi18n}
+end;
+
+procedure TSettingsForm.MenuChange(Sender: TObject);
+begin
+  if FLoading then
+    Exit;
+  if XMenu.Checked then
+    XMenu.Checked := XMenuInstall
+  else
+    XMenuRemove;
 end;
 
 procedure TSettingsForm.UpdChange(Sender: TObject);

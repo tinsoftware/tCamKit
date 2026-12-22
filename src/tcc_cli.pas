@@ -16,7 +16,7 @@ implementation
 uses
   {$IFDEF UNIX}BaseUnix,{$ENDIF}{$IFDEF WINDOWS}Windows,{$ENDIF}   // trước tcc_modes: BaseUnix cũng có kiểu TMode
   Classes, SysUtils, fpjson, Math, StrUtils, DateUtils, tcc_brand, tcc_sys, tcc_i18n, tcc_modes, tcc_cams, tcc_onvif, tcc_stream,
-  tcc_tools, tkit_link, tcc_kitlink, tcc_crypto, tcc_timeline, tcc_gateway;
+  tcc_tools, tkit_link, tcc_kitlink, tcc_crypto, tcc_timeline, tcc_gateway, tcc_xmenu, tcc_mcp, tcc_mcpclients;
 
 const
   CMDS: array[0..17] of string = ('--version', '--help', '-h', '--detect', '--capabilities', '--find-app', '--brands',
@@ -36,7 +36,9 @@ begin
     if a = CMDS[i] then
       Exit(True);
   Result := (a = '--record') or (a = '--channels') or (a = '--playback') or (a = '--backup') or (a = '--restore') or
-    (a = '--selftest-crypto') or (a = '--ptz') or (a = '--timeline') or (a = '--clip') or (a = '--gateway');
+    (a = '--selftest-crypto') or (a = '--ptz') or (a = '--timeline') or (a = '--clip') or (a = '--gateway') or
+    (a = '--explorer-menu') or (a = '--mcp') or (a = '--mcp-config') or (a = '--mcp-clients') or (a = '--mcp-install') or
+    (a = '--mcp-uninstall');
 end;
 
 { giá trị của --tên (tìm từ tham số thứ From) }
@@ -110,6 +112,9 @@ begin
   WriteLn('  tCamKit-cli --gateway set [--keep-days 30] [--max-use 90] [--port 8787] [--bind 0.0.0.0] [--dir …] | web-pass | telegram --chat <id> | telegram-test | cleanup | install');   {noi18n}
   WriteLn('  tCamKit-cli --storage [--res 0..6] [--codec h264|h264+|h265|h265+] [--fps 25] [--cams 4] [--hours 24] [--days 30] [--motion 100] [--hdd TB]');   {noi18n}
   WriteLn('  tCamKit-cli --detect <file…>  ·  --capabilities  ·  --find-app <khoá>  ·  --version');   {noi18n}
+  WriteLn('  tCamKit-cli --explorer-menu on|off   (Windows: menu chuột phải t C a m K i t ▸)');   {noi18n}
+  WriteLn('  tCamKit-cli --mcp  ·  --mcp-config  ·  --mcp-clients  ·  --mcp-install <tên|all>  ·  --mcp-uninstall <tên|all>');   {noi18n}
+  WriteLn(_('      máy chủ MCP chỉ đọc cho trợ lý AI (Claude, Cursor, VS Code…) – không bao giờ trả mật khẩu camera'));
   WriteLn;
   WriteLn(_('Hãng:'), ' ', 'hikvision ezviz dahua imou tapo vigi uniview reolink xmeye yoosee camhi axis hanwha vivotek phone onvif custom');   {noi18n}
   WriteLn(_('Mật khẩu camera lưu mã hóa trong thư mục dữ liệu, chỉ đọc được trên máy này.'));
@@ -1099,6 +1104,76 @@ begin
   Result := 0;
 end;
 
+{ đường dẫn bản dòng lệnh để trợ lý AI chạy "--mcp" (bản giao diện gọi được thì vẫn ưu tiên tCamKit-cli cạnh đó) }
+function McpExePath: string;
+var
+  g: string;
+begin
+  Result := ExpandFileName(ParamStr(0));
+  if Pos('-cli', LowerCase(ExtractFileName(Result))) = 0 then
+  begin
+    g := ExtractFilePath(Result) + ExeName('tCamKit-cli');   {noi18n}
+    if FileExists(g) then
+      Result := g;
+  end;
+end;
+
+{ --mcp-clients · --mcp-install <tên|all> · --mcp-uninstall <tên|all> (skill tkit-link mục 7a) }
+function CmdMcpClients: Integer;
+var
+  v, msg, f: string;
+  i: Integer;
+  st: TMcpClientState;
+  remove, ok, any: Boolean;
+begin
+  Result := 0;
+  if Arg(1) = '--mcp-clients' then
+  begin
+    for i := 0 to High(MCP_CLIENTS) do
+    begin
+      st := McpClientState(i);
+      WriteLn(Format('%-16s %-20s %s', [MCP_CLIENTS[i].Key, MCP_CLIENTS[i].Name,
+        IfThen(st.Broken, _('cấu hình lỗi / đặt sai chỗ – chạy --mcp-install để sửa'), IfThen(st.Configured, _('đã thêm'),
+        IfThen(st.Installed, _('có trên máy – chưa thêm'), _('không thấy trên máy'))))]));
+      if st.Installed or st.Configured then
+        for f in st.Files do
+          WriteLn('                 ' + f);
+    end;
+    Exit(0);
+  end;
+  remove := Arg(1) = '--mcp-uninstall';
+  v := Arg(2);
+  any := False;
+  for i := 0 to High(MCP_CLIENTS) do
+  begin
+    if SameText(v, 'all') then
+    begin
+      st := McpClientState(i);
+      if not (st.Installed or (remove and st.Configured)) then
+        Continue;
+    end
+    else if not SameText(v, MCP_CLIENTS[i].Key) then
+      Continue;
+    any := True;
+    if remove then
+      ok := McpClientUninstall(i, msg)
+    else
+      ok := McpClientInstall(i, McpExePath, [], msg);
+    WriteLn(MCP_CLIENTS[i].Name + ': ' + IfThen(ok, IfThen(remove, _('đã gỡ'), _('đã thêm')), _('lỗi')));
+    if msg <> '' then
+      WriteLn('  ' + StringReplace(msg, LineEnding, LineEnding + '  ', [rfReplaceAll]));
+    if not ok then
+      Result := 1;
+  end;
+  if not any then
+  begin
+    WriteLn(StdErr, _('Lỗi: cần tên trợ lý AI hoặc all – xem --mcp-clients'));
+    Exit(2);
+  end;
+  if not remove then
+    WriteLn(_('Thoát hẳn trợ lý AI (Claude Desktop: chuột phải biểu tượng ở khay hệ thống › Quit) rồi mở lại để nhận máy chủ MCP.'));
+end;
+
 function RunCli: Integer;
 var
   i: Integer;
@@ -1106,6 +1181,12 @@ var
   a: string;
 begin
   I18nInit('auto');
+  // máy chủ MCP: stdout chỉ có JSON-RPC – không ghi danh / in gì trước
+  if (ArgCount >= 1) and (Arg(1) = '--mcp') then
+  begin
+    RunMcpStdio;
+    Exit(0);
+  end;
   KitLinkInit;   // ghi danh tCamKit (bản dòng lệnh cũng ghi – skill tkit-link mục 3)
   Result := 0;
   a := '';
@@ -1123,6 +1204,30 @@ begin
       Exit(2);
     end;
     WriteLn(KitFindAppText(Arg(2), Result));
+  end
+  else if a = '--mcp-config' then
+    WriteLn(McpConfigSnippet(McpExePath))
+  else if (a = '--mcp-clients') or (a = '--mcp-install') or (a = '--mcp-uninstall') then
+    Result := CmdMcpClients
+  else if a = '--explorer-menu' then
+  begin
+    // IT triển khai hàng loạt: bật / tắt menu chuột phải Explorer (skill tkit-link mục 7c)
+    if not XMenuSupported then
+    begin
+      WriteLn(StdErr, _('Menu chuột phải Explorer chỉ có trên Windows.'));
+      Exit(1);
+    end;
+    if (ArgCount >= 2) and (LowerCase(Arg(2)) = 'off') then
+    begin
+      if XMenuRemove then
+        WriteLn(_('Đã gỡ menu chuột phải Explorer.'))
+      else
+        Result := 1;
+    end
+    else if XMenuInstall then
+      WriteLn(Format(_('Đã thêm menu chuột phải Explorer: %s'), [XMenuTitle]))
+    else
+      Result := 1;
   end
   else if (a = '--help') or (a = '-h') or (a = '') then
     Usage

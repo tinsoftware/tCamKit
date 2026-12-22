@@ -314,6 +314,20 @@ jobs:
           export HOME=$HOME_SAVE
           # tKit Link
           TKIT_APPS_INI=$PWD/out/apps.ini ./bin/tCamKit-cli --capabilities | grep -q '"key" : "tcc"'
+          # máy chủ MCP (skill tkit-link mục 7a): stdio, 9 công cụ chỉ đọc, KHÔNG lộ mật khẩu camera
+          mkdir -p out/mcp
+          TCC_DATA=$PWD/out/mcp ./bin/tCamKit-cli --add 'Cong truoc' --brand hikvision --host 192.168.1.64 --user admin --pass 'matkhau-bimat'
+          TCC_DATA=$PWD/out/mcp python3 tests/test_mcp.py ./bin/tCamKit-cli
+          # thêm vào trợ lý AI với HOME giả: tệp Claude Desktop có hai khối { } + mcpServers đặt nhầm trong preferences
+          H=$PWD/out/fakehome; mkdir -p $H/.config/Claude $H/.cursor $H/.codex
+          printf '{"preferences":{"mcpServers":{"x":{"command":"a"}}},"scale":1.0}\n{"mcpServers":{"other":{"command":"b"}}}\n' > $H/.config/Claude/claude_desktop_config.json
+          echo '{}' > $H/.cursor/mcp.json; echo 'model = "o3"' > $H/.codex/config.toml
+          HOME=$H XDG_CONFIG_HOME=$H/.config ./bin/tCamKit-cli --mcp-install all
+          python3 -c "import json; d=json.load(open('$H/.config/Claude/claude_desktop_config.json')); m=d['mcpServers']; assert set(m)>={'tcamkit','other','x'} and m['tcamkit']['args']==['--mcp'] and 'mcpServers' not in d.get('preferences',{}) and '1.0' in open('$H/.config/Claude/claude_desktop_config.json').read(), d"
+          grep -q 'mcp_servers.tcamkit' $H/.codex/config.toml
+          HOME=$H XDG_CONFIG_HOME=$H/.config ./bin/tCamKit-cli --mcp-clients | grep -q 'cursor .*đã thêm'
+          HOME=$H ./bin/tCamKit-cli --mcp-uninstall cursor
+          ! grep -q tcamkit $H/.cursor/mcp.json
       - name: Bản dịch
         run: python3 scripts/i18n.py --check
       - name: Đóng gói Linux (x86_64, GTK2)
@@ -446,6 +460,16 @@ jobs:
           $l = ./bin/tCamKit-cli.exe --list
           if (-not ($l -match 'rtsp://admin:\*\*\*@192.168.1.10/cam/realmonitor')) { throw "Không đọc lại được mật khẩu: $l" }
           $env:TCC_DATA = ''
+          # menu chuột phải Explorer (skill tkit-link mục 7c): bật → có khoá HKCU, lệnh trỏ tới tCamKit.exe; tắt → gỡ sạch
+          ./bin/tCamKit-cli.exe --explorer-menu on
+          if ($LASTEXITCODE -ne 0) { throw "--explorer-menu on mã thoát $LASTEXITCODE" }
+          $k = 'HKCU:\Software\Classes\Directory\shell\tCamKit'
+          if ((Get-ItemProperty $k).MUIVerb -ne 't C a m K i t') { throw 'Tên menu sai' }
+          $c = (Get-ItemProperty "$k\shell\02live\command").'(default)'
+          if (-not ($c -match 'tCamKit\.exe" --mode tlive$')) { throw "Lệnh menu sai: $c" }
+          if (-not (Test-Path 'HKCU:\Software\Classes\SystemFileAssociations\.mp4\shell\tCamKit\shell\01play\command')) { throw 'Thiếu menu video .mp4' }
+          ./bin/tCamKit-cli.exe --explorer-menu off
+          if ((Test-Path $k) -or (Test-Path 'HKCU:\Software\Classes\SystemFileAssociations\.tcc\shell\tCamKit')) { throw 'Gỡ menu chưa sạch' }
       - name: Chụp ảnh giao diện (màn hình chính + 4 chế độ – lỗi thì ghi crash.log và CI báo đỏ)
         run: |
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing

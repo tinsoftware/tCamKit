@@ -26,6 +26,11 @@ Bấm một trong 4 thẻ, hoặc **kéo thả** vào cửa sổ – app tự m�
 - video đã ghi, video xuất từ đầu ghi (`.mp4`, `.dav`, `.264`…), ảnh → tRec;
 - đường dẫn `rtsp://…` truyền vào app → tTool (kiểm tra luồng).
 
+**Một cửa sổ:** tCamKit đang mở mà bạn mở lần nữa (lối tắt, mở tệp từ Explorer) thì tệp / lệnh được chuyển sang cửa sổ đang chạy
+(cửa sổ đang thu nhỏ tự mở lại) – không mở hai lần cùng một danh sách camera.
+**Menu chuột phải Explorer** (Windows, bật ở Cài đặt › Chung): **t C a m K i t ▸** trên thư mục (*Xem lại bản ghi trong thư mục*,
+*Mở tCamKit – xem trực tiếp*), trên video `.mp4 .mkv .mov .ts .avi` (*Xem lại bằng tCamKit*) và danh sách `.tcc .m3u .tccbak`.
+
 Nút **Trang chính** (hoặc Esc) để quay lại; mỗi chế độ giữ nguyên việc đang làm (camera vẫn ghi hình) khi chuyển qua lại.
 Khi đang ở một chế độ, **thanh đầu** có nút chuyển thẳng sang tLive, tScan, tRec, tTool – hoặc **Ctrl+1 … Ctrl+4**.
 
@@ -39,15 +44,22 @@ cập nhật) · **Ngôn ngữ** (VI / EN) · **Cỡ chữ** (90 – 175 %) · *
 | đỏ **0.5.0 · đã cũ** | bản mới đã ra từ 30 ngày, hoặc đang cách từ 2 bản | cập nhật |
 | tối **0.5.2** | chưa kiểm tra / không có mạng | kiểm tra ngay |
 
-**Cài đặt** gồm: **Chung** (ngôn ngữ, cỡ chữ, thư mục dữ liệu) · **Công cụ** (tình trạng ffmpeg, ffprobe, ffplay) ·
+**Cài đặt** gồm: **Chung** (ngôn ngữ, cỡ chữ, menu chuột phải Explorer, **Xem trực tiếp**: giải mã bằng card đồ hoạ (GPU),
+tạm dừng xem khi thu nhỏ / chuyển chế độ – đang ghi vẫn ghi tiếp; thư mục dữ liệu) · **Công cụ** (tình trạng ffmpeg, ffprobe, ffplay) ·
 **Ứng dụng liên kết** (mở / cài app tinsoftware khác: tFolderAudit, tNetKit, tVideoAuto, tCleanKit, tMediaKit, tDesKit) ·
-**Bản quyền & cập nhật** (mã TCC-… hoặc mã trọn bộ tKit TKS-…, kiểm tra bản mới, **Thư mục cài**: Mở thư mục · **Di chuyển…**).
+**Trợ lý AI (MCP)** (nút **Thêm vào mọi trợ lý AI có trên máy** – Claude Desktop, Claude Code, Cursor, Windsurf, VS Code, Codex… – để hỏi
+bằng lời *"Camera nào đang offline?"*, *"Hôm qua cổng trước ghi những giờ nào?"*, *"Chụp kênh 2 đầu ghi kho"*; chỉ đọc, không bao giờ trả
+mật khẩu camera) · **Bản quyền & cập nhật** (mã TCC-… hoặc mã trọn bộ tKit TKS-…, kiểm tra bản mới, **Thư mục cài**: Mở thư mục · **Di chuyển…**).
 Cài app tinsoftware khác từ Ứng dụng liên kết: chọn **đúng thư mục muốn cài** (không lồng thêm thư mục con; gợi ý cạnh app tKit đã có);
 app đã có thì thêm nút **Di chuyển…** – chép đủ tệp rồi mới xoá chỗ cũ, giữ cấu hình, tự sửa lối tắt.
 
 ## 3. tLive – Xem trực tiếp
 
 Màn hình chia 2 phần như phần mềm CCTV: **cây thiết bị** bên trái, **lưới kênh** ở giữa.
+
+**Nhẹ máy khi xem nhiều camera:** lưới nhiều ô tự dùng **luồng phụ** và giảm số hình / giây theo số ô (4 ô: 5 hình / giây · 9 ô: 4 ·
+16 ô: 3 · 25 – 36 ô: 2); phóng to một ô dùng **luồng chính**. Chỉ trang lưới đang xem mới mở luồng; thu nhỏ cửa sổ hoặc chuyển sang chế độ
+khác thì tạm ngắt luồng xem (camera đang ghi vẫn ghi). Máy có card đồ hoạ thì giải mã bằng GPU; GPU lỗi thì kênh đó tự chuyển sang CPU.
 
 **Cây thiết bị (trái)** – *Tất cả thiết bị* › đầu ghi / camera › từng kênh; chấm xanh = đang có hình, cam = đang kết nối, đỏ = lỗi.
 - Nút trên cây: **Thêm** · **Sửa** · **Xóa** · **Nhập danh sách** (.tcc, .m3u, .csv, .xml của SmartPSS / DSS) · **Xuất danh sách** (không kèm mật khẩu).
@@ -181,6 +193,8 @@ tScan **chỉ đọc**: không thử mật khẩu, không đổi cấu hình thi
 | `--clip <camera \| thư mục> --from "2026-01-31 08:30" --to "2026-01-31 08:45" <đoạn.mp4> [--dir <thư mục ghi>]` | xuất đoạn từ các tệp đã ghi |
 | `--storage [--res 1080p] [--codec h265] [--fps 15] [--cams 8] [--days 30] [--hdd 4]` | tính dung lượng ổ ghi |
 | `--capabilities` · `--find-app <khoá>` · `--detect <file…>` · `--version` | tKit Link, chẩn đoán |
+| `--mcp` · `--mcp-config` · `--mcp-clients` · `--mcp-install <tên\|all>` · `--mcp-uninstall <tên\|all>` | máy chủ MCP cho trợ lý AI (chỉ đọc: `list_devices`, `device_status`, `recordings`, `gateway_events`, `snapshot`, `find_cameras`, `storage_estimate`, `rtsp_url`, `brands`) – tự thêm vào cấu hình trợ lý AI, sao lưu tệp cũ |
+| `--explorer-menu on\|off` | Windows: bật / tắt menu chuột phải Explorer (triển khai hàng loạt) |
 
 Mã thoát: 0 được · 1 lỗi / không có · 2 sai tham số.
 

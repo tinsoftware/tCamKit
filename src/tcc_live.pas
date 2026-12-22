@@ -68,6 +68,7 @@ type
     FSel: Integer;             // ô đang chọn
     FSolo: Integer;            // slot đang phóng to trong lưới, -1 = không
     FMainOn: TStringList;      // "camId#ch" ô được bật luồng chính
+    FPaused: Boolean;          // tLive bị ẩn / cửa sổ thu nhỏ → đã ngắt luồng xem (LivePauseHidden), ghi hình vẫn chạy
     FRecs: TStringList;        // "camId#ch" → TCamRecorder
     FTimer: TTimer;
     FGridMenu, FTileMenu, FTreeMenu: TTccPopup;
@@ -90,6 +91,7 @@ type
     procedure Rebuild;
     procedure StopAll;
     procedure Tick(Sender: TObject);
+    procedure StopViewStreams;
     function PageCount: Integer;
     function PerPage: Integer;
     function OutRoot: string;
@@ -1340,7 +1342,7 @@ begin
     else
       url := '';
     FTiles[i].Url := url;
-    if (url = '') or not FFmpegReady then
+    if (url = '') or not FFmpegReady or FPaused then
       Continue;
     // giữ luồng cũ cùng đường dẫn (đổi lưới / trang không nối lại)
     for j := 0 to High(old) do
@@ -1359,8 +1361,17 @@ begin
     begin
       if main then
         FTiles[i].Stream := TCamStream.CreateMulti(urls, labels, 10, 1280)
+      else if big then
+        FTiles[i].Stream := TCamStream.CreateMulti(urls, labels, 6, 960)
       else
-        FTiles[i].Stream := TCamStream.CreateMulti(urls, labels, IfThen(big, 6, 3), IfThen(big, 960, 640));
+        // lưới càng nhiều ô thì ô càng nhỏ → ít hình / giây và ảnh nhỏ hơn cho nhẹ CPU
+        case PerPage of
+          0..4: FTiles[i].Stream := TCamStream.CreateMulti(urls, labels, 5, 800);
+          5..9: FTiles[i].Stream := TCamStream.CreateMulti(urls, labels, 4, 640);
+          10..16: FTiles[i].Stream := TCamStream.CreateMulti(urls, labels, 3, 480);
+        else
+          FTiles[i].Stream := TCamStream.CreateMulti(urls, labels, 2, 400);
+        end;
     end;
   end;
   for j := 0 to High(old) do
@@ -1411,14 +1422,38 @@ begin
   FitButtonBar(Bar, S(10));
 end;
 
+{ ngắt mọi luồng xem (giữ ảnh cuối trên ô) }
+procedure TLiveView.StopViewStreams;
+var
+  i: Integer;
+begin
+  for i := 0 to High(FTiles) do
+    if FTiles[i].Stream <> nil then
+      FTiles[i].Stream.Stop;
+  for i := 0 to High(FTiles) do
+    FreeAndNil(FTiles[i].Stream);
+end;
+
 procedure TLiveView.Tick(Sender: TObject);
 var
   i, seq: Integer;
   f: TBytes;
   ms: TBytesStream;
   jp: TJPEGImage;
-  dirty: Boolean;
+  dirty, hidden: Boolean;
 begin
+  // tạm dừng xem khi tLive bị ẩn (chuyển chế độ) hoặc cửa sổ thu nhỏ – nhẹ CPU / mạng; ghi hình (FRecs) không bị ảnh hưởng
+  hidden := LivePauseHidden and (not IsVisible or (Application.MainForm = nil) or (Application.MainForm.WindowState = wsMinimized));
+  if hidden <> FPaused then
+  begin
+    FPaused := hidden;
+    if FPaused then
+      StopViewStreams
+    else
+      Rebuild;
+  end;
+  if FPaused then
+    Exit;
   dirty := False;
   for i := 0 to High(FTiles) do
     if FTiles[i].Stream <> nil then

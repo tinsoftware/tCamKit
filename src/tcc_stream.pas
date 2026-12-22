@@ -18,6 +18,14 @@ uses
 type
   TStreamState = (ssIdle, ssConnecting, ssLive, ssRetry, ssAuth, ssError);
 
+var
+  { giải mã bằng card đồ hoạ khi có (ffmpeg -hwaccel auto) – Cài đặt › Xem trực tiếp; lỗi thì luồng đó tự quay về giải mã phần mềm }
+  StreamHwAccel: Boolean = True;
+  { tạm dừng xem khi tLive bị ẩn (chuyển chế độ) hoặc cửa sổ thu nhỏ – đang ghi vẫn ghi tiếp }
+  LivePauseHidden: Boolean = True;
+
+type
+
   TCamStream = class(TThread)
   private
     FUrl: string;
@@ -34,6 +42,7 @@ type
     FProc: TProcess;
     FStopFlag: Boolean;
     FLastFrame: QWord;
+    FNoHw: Boolean;             // giải mã phần cứng lỗi với luồng này → dùng phần mềm
     procedure SetState(S: TStreamState; const E: string);
     function RunOnce: Boolean;
   protected
@@ -377,7 +386,7 @@ var
   acc: TBytes;
   accLen: Integer;
   errs, vf, chunk: string;
-  got: Boolean;
+  got, usedHw: Boolean;
 
   procedure Take(Start, Stop: Integer);   // acc[Start..Stop] là một ảnh JPEG
   var
@@ -427,6 +436,9 @@ begin
     p.Parameters.Add('-loglevel');
     p.Parameters.Add('info');
     p.Parameters.Add('-nostdin');
+    usedHw := StreamHwAccel and not FNoHw;
+    if usedHw then
+      p.Parameters.AddStrings(['-hwaccel', 'auto']);
     a := InputArgs(FUrl);
     for i := 0 to High(a) do
       p.Parameters.Add(a[i]);
@@ -516,6 +528,9 @@ begin
     if p.Running then
       p.Terminate(0);
     Result := got;
+    // có -hwaccel mà không ra ảnh nào (máy không có / driver lỗi) → lần sau giải mã phần mềm, thử lại ngay
+    if usedHw and not got and not FStopFlag and (Pos('401', errs) = 0) and (Pos('Unauthorized', errs) = 0) then
+      FNoHw := True;
     errs := ErrLines(errs);
     if not FStopFlag then
     begin
@@ -535,6 +550,7 @@ end;
 procedure TCamStream.Execute;
 var
   wait, k, tried: Integer;
+  hwBefore: Boolean;
 begin
   wait := 2;
   tried := 0;
@@ -542,13 +558,19 @@ begin
   begin
     SetState(ssConnecting, '');
     FInfoDone := False;
+    hwBefore := FNoHw;
     if RunOnce then
     begin
       wait := 2;
       tried := 0;
     end
     else
+    begin
+      // giải mã phần cứng vừa hỏng → thử ngay bằng phần mềm, cùng đường dẫn
+      if (FNoHw <> hwBefore) and not FStopFlag and (State <> ssError) then
+        Continue;
       Inc(tried);
+    end;
     if FStopFlag then
       Break;
     if State = ssError then
