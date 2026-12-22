@@ -25,8 +25,9 @@ permissions:
   contents: write
 
 concurrency:
-  group: tcc-${{ github.ref }}
-  cancel-in-progress: true
+  # lượt phát hành (workflow_dispatch) có nhóm riêng và không bao giờ bị huỷ; lượt push mới thì huỷ lượt push cũ
+  group: tcc-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 
 jobs:
   # số phiên bản: VERSION giữ phần chính (VD 0.2); số cuối tự tăng mỗi lần phát hành theo các thẻ v0.2.* đã có.
@@ -62,8 +63,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Dựng tài nguyên (biểu tượng, logo, phông)
         run: |
-          sudo apt-get update -q
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends python3-cairosvg python3-pil
+          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=60 update -q
+          sudo DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=60 install -y -q --no-install-recommends python3-cairosvg python3-pil
           bash scripts/build-assets.sh
           bash scripts/build-guide.sh
           python3 scripts/gen_web_assets.py
@@ -133,9 +134,10 @@ jobs:
       - name: Ghi số phiên bản ${{ needs.version.outputs.ver }}
         run: sed -i "s/AppVersion *= *'[^']*'/AppVersion   = '${{ needs.version.outputs.ver }}'/" src/tcc_brand.pas && grep AppVersion src/tcc_brand.pas | head -1
       - name: Cài Lazarus / FPC
+        timeout-minutes: 20
         run: |
-          sudo apt-get update -q
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends lazarus-3.0 lcl-gtk2-3.0 lcl-units-3.0 fpc ffmpeg
+          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=60 update -q
+          sudo DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=60 install -y -q --no-install-recommends lazarus-3.0 lcl-gtk2-3.0 lcl-units-3.0 fpc ffmpeg
       # lỗi biên dịch → ::error:: (annotation đọc được không cần quyền quản trị kho)
       - name: Build tCamKit (giao diện, GTK2)
         run: |
@@ -424,9 +426,10 @@ jobs:
       - name: Ghi số phiên bản ${{ needs.version.outputs.ver }}
         run: sed -i "s/AppVersion *= *'[^']*'/AppVersion   = '${{ needs.version.outputs.ver }}'/" src/tcc_brand.pas
       - name: Cài FPC
+        timeout-minutes: 20
         run: |
-          sudo apt-get update -q
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends fpc
+          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=60 update -q
+          sudo DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=60 install -y -q --no-install-recommends fpc
       - name: Build tCamKit-cli (ARM64)
         run: |
           mkdir -p lib/cli bin
