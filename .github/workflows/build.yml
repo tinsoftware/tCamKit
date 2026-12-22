@@ -360,6 +360,11 @@ jobs:
           ./bin/tCamKit-cli --handover out/bangiao.html --no-snapshots --site Kho
           grep -q '1A2B3C4PAZ00000' out/bangiao.html
           ! grep -q -e 'matkhau' -e 'admin' out/bangiao.html
+          # xem lại đồng bộ: xuất đoạn ghép 3 camera (lưới 2×2, ô thứ 4 đen)
+          mkdir -p out/ms; for c in A B C; do mkdir -p out/ms/$c; ffmpeg -loglevel error -f lavfi -i testsrc2=s=320x180:r=15 -t 12 -c:v libx264 -preset ultrafast out/ms/$c/2026-12-22_10-00-00.mp4; done
+          ./bin/tCamKit-cli --mosaic A B C out/ghep.mp4 --from "2026-12-22 10:00:02" --to "2026-12-22 10:00:07" --dir out/ms
+          test "$(ffprobe -v error -show_entries stream=width,height -of csv=p=0 out/ghep.mp4)" = "1280,720"
+          ./bin/tCamKit-cli --capabilities | grep -q 'add-camera'
           # Gateway tự kiểm tra sức khoẻ
           ./bin/tCamKit-cli --gateway channel 'Dau ghi kho' --ch 1 --record off
           TCC_GW_HEALTH_DELAY=0 timeout -s INT 10 ./bin/tCamKit-cli --gateway run > out/gwh.log 2>&1 || true

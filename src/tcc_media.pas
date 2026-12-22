@@ -68,7 +68,7 @@ function PlayFile(const FN: string; T, Len: Double; NoVideo: Boolean; out Err: s
 function PlayFileEx(const FN: string; T, Len: Double; NoVideo: Boolean; const AF: string; Loop: Boolean; out Err: string): Boolean;
 { ffplay với tham số tự chọn (sau phần chung: -autoexit -hide_banner, cửa sổ 960, tiêu đề) – tRec thanh thời gian:
   danh sách ffconcat, -ss, tua nhanh bằng -vf setpts / -af atempo }
-function PlayArgs(const Args: array of string; const Title: string; out Err: string): Boolean;
+function PlayArgs(const Args: array of string; const Title: string; out Err: string; const WorkDir: string = ''): Boolean;
 procedure StopPlay;
 function Playing: Boolean;
 { 75.5 → "1:15.5"; 3725 → "1:02:05.0" }
@@ -374,7 +374,7 @@ begin
   end;
 end;
 
-function PlayArgs(const Args: array of string; const Title: string; out Err: string): Boolean;
+function PlayArgs(const Args: array of string; const Title: string; out Err: string; const WorkDir: string): Boolean;
 var
   exe: string;
   i: Integer;
@@ -393,6 +393,8 @@ begin
   for i := 0 to High(Args) do
     GPlay.Parameters.Add(Args[i]);
   GPlay.Options := [poNoConsole];
+  if WorkDir <> '' then
+    GPlay.CurrentDirectory := WorkDir;
   try
     GPlay.Execute;
     Result := True;

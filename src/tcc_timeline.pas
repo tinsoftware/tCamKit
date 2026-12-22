@@ -36,9 +36,135 @@ function WriteConcat(const Segs: TSegs; T0, T1: TDateTime; const ListFile: strin
 function ClipArgs(const ListFile, OutFile: string): TStrArr;
 { tham số ffplay tua nhanh: Speed 1 / 2 / 4 / 8 / 16 (bỏ tiếng khi > 2) }
 function SpeedArgs(Speed: Integer): TStrArr;
+{ ── xem lại nhiều kênh đồng bộ (lưới ghép): N kênh (1–9) → lưới 1×1 / 2×1 / 2×2 / 3×3, mỗi ô TileW × TileH, ô trống màu đen
+  Src[i] = nguồn của ô i: '' = ô đen (kênh không có đoạn ghi lúc đó). Speed > 1 = tua nhanh. }
+function MosaicCells(N: Integer; out Cols, Rows: Integer): Integer;
+{ đồ thị cho ffplay -f lavfi: Lists[i] = tên tệp ffconcat (tương đối – chạy ffplay ở thư mục chứa danh sách, tránh phải thoát C:\…) }
+function MosaicPlayGraph(const Lists: array of string; TileW, TileH, Speed: Integer): string;
+{ tham số ffmpeg xuất đoạn ghép: mỗi danh sách là một đầu vào concat; Dur giây; mã hoá H.264 }
+function MosaicExportArgs(const Lists: array of string; const OutFile: string; Dur: Double; TileW, TileH: Integer): TStrArr;
 function FmtSecs(D: Double): string;
 
 implementation
+
+uses
+  StrUtils, tcc_sys;
+
+function MosaicCells(N: Integer; out Cols, Rows: Integer): Integer;
+begin
+  if N <= 1 then
+  begin
+    Cols := 1;
+    Rows := 1;
+  end
+  else if N = 2 then
+  begin
+    Cols := 2;
+    Rows := 1;
+  end
+  else if N <= 4 then
+  begin
+    Cols := 2;
+    Rows := 2;
+  end
+  else
+  begin
+    Cols := 3;
+    Rows := 3;
+  end;
+  Result := Cols * Rows;
+end;
+
+{ phần chung: các ô [v0]…[vK] đã chuẩn hoá → xstack theo toạ độ điểm ảnh }
+function StackTail(Cells, Cols, TileW, TileH: Integer): string;
+var
+  i: Integer;
+  lay: string;
+begin
+  Result := '';
+  lay := '';
+  for i := 0 to Cells - 1 do
+  begin
+    Result := Result + '[v' + IntToStr(i) + ']';
+    lay := lay + IfThen(i > 0, '|', '') + IntToStr((i mod Cols) * TileW) + '_' + IntToStr((i div Cols) * TileH);
+  end;
+  if Cells = 1 then
+    Result := Result + 'null'   {noi18n}
+  else
+    Result := Result + 'xstack=inputs=' + IntToStr(Cells) + ':layout=' + lay + ':fill=black';   {noi18n}
+end;
+
+function TileChain(TileW, TileH: Integer): string;
+begin
+  Result := 'fps=15,scale=' + IntToStr(TileW) + ':' + IntToStr(TileH) + ':force_original_aspect_ratio=decrease,' +   {noi18n}
+    'pad=' + IntToStr(TileW) + ':' + IntToStr(TileH) + ':(ow-iw)/2:(oh-ih)/2,setsar=1';   {noi18n}
+end;
+
+function MosaicPlayGraph(const Lists: array of string; TileW, TileH, Speed: Integer): string;
+var
+  cols, rows, cells, i: Integer;
+begin
+  cells := MosaicCells(Length(Lists), cols, rows);
+  Result := '';
+  for i := 0 to cells - 1 do
+  begin
+    if (i <= High(Lists)) and (Lists[i] <> '') then
+      Result := Result + 'movie=filename=' + Lists[i] + ':format_name=concat:format_opts=safe=0,' + TileChain(TileW, TileH)   {noi18n}
+    else
+      Result := Result + 'color=c=black:s=' + IntToStr(TileW) + 'x' + IntToStr(TileH) + ':r=15';   {noi18n}
+    Result := Result + '[v' + IntToStr(i) + '];';
+  end;
+  Result := Result + StackTail(cells, cols, TileW, TileH);
+  if Speed > 1 then
+    Result := Result + ',setpts=PTS/' + IntToStr(Speed);   {noi18n}
+end;
+
+function MosaicExportArgs(const Lists: array of string; const OutFile: string; Dur: Double; TileW, TileH: Integer): TStrArr;
+var
+  cols, rows, cells, i, n: Integer;
+  g: string;
+  srcIdx: array of Integer;
+
+  procedure A(const S: string);
+  begin
+    SetLength(Result, Length(Result) + 1);
+    Result[High(Result)] := S;
+  end;
+
+begin
+  Result := nil;
+  cells := MosaicCells(Length(Lists), cols, rows);
+  A('-hide_banner'); A('-y');
+  n := 0;
+  SetLength(srcIdx, cells);
+  for i := 0 to cells - 1 do
+  begin
+    srcIdx[i] := -1;
+    if (i <= High(Lists)) and (Lists[i] <> '') then
+    begin
+      A('-f'); A('concat'); A('-safe'); A('0'); A('-i'); A(Lists[i]);   {noi18n}
+      srcIdx[i] := n;
+      Inc(n);
+    end;
+  end;
+  g := '';
+  for i := 0 to cells - 1 do
+  begin
+    if srcIdx[i] >= 0 then
+      g := g + '[' + IntToStr(srcIdx[i]) + ':v]' + TileChain(TileW, TileH)
+    else
+      g := g + 'color=c=black:s=' + IntToStr(TileW) + 'x' + IntToStr(TileH) + ':r=15';   {noi18n}
+    g := g + '[v' + IntToStr(i) + '];';
+  end;
+  g := g + StackTail(cells, cols, TileW, TileH) + '[out]';
+  A('-filter_complex'); A(g);
+  A('-map'); A('[out]');
+  A('-t'); A(FormatFloat('0.###', Dur, DotFmt));
+  A('-an');
+  A('-c:v'); A('libx264'); A('-preset'); A('veryfast'); A('-crf'); A('23'); A('-pix_fmt'); A('yuv420p');   {noi18n}
+  A('-movflags'); A('+faststart');   {noi18n}
+  A(OutFile);
+end;
 
 function FmtSecs(D: Double): string;
 begin

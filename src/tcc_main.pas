@@ -1010,6 +1010,12 @@ begin
   // TCC_DLG=settings:N mở Cài đặt ở trang N (0 Chung · 1 Công cụ · 2 Ứng dụng liên kết · 3 Trợ lý AI · 4 Bản quyền)
   if StartsStr('settings:', GetEnvironmentVariable('TCC_DLG')) then   {noi18n}
     ShowSettings(Self, StrToIntDef(Copy(GetEnvironmentVariable('TCC_DLG'), 10, 2), 0), @CheckClick, @RelaunchApp);
+  if GetEnvironmentVariable('TCC_DLG') = 'map' then
+  begin
+    OpenMode(mdLive, '');
+    if ActiveView is TLiveView then
+      TLiveView(ActiveView).TestMap;
+  end;
   if GetEnvironmentVariable('TCC_DLG') = 'health' then
   begin
     OpenMode(mdLive, '');
@@ -1043,16 +1049,32 @@ end;
 procedure TMainForm.HandleArgs(const A: TStringArray);
 var
   L: TStringList;
-  i: Integer;
+  i, k: Integer;
   m: TMode;
+  cam: TCamera;
 begin
   for i := 0 to High(A) - 1 do
     if (A[i] = '--mode') and ModeOfKey(A[i + 1], m) then
       OpenMode(m, '');
+  // tKit Link (cap "add-camera" – VD tNetKit: thiết bị là camera › Thêm vào tCamKit): mở hộp thoại Thêm camera điền sẵn IP / hãng
+  for i := 0 to High(A) - 1 do
+    if A[i] = '--add-camera' then
+    begin
+      cam := Default(TCamera);
+      cam.Host := Trim(A[i + 1]);
+      cam.Name := cam.Host;
+      cam.Ch := 1;
+      cam.Brand := 'onvif';   {noi18n}
+      for k := 0 to High(A) - 1 do
+        if (A[k] = '--brand') and (BrandIndex(LowerCase(A[k + 1])) >= 0) then
+          cam.Brand := LowerCase(A[k + 1]);
+      if cam.Host <> '' then
+        AddCamera(cam);
+    end;
   L := TStringList.Create;
   try
     for i := 0 to High(A) do
-      if (i > 0) and ((A[i - 1] = '--moved-from') or (A[i - 1] = '--mode')) then   // giá trị của tham số – không phải tệp cần mở
+      if (i > 0) and ((A[i - 1] = '--moved-from') or (A[i - 1] = '--mode') or (A[i - 1] = '--add-camera') or (A[i - 1] = '--brand')) then   // giá trị của tham số – không phải tệp cần mở
         Continue
       else if (A[i] <> '') and (FileExists(A[i]) or DirectoryExists(A[i])) then
         L.Add(A[i]);

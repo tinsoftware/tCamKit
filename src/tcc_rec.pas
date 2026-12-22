@@ -14,6 +14,7 @@ uses
   tcc_ui, tcc_field, tcc_combo, tcc_modes, tcc_view, tcc_cams, tcc_timeline, tcc_events;
 
 type
+  TIntArr = array of Integer;
   TTlRow = record
     Cam, Dir: string;
     Segs: TSegs;
@@ -33,6 +34,7 @@ type
     FRow: Integer;
     FSel0, FSel1: TDateTime;
     FSelecting: Boolean;
+    FMulti: array of Boolean;   // hàng được chọn để xem / xuất đồng bộ (Ctrl + bấm tên camera)
     function LabelW: Integer;
     function HeadH: Integer;
     function RowH: Integer;
@@ -68,10 +70,15 @@ type
     LTl: TLabel;
     FDays: TStringList;
     FPlayList: string;
+    FSyncDir: string;
     procedure DayChange(Sender: TObject);
     procedure PrevDay(Sender: TObject);
     procedure NextDay(Sender: TObject);
     procedure TlPlayClick(Sender: TObject);
+    procedure SyncPlayClick(Sender: TObject);
+    procedure SyncClipClick(Sender: TObject);
+    function SyncRows: TIntArr;
+    procedure MultiChanged;
     procedure TlClipClick(Sender: TObject);
     procedure LoadDays;
     procedure LoadTimeline;
@@ -85,6 +92,7 @@ type
     procedure PlayClick(Sender: TObject);
     procedure CutClick(Sender: TObject);
     procedure FolderClick(Sender: TObject);
+    procedure SizeClick(Sender: TObject);
     procedure DelClick(Sender: TObject);
     procedure OtherClick(Sender: TObject);
     procedure ListDbl(Sender: TObject);
@@ -103,7 +111,7 @@ type
 implementation
 
 uses
-  StrUtils, DateUtils, tcc_brand, tcc_i18n, tcc_sys, tcc_media, tcc_tools, tcc_recent;
+  StrUtils, DateUtils, tcc_brand, tcc_i18n, tcc_sys, tcc_media, tcc_tools, tcc_recent, tcc_kitlink;
 
 const
   SPEEDS: array[0..4] of Integer = (1, 2, 4, 8, 16);
@@ -224,6 +232,12 @@ begin
       cv.Brush.Color := HexToColor('#EEF4FF');
       cv.FillRect(Types.Rect(0, y, ClientWidth, y + RowH));
     end;
+    // hàng chọn để xem đồng bộ: vạch xanh ở mép trái + số thứ tự
+    if (i <= High(FMulti)) and FMulti[i] then
+    begin
+      cv.Brush.Color := ClrPrimary;
+      cv.FillRect(Types.Rect(0, y + S(4), S(5), y + RowH - S(4)));
+    end;
     // tên camera – dữ liệu cá nhân
     cv.Font.Color := ClrMy;
     cv.Font.Style := [fsBold];
@@ -298,7 +312,18 @@ begin
   begin
     rw := RowAt(Y);
     if rw >= 0 then
+    begin
       FRow := rw;
+      // Ctrl + bấm tên camera: chọn / bỏ chọn để xem đồng bộ nhiều kênh
+      if (Button = mbLeft) and (ssCtrl in Shift) then
+      begin
+        if Length(FMulti) <> Length(FRows) then
+          SetLength(FMulti, Length(FRows));
+        FMulti[rw] := not FMulti[rw];
+        if FView <> nil then
+          FView.MultiChanged;
+      end;
+    end;
     Invalidate;
     Exit;
   end;
@@ -371,11 +396,17 @@ begin
   AddBtn(_('Làm mới'), 'refresh-cw', bkLight, @RefreshClick);
   AddGap;
   AddBtn(_('Mở thư mục'), 'folder-open', bkLight, @FolderClick);
+  AddBtn(_('Dung lượng (tFolderAudit)'), 'hard-drive', bkLight, @SizeClick).Hint :=
+    _('Phân tích dung lượng thư mục ghi theo camera / ngày bằng tFolderAudit (tKit) – chưa có thì cài từ bản phát hành chính thức');
   AddBtn(_('Mở video khác…'), 'file-down', bkLight, @OtherClick);
   AddBtn(_('Xóa'), 'trash-2', bkLight, @DelClick);
   AddGap;
   AddBtn(_('Phát từ thời điểm chọn'), 'square-play', bkLight, @TlPlayClick);
   AddBtn(_('Xuất đoạn đã chọn'), 'film', bkLight, @TlClipClick);
+  AddBtn(_('Xem đồng bộ'), 'layout-grid', bkLight, @SyncPlayClick).Hint :=
+    _('Xem lại 2–9 camera cùng một lúc trên lưới ghép: Ctrl + bấm tên camera để chọn, bấm thời điểm trên thanh thời gian rồi bấm nút này');
+  AddBtn(_('Xuất đoạn ghép'), 'clapperboard', bkLight, @SyncClipClick).Hint :=
+    _('Xuất đoạn đã chọn (Shift + kéo) của các camera đã chọn thành một video lưới ghép');
 
   // ── thanh thời gian
   FDays := TStringList.Create;
@@ -686,6 +717,7 @@ begin
     day := Date;
   FTl.FDay := day;
   FTl.FRows := nil;
+  FTl.FMulti := nil;
   FTl.FRow := -1;
   FTl.FAt := 0;
   FTl.FSel0 := 0;
@@ -817,6 +849,126 @@ begin
     SetStatus(_('Trong cửa sổ phát: Space tạm dừng · S từng khung hình · ← / → tua 10 giây · ↑ / ↓ tua 1 phút · Esc đóng'));
 end;
 
+{ hàng chọn để xem đồng bộ (tối đa 9) }
+function TRecView.SyncRows: TIntArr;
+var
+  i: Integer;
+begin
+  Result := nil;
+  for i := 0 to Min(High(FTl.FMulti), High(FTl.FRows)) do
+    if FTl.FMulti[i] and (Length(Result) < 9) then
+    begin
+      SetLength(Result, Length(Result) + 1);
+      Result[High(Result)] := i;
+    end;
+end;
+
+procedure TRecView.MultiChanged;
+var
+  n: Integer;
+begin
+  n := Length(SyncRows);
+  if n > 0 then
+    SetStatus(Format(_('Đã chọn %d camera để xem đồng bộ (Ctrl + bấm tên camera để thêm / bỏ, tối đa 9).'), [n]));
+end;
+
+{ danh sách ffconcat của từng hàng chọn bắt đầu cùng thời điểm T (kênh không có đoạn ghi lúc T → '' = ô đen, giữ đồng bộ giờ) }
+function BuildSyncLists(const Rows: array of TTlRow; const Idx: TIntArr; T0, T1: TDateTime; const Dir: string; Relative: Boolean): TStrArr;
+var
+  i: Integer;
+  off: Double;
+  fn: string;
+begin
+  SetLength(Result, Length(Idx));
+  for i := 0 to High(Idx) do
+  begin
+    Result[i] := '';
+    if SegAt(Rows[Idx[i]].Segs, T0, off) < 0 then
+      Continue;
+    fn := 'k' + IntToStr(i + 1) + '.ffconcat';   {noi18n}
+    if WriteConcat(Rows[Idx[i]].Segs, T0, T1, Dir + fn) > 0 then
+      Result[i] := IfThen(Relative, fn, Dir + fn);
+  end;
+end;
+
+procedure TRecView.SyncPlayClick(Sender: TObject);
+var
+  idx: TIntArr;
+  lists: TStrArr;
+  t: TDateTime;
+  i, n: Integer;
+  err, names: string;
+begin
+  idx := SyncRows;
+  if Length(idx) < 2 then
+  begin
+    Info(_('Ctrl + bấm tên 2–9 camera bên trái thanh thời gian để chọn, bấm thời điểm cần xem rồi bấm Xem đồng bộ.'));
+    Exit;
+  end;
+  t := FTl.FAt;
+  if t = 0 then
+    t := FTl.FDay;
+  FSyncDir := IncludeTrailingPathDelimiter(DataDir) + 'tmp' + PathDelim + 'sync' + PathDelim;   {noi18n}
+  ForceDirectories(FSyncDir);
+  lists := BuildSyncLists(FTl.FRows, idx, t, FTl.FDay + 2, FSyncDir, True);
+  n := 0;
+  names := '';
+  for i := 0 to High(lists) do
+  begin
+    if lists[i] <> '' then
+      Inc(n);
+    names := names + IfThen(names <> '', ' · ', '') + FTl.FRows[idx[i]].Cam;
+  end;
+  if n = 0 then
+  begin
+    Info(_('Các camera đã chọn không có đoạn ghi lúc này – bấm vào chỗ có thanh xanh.'));
+    Exit;
+  end;
+  // ffplay chạy trong thư mục chứa danh sách – đường dẫn tương đối, không phải thoát ký tự C:\ trong đồ thị lọc
+  if not PlayArgs(['-f', 'lavfi', '-i', MosaicPlayGraph(lists, 640, 360, SPEEDS[Max(0, CSpeed.ItemIndex)])],   {noi18n}
+    names + ' – ' + FormatDateTime('yyyy-mm-dd hh:nn:ss', t), err, FSyncDir) then
+    Fail(err)
+  else
+    SetStatus(Format(_('Đang xem đồng bộ %d camera từ %s (ô đen = không có đoạn ghi lúc đó). Space tạm dừng · Esc đóng.'),
+      [Length(idx), FormatDateTime('hh:nn:ss', t)]));
+end;
+
+procedure TRecView.SyncClipClick(Sender: TObject);
+var
+  idx: TIntArr;
+  lists: TStrArr;
+  i, n: Integer;
+begin
+  idx := SyncRows;
+  if (Length(idx) < 2) or (FTl.FSel1 <= FTl.FSel0) then
+  begin
+    Info(_('Ctrl + bấm tên 2–9 camera để chọn, giữ Shift rồi kéo trên thanh thời gian để chọn đoạn, rồi bấm Xuất đoạn ghép.'));
+    Exit;
+  end;
+  if not FFmpegReady then
+  begin
+    Fail(_('Chưa có ffmpeg – mở tLive để tải tự động, hoặc cài ffmpeg.'));
+    Exit;
+  end;
+  FSyncDir := IncludeTrailingPathDelimiter(DataDir) + 'tmp' + PathDelim + 'syncx' + PathDelim;   {noi18n}
+  ForceDirectories(FSyncDir);
+  lists := BuildSyncLists(FTl.FRows, idx, FTl.FSel0, FTl.FSel1, FSyncDir, False);
+  n := 0;
+  for i := 0 to High(lists) do
+    if lists[i] <> '' then
+      Inc(n);
+  if n = 0 then
+  begin
+    Info(_('Không có đoạn ghi nào trong khoảng đã chọn.'));
+    Exit;
+  end;
+  FCutSrc := '';
+  FCutDst := IncludeTrailingPathDelimiter(DefaultOutputDir) + 'ghep_' + FormatDateTime('yyyy-mm-dd_hh-nn-ss', FTl.FSel0) + '_' +
+    FormatDateTime('hh-nn-ss', FTl.FSel1) + '.mp4';   {noi18n}
+  RunFF(MosaicExportArgs(lists, FCutDst, (FTl.FSel1 - FTl.FSel0) * SecsPerDay, 640, 360), (FTl.FSel1 - FTl.FSel0) * SecsPerDay,
+    _('Đang xuất đoạn ghép'), @CutDone);
+end;
+
 procedure TRecView.TlPlayClick(Sender: TObject);
 begin
   TlPlay;
@@ -848,6 +1000,13 @@ begin
   FCutDst := IncludeTrailingPathDelimiter(rw.Dir) + 'clip_' + FormatDateTime('yyyy-mm-dd_hh-nn-ss', FTl.FSel0) + '_' +
     FormatDateTime('hh-nn-ss', FTl.FSel1) + '.mp4';
   RunFF(ClipArgs(lst, FCutDst), (FTl.FSel1 - FTl.FSel0) * SecsPerDay, _('Đang xuất đoạn'), @CutDone);
+end;
+
+{ tKit Link → tFolderAudit: quét thư mục ghi (cây dung lượng theo camera / ngày, file lớn nhất, tăng trưởng) }
+procedure TRecView.SizeClick(Sender: TObject);
+begin
+  ForceDirectories(DefaultOutputDir);
+  KitOpenApp('tfa', [DefaultOutputDir], _('phân tích dung lượng thư mục ghi hình'));   {noi18n}
 end;
 
 procedure TRecView.FolderClick(Sender: TObject);

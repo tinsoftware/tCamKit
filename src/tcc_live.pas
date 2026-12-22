@@ -101,6 +101,8 @@ type
     procedure PumpEvents;
     procedure EventsClick(Sender: TObject);
     procedure HealthClick(Sender: TObject);
+    procedure MapClick(Sender: TObject);
+    function IsAlerting(const ACamId: string; Ch: Integer): Boolean;
     procedure EventPick(const ACamId: string; Ch: Integer);
     procedure StopViewStreams;
     function PageCount: Integer;
@@ -186,13 +188,14 @@ type
     { kiểm thử / ảnh chụp (TCC_DLG=events): mở hộp thoại Sự kiện }
     procedure TestEvents;
     procedure TestHealth;
+    procedure TestMap;
     procedure OverviewClick(Sender: TObject);
   end;
 
 implementation
 
 uses
-  StrUtils, DateUtils, Clipbrd, CheckLst, tcc_onvif, tcc_ptz, tcc_overview, tcc_brand, tcc_i18n, tcc_sys, tcc_tools, tcc_camdlg, tcc_recent, tcc_media, tcc_evdlg, tcc_healthdlg;
+  StrUtils, DateUtils, Clipbrd, CheckLst, tcc_onvif, tcc_ptz, tcc_overview, tcc_brand, tcc_i18n, tcc_sys, tcc_tools, tcc_camdlg, tcc_recent, tcc_media, tcc_evdlg, tcc_healthdlg, tcc_mapdlg;
 
 const
   GRID_OPTS: array[0..9] of Integer = (0, 1, 4, 6, 8, 9, 13, 16, 25, 36);   // số ô; 0 = tự động
@@ -519,6 +522,8 @@ begin
   AddBtn(_('Thư mục ghi'), 'folder-open', bkLight, @FolderClick);
   AddBtn(_('Tổng quan'), 'gauge', bkLight, @OverviewClick);
   BtnEvents := AddBtn(_('Sự kiện'), 'bell', bkLight, @EventsClick);
+  AddBtn(_('Sơ đồ'), 'map-pin', bkLight, @MapClick).Hint :=
+    _('Sơ đồ mặt bằng: đặt camera lên ảnh bản vẽ của từng địa điểm, bấm điểm để xem kênh – điểm nháy cam khi có cảnh báo');
   AddBtn(_('Sức khoẻ'), 'activity', bkLight, @HealthClick).Hint :=
     _('Sức khoẻ camera / đầu ghi (ổ cứng, giờ, kênh, firmware) và báo cáo bàn giao lắp đặt – chỉ đọc');
   BtnEvents.Hint := _('Cảnh báo do camera / đầu ghi phát hiện: chuyển động, vượt hàng rào, xâm nhập, người / xe, che camera, mất tín hiệu');
@@ -1555,6 +1560,11 @@ begin
   end;
 end;
 
+procedure TLiveView.TestMap;
+begin
+  MapClick(nil);
+end;
+
 procedure TLiveView.TestHealth;
 begin
   HealthClick(nil);
@@ -1564,6 +1574,24 @@ procedure TLiveView.TestEvents;
 begin
   SyncListeners;
   EventsClick(nil);
+end;
+
+function TLiveView.IsAlerting(const ACamId: string; Ch: Integer): Boolean;
+var
+  k: Integer;
+begin
+  k := FAlertKeys.IndexOfName(ACamId + '#' + IntToStr(Ch));
+  Result := (k >= 0) and (GetTickCount64 < StrToQWordDef(FAlertKeys.ValueFromIndex[k], 0));
+end;
+
+procedure TLiveView.MapClick(Sender: TObject);
+begin
+  if Length(FCams) = 0 then
+  begin
+    SetStatus(_('Chưa có camera nào – thêm camera trước khi đặt lên sơ đồ.'));
+    Exit;
+  end;
+  ShowFloorMap(Self, FCams, IfThen(FViewSiteOn, FViewSite, IfThen(FViewCam >= 0, FCams[Max(0, FViewCam)].Site, '')), @EventPick, @IsAlerting);
 end;
 
 procedure TLiveView.HealthClick(Sender: TObject);

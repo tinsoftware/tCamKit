@@ -73,6 +73,11 @@ this computer, **offline NVR channels**, model, serial number, firmware and its 
 changes settings, sets the clock or upgrades firmware. **Handover report…** builds an HTML page (print / save as PDF from the browser) for the
 owner / customer: sites, every device, a snapshot of each channel, drives and estimated days of recording, findings – **no usernames / passwords**.
 
+**Floor plan (since 0.7):** the **Map** button – one plan image per site (a photo of the drawing, a map screenshot, a hand sketch…). Turn on
+**Place cameras**, pick a channel and click the image to place it; drag to move, right-click to remove. When viewing: click a camera point to
+view that channel in the grid; points **flash orange** while that channel has a camera alert. The image and positions stay on this computer
+(`maps/`, `maps.json` in the data folder).
+
 **Light on the computer with many cameras:** large grids use the **sub stream** and fewer frames per second as the grid grows (4 tiles: 5 fps ·
 9: 4 · 16: 3 · 25 – 36: 2); one enlarged tile uses the **main stream**. Only the grid page on screen opens streams; minimizing the window or
 switching to another mode pauses live view (recording continues). With a graphics card, decoding runs on the GPU; if that fails the channel
@@ -161,6 +166,13 @@ tScan is **read-only**: it never tries passwords or changes device settings.
 - In the player: **Space** pause · **S** **frame by frame** · **← / →** seek 10 seconds · **↑ / ↓** seek 1 minute · **Esc** close.
 - **Export a clip:** hold **Shift** and drag on a camera's row to select a range → **Export selected range** → `clip_<date>_<start>_<end>.mp4`
   in the camera folder (joins several files, stream copy without re-encoding – very fast; the start snaps back to the nearest keyframe).
+- **Red marks** at the top edge of a row = camera-detected alerts (since 0.7) – click there to play back the moment of motion / person / vehicle.
+- **Synced multi-channel playback (since 0.7):** **Ctrl + click the names** of 2–9 cameras on the left (marked blue), click a time, click
+  **Synced playback** → one mosaic window (2×1 / 2×2 / 3×3) plays the cameras **at the same time** – follow a person across cameras. Cameras
+  without a recording at that time show a black tile. **Export mosaic clip:** also select a range (Shift + drag) → `ghep_<date>_<time>.mp4`
+  in the recordings folder (re-encoded H.264).
+- **Disk usage (tFolderAudit):** opens the recordings folder in tFolderAudit (tKit) – size tree by camera / day, largest files, growth;
+  installs tFolderAudit from the official release if missing.
 
 - **Recordings** and **snapshots** of every camera, newest first (folder `Videos\tCamKit\<camera name>\`).
 - **View** (Enter / double-click) plays a video with ffplay; images open in your image viewer.
@@ -213,6 +225,7 @@ Estimates use an average bitrate – busy scenes and noisy nights need more.
 | `--mcp` · `--mcp-config` · `--mcp-clients` · `--mcp-install <name\|all>` · `--mcp-uninstall <name\|all>` | MCP server for AI assistants (read-only: `list_devices`, `device_status`, `recordings`, `gateway_events`, `camera_events`, `device_health`, `snapshot`, `find_cameras`, `storage_estimate`, `rtsp_url`, `brands`) – adds itself to the assistants' config, backing up the old file |
 | `--explorer-menu on\|off` | Windows: turn the Explorer context menu on / off (mass deployment) |
 | `--events <camera name\|all> [--seconds 60] [--json] [--log]` · `--events-log [--limit 50] [--json]` | listen to camera-detected alerts (ISAPI / Dahua CGI / ONVIF) · show the alert log |
+| `--mosaic <camera 1> <camera 2> … <out.mp4> --from "…" --to "…" [--dir <recordings folder>]` | export a 2–9 camera mosaic clip of the same time |
 | `--health <camera name\|all> [--json]` | device health (drives, clock, channels, firmware) – exit code 3 = problems found |
 | `--handover <report.html> [--site <site>] [--title "…"] [--note "…"] [--no-snapshots]` | installation handover report (no usernames / passwords) |
 | `--add … --onvif-url http://<IP>:<port>/onvif/device_service` | ONVIF address – if the web port is not 80, alerts / channel detection use this port |

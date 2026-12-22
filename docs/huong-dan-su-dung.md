@@ -71,6 +71,10 @@ so với máy tính, **kênh đầu ghi mất kết nối**, model, số sê-ri,
 không đổi cấu hình, không đặt lại giờ, không nâng cấp firmware. **Báo cáo bàn giao…** tạo trang HTML (in / lưu PDF từ trình duyệt) cho chủ nhà
 / khách hàng: địa điểm, từng thiết bị, ảnh chụp từng kênh, ổ cứng và số ngày lưu ước tính, kết luận – **không có tài khoản / mật khẩu**.
 
+**Sơ đồ mặt bằng (từ 0.7):** nút **Sơ đồ** – mỗi địa điểm một ảnh bản vẽ (ảnh chụp bản vẽ, ảnh màn hình bản đồ, sơ đồ vẽ tay…). Bật
+**Đặt camera**, chọn kênh rồi bấm vào ảnh để đặt; kéo để dời, chuột phải để bỏ. Khi xem: bấm điểm camera để xem kênh đó trên lưới; điểm
+**nháy cam** khi kênh đang có cảnh báo từ camera. Ảnh và vị trí chỉ lưu trên máy (`maps/`, `maps.json` trong thư mục dữ liệu).
+
 **Nhẹ máy khi xem nhiều camera:** lưới nhiều ô tự dùng **luồng phụ** và giảm số hình / giây theo số ô (4 ô: 5 hình / giây · 9 ô: 4 ·
 16 ô: 3 · 25 – 36 ô: 2); phóng to một ô dùng **luồng chính**. Chỉ trang lưới đang xem mới mở luồng; thu nhỏ cửa sổ hoặc chuyển sang chế độ
 khác thì tạm ngắt luồng xem (camera đang ghi vẫn ghi). Máy có card đồ hoạ thì giải mã bằng GPU; GPU lỗi thì kênh đó tự chuyển sang CPU.
@@ -157,6 +161,12 @@ tScan **chỉ đọc**: không thử mật khẩu, không đổi cấu hình thi
 - Trong cửa sổ phát: **Space** tạm dừng · **S** xem **từng khung hình** · **← / →** tua 10 giây · **↑ / ↓** tua 1 phút · **Esc** đóng.
 - **Xuất đoạn:** giữ **Shift** rồi kéo trên hàng của camera để chọn khoảng → **Xuất đoạn đã chọn** → tệp `clip_<ngày>_<giờ đầu>_<giờ cuối>.mp4`
   trong thư mục camera (ghép nhiều đoạn, chép nguyên hình không nén lại – rất nhanh; điểm đầu lùi về khung hình khoá gần nhất).
+- **Vạch đỏ** ở mép trên hàng = cảnh báo do camera phát hiện (từ 0.7) – bấm vào đó để xem lại đúng lúc có chuyển động / người / xe.
+- **Xem đồng bộ nhiều kênh (từ 0.7):** **Ctrl + bấm tên** 2–9 camera bên trái (vạch xanh đánh dấu), bấm thời điểm, bấm **Xem đồng bộ** →
+  một cửa sổ lưới ghép 2×1 / 2×2 / 3×3 phát các camera **cùng một giờ** – lần theo một người đi qua nhiều camera. Camera không có đoạn ghi
+  lúc đó là ô đen. **Xuất đoạn ghép:** chọn thêm khoảng (Shift + kéo) → video `ghep_<ngày>_<giờ>.mp4` trong thư mục ghi (mã hoá lại H.264).
+- **Dung lượng (tFolderAudit):** mở thư mục ghi bằng tFolderAudit (tKit) – cây dung lượng theo camera / ngày, file lớn nhất, tăng trưởng;
+  chưa có tFolderAudit thì tự cài từ bản phát hành chính thức.
 
 - Danh sách **video đã ghi** và **ảnh đã chụp** của mọi camera, mới nhất trước (thư mục `Video\tCamKit\<tên camera>\`).
 - **Xem** (Enter / bấm đúp) mở video bằng ffplay; ảnh mở bằng trình xem ảnh của máy.
@@ -210,6 +220,7 @@ tScan **chỉ đọc**: không thử mật khẩu, không đổi cấu hình thi
 | `--mcp` · `--mcp-config` · `--mcp-clients` · `--mcp-install <tên\|all>` · `--mcp-uninstall <tên\|all>` | máy chủ MCP cho trợ lý AI (chỉ đọc: `list_devices`, `device_status`, `recordings`, `gateway_events`, `camera_events`, `device_health`, `snapshot`, `find_cameras`, `storage_estimate`, `rtsp_url`, `brands`) – tự thêm vào cấu hình trợ lý AI, sao lưu tệp cũ |
 | `--explorer-menu on\|off` | Windows: bật / tắt menu chuột phải Explorer (triển khai hàng loạt) |
 | `--events <tên camera\|all> [--seconds 60] [--json] [--log]` · `--events-log [--limit 50] [--json]` | nghe cảnh báo do camera phát hiện (ISAPI / Dahua CGI / ONVIF) · xem nhật ký cảnh báo |
+| `--mosaic <camera 1> <camera 2> … <ra.mp4> --from "…" --to "…" [--dir <thư mục ghi>]` | xuất đoạn ghép lưới 2–9 camera cùng giờ |
 | `--health <tên camera\|all> [--json]` | sức khoẻ thiết bị (ổ cứng, giờ, kênh, firmware) – mã thoát 3 = có vấn đề |
 | `--handover <báo cáo.html> [--site <địa điểm>] [--title "…"] [--note "…"] [--no-snapshots]` | báo cáo bàn giao lắp đặt (không tài khoản / mật khẩu) |
 | `--add … --onvif-url http://<IP>:<cổng>/onvif/device_service` | địa chỉ ONVIF – cổng web khác 80 thì cảnh báo / dò kênh dùng cổng này |

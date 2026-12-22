@@ -12,7 +12,7 @@ uses
 
 const
   // khả năng tCamKit nhận khi được app khác gọi (ghi danh + --capabilities) – thêm tham số mới thì thêm ở đây & skill tkit-link (bản gốc tFA)
-  TCC_CAPS = 'mode,detect,scan,onvif,rtsp-url,probe,snapshot,record,import,storage,capabilities,find-app';
+  TCC_CAPS = 'mode,add-camera,detect,scan,onvif,rtsp-url,probe,snapshot,record,import,storage,events,health,handover,mcp,capabilities,find-app';
 
 { gọi sớm lúc khởi động (giao diện & dòng lệnh) }
 procedure KitLinkInit;

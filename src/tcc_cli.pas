@@ -38,7 +38,8 @@ begin
   Result := (a = '--record') or (a = '--channels') or (a = '--playback') or (a = '--backup') or (a = '--restore') or
     (a = '--selftest-crypto') or (a = '--ptz') or (a = '--timeline') or (a = '--clip') or (a = '--gateway') or
     (a = '--explorer-menu') or (a = '--mcp') or (a = '--mcp-config') or (a = '--mcp-clients') or (a = '--mcp-install') or
-    (a = '--mcp-uninstall') or (a = '--events') or (a = '--events-log') or (a = '--health') or (a = '--handover');
+    (a = '--mcp-uninstall') or (a = '--events') or (a = '--events-log') or (a = '--health') or (a = '--handover') or
+    (a = '--mosaic');
 end;
 
 { giá trị của --tên (tìm từ tham số thứ From) }
@@ -114,6 +115,7 @@ begin
   WriteLn('  tCamKit-cli --detect <file…>  ·  --capabilities  ·  --find-app <khoá>  ·  --version');   {noi18n}
   WriteLn('  tCamKit-cli --explorer-menu on|off   (Windows: menu chuột phải t C a m K i t ▸)');   {noi18n}
   WriteLn('  tCamKit-cli --events <tên camera|all> [--seconds 60] [--json] [--log]  ·  --events-log [--limit 50] [--json]');   {noi18n}
+  WriteLn('  tCamKit-cli --mosaic <camera 1> <camera 2> … <ra.mp4> --from "2026-01-31 08:30" --to "2026-01-31 08:35" [--dir <thư mục ghi>]');   {noi18n}
   WriteLn('  tCamKit-cli --health <tên camera|all> [--json]  ·  --handover <báo cáo.html> [--site S] [--title T] [--note N] [--no-snapshots]');   {noi18n}
   WriteLn('  tCamKit-cli --mcp  ·  --mcp-config  ·  --mcp-clients  ·  --mcp-install <tên|all>  ·  --mcp-uninstall <tên|all>');   {noi18n}
   WriteLn(_('      máy chủ MCP chỉ đọc cho trợ lý AI (Claude, Cursor, VS Code…) – không bao giờ trả mật khẩu camera'));
@@ -654,6 +656,74 @@ begin
 end;
 
 { --clip <camera | thư mục> --from "2026-01-31 08:30" --to "2026-01-31 08:45" <đoạn.mp4>: ghép các đoạn đã ghi, chép nguyên hình }
+{ --mosaic <camera 1> <camera 2> … <ra.mp4> --from "…" --to "…" [--dir <thư mục ghi>]: xuất đoạn ghép lưới nhiều kênh cùng giờ (2–9 kênh) }
+function CmdMosaic: Integer;
+var
+  t0, t1: TDateTime;
+  pos: TStrArr;
+  lists: array of string;
+  segs: TSegs;
+  i, n: Integer;
+  dst, o: string;
+  off: Double;
+begin
+  pos := nil;
+  i := 1;
+  while Pos1(i) <> '' do
+  begin
+    SetLength(pos, Length(pos) + 1);
+    pos[High(pos)] := Pos1(i);
+    Inc(i);
+  end;
+  if (Length(pos) < 3) or not ParseWhen(Opt('--from', ''), t0) or not ParseWhen(Opt('--to', ''), t1) or (t1 <= t0) then
+  begin
+    WriteLn(StdErr, _('Cần ít nhất 2 camera, tệp ra .mp4, --from và --to (VD: "2026-01-31 08:30").'));
+    Exit(2);
+  end;
+  dst := pos[High(pos)];
+  SetLength(lists, Min(9, Length(pos) - 1));
+  n := 0;
+  try
+    for i := 0 to High(lists) do
+    begin
+      lists[i] := '';
+      segs := ListSegs(RecDirOf(pos[i]), 0);
+      // kênh không có đoạn ghi ngay lúc bắt đầu → ô đen (giữ đồng bộ giờ giữa các ô)
+      if SegAt(segs, t0, off) < 0 then
+        Continue;
+      lists[i] := UniqueTempFile('tccm', '.ffconcat');
+      if WriteConcat(segs, t0, t1, lists[i]) = 0 then
+      begin
+        SysUtils.DeleteFile(lists[i]);
+        lists[i] := '';
+      end
+      else
+        Inc(n);
+    end;
+    if n = 0 then
+    begin
+      WriteLn(StdErr, _('Không có đoạn ghi nào trong khoảng thời gian này.'));
+      Exit(1);
+    end;
+    if FFmpegExe = '' then
+    begin
+      WriteLn(StdErr, _('Chưa có ffmpeg.'));
+      Exit(1);
+    end;
+    if RunCapture(FFmpegExe, MosaicExportArgs(lists, dst, (t1 - t0) * SecsPerDay, 640, 360), o, 1800000) <> 0 then
+    begin
+      WriteLn(StdErr, RightStr(Trim(o), 600));
+      Exit(1);
+    end;
+  finally
+    for i := 0 to High(lists) do
+      if lists[i] <> '' then
+        SysUtils.DeleteFile(lists[i]);
+  end;
+  WriteLn(dst);
+  Result := 0;
+end;
+
 function CmdClip: Integer;
 var
   dir, lst, o: string;
@@ -1404,6 +1474,8 @@ begin
     Result := CmdEvents
   else if a = '--events-log' then
     Result := CmdEventsLog
+  else if a = '--mosaic' then
+    Result := CmdMosaic
   else if a = '--health' then
     Result := CmdHealth
   else if a = '--handover' then
