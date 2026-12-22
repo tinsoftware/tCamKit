@@ -5,7 +5,7 @@ Cách chạy: python3 tests/events_fake.py <cổng>
 - Dahua CGI        GET  /cgi-bin/eventManager.cgi?action=attach…  (Basic admin:matkhau)
 - ONVIF            POST /onvif/device_service (GetCapabilities → Events), /onvif/events (CreatePullPointSubscription),
                    /onvif/sub1 (PullMessages: lần đầu có bản kê Initialized – phải bỏ qua – rồi mỗi lần một sự kiện chuyển động kênh 2)"""
-import base64, http.server, re, sys, time
+import base64, datetime, http.server, re, sys, time
 
 PORT = int(sys.argv[1])
 BASE = f'http://127.0.0.1:{PORT}'
@@ -42,7 +42,57 @@ class H(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         return False
 
+    def body(self, text, ctype='application/xml'):
+        b = text.encode()
+        self.send_response(200)
+        self.send_header('Content-Type', ctype)
+        self.send_header('Content-Length', str(len(b)))
+        self.end_headers()
+        self.wfile.write(b)
+
     def do_GET(self):
+        # ── sức khoẻ (tcc_health): Hikvision – ổ 2 lỗi, giờ lệch +10 phút, kênh 3 mất kết nối
+        now = datetime.datetime.now().astimezone()
+        if self.path == '/ISAPI/System/deviceInfo':
+            if self.auth_ok():
+                self.body('<DeviceInfo><deviceName>NVR</deviceName><model>DS-7608NI-K2</model><serialNumber>1A2B3C4PAZ00000</serialNumber>'
+                          '<macAddress>00:11:22:33:44:55</macAddress><firmwareVersion>V4.30.085</firmwareVersion><firmwareReleasedDate>build 200917</firmwareReleasedDate></DeviceInfo>')
+            return
+        if self.path == '/ISAPI/ContentMgmt/Storage':
+            if self.auth_ok():
+                self.body('<storage><hddList><hdd><id>1</id><hddName>hdd1</hddName><status>ok</status><capacity>3815447</capacity><freeSpace>1024</freeSpace></hdd>'
+                          '<hdd><id>2</id><hddName>hdd2</hddName><status>error</status><capacity>1907729</capacity><freeSpace>0</freeSpace></hdd></hddList></storage>')
+            return
+        if self.path == '/ISAPI/System/time':
+            if self.auth_ok():
+                t = (now + datetime.timedelta(minutes=10)).isoformat(timespec='seconds')
+                self.body(f'<Time><timeMode>manual</timeMode><localTime>{t}</localTime><timeZone>CST-7:00:00</timeZone></Time>')
+            return
+        if self.path == '/ISAPI/ContentMgmt/InputProxy/channels/status':
+            if self.auth_ok():
+                self.body('<InputProxyChannelStatusList>' + ''.join(
+                    f'<InputProxyChannelStatus><id>{i}</id><online>{"false" if i == 3 else "true"}</online></InputProxyChannelStatus>' for i in (1, 2, 3, 4)) +
+                    '</InputProxyChannelStatusList>')
+            return
+        # Dahua – mọi thứ tốt, firmware 2018 (gợi ý xem bản mới)
+        if self.path.startswith('/cgi-bin/magicBox.cgi'):
+            if self.auth_ok():
+                if 'getSystemInfo' in self.path:
+                    self.body('deviceType=DHI-NVR4104HS\r\nserialNumber=1A2B3C4PAZ00001\r\n', 'text/plain')
+                elif 'getDeviceType' in self.path:
+                    self.body('type=DHI-NVR4104HS-P-4KS2\r\n', 'text/plain')
+                else:
+                    self.body('version=4.001.0000000.4.R, Build Date: 2018-03-12\r\n', 'text/plain')
+            return
+        if self.path.startswith('/cgi-bin/storageDevice.cgi'):
+            if self.auth_ok():
+                self.body('list.info[0].Detail[0].IsError=false\r\nlist.info[0].Detail[0].TotalBytes=2000000000000.000000\r\n'
+                          'list.info[0].Detail[0].UsedBytes=1500000000000.000000\r\nlist.info[0].Name=/dev/sda\r\nlist.info[0].State=Success\r\n', 'text/plain')
+            return
+        if self.path.startswith('/cgi-bin/global.cgi'):
+            if self.auth_ok():
+                self.body('result=' + now.strftime('%Y-%m-%d %H:%M:%S') + '\r\n', 'text/plain')
+            return
         if self.path.startswith('/ISAPI/Event/notification/alertStream'):
             if not self.auth_ok():
                 return
@@ -89,7 +139,17 @@ class H(http.server.BaseHTTPRequestHandler):
         body = self.rfile.read(int(self.headers.get('Content-Length', 0))).decode('utf-8', 'replace')
         m = re.search(r'<s:Body>\s*<\w+:(\w+)', body)
         op = m.group(1) if m else '?'
-        if op == 'GetCapabilities':
+        if op == 'GetDeviceInformation':
+            r = ('<tds:GetDeviceInformationResponse><tds:Manufacturer>Uniview</tds:Manufacturer><tds:Model>IPC2124</tds:Model>'
+                 '<tds:FirmwareVersion>IPC_G6103-B0004</tds:FirmwareVersion><tds:SerialNumber>1A2B3C4PAZ00002</tds:SerialNumber>'
+                 '<tds:HardwareId>V1</tds:HardwareId></tds:GetDeviceInformationResponse>')
+        elif op == 'GetSystemDateAndTime':
+            u = datetime.datetime.now(datetime.timezone.utc)
+            r = ('<tds:GetSystemDateAndTimeResponse><tds:SystemDateAndTime><tt:UTCDateTime>'
+                 f'<tt:Time><tt:Hour>{u.hour}</tt:Hour><tt:Minute>{u.minute}</tt:Minute><tt:Second>{u.second}</tt:Second></tt:Time>'
+                 f'<tt:Date><tt:Year>{u.year}</tt:Year><tt:Month>{u.month}</tt:Month><tt:Day>{u.day}</tt:Day></tt:Date>'
+                 '</tt:UTCDateTime></tds:SystemDateAndTime></tds:GetSystemDateAndTimeResponse>')
+        elif op == 'GetCapabilities':
             r = f'<tds:GetCapabilitiesResponse><tds:Capabilities><tt:Events><tt:XAddr>{BASE}/onvif/events</tt:XAddr></tt:Events></tds:Capabilities></tds:GetCapabilitiesResponse>'
         elif op == 'CreatePullPointSubscription':
             r = (f'<tev:CreatePullPointSubscriptionResponse><tev:SubscriptionReference><wsa:Address>{BASE}/onvif/sub1</wsa:Address>'

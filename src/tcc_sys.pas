@@ -63,6 +63,9 @@ function FindTool(const Base: string): string;
 function OSName: string;           // 'windows' | 'macos' | 'linux'
 function NowStamp: string;         // 2026-12-03 21:05:09
 function SafeFileName(const S: string; MaxLen: Integer = 120): string;
+{ tên tệp tạm DUY NHẤT kể cả khi nhiều luồng gọi cùng lúc (GetTempFileName của FPC chỉ trả tên chưa có – hai luồng có thể nhận
+  cùng một tên rồi xoá tệp của nhau): thư mục tạm + Prefix + mã tiến trình + mã luồng + bộ đếm + Ext }
+function UniqueTempFile(const Prefix, Ext: string): string;
 function HumanBytes(B: Int64): string;
 function HumanDuration(Sec: Int64): string;
 function FileSizeOf(const FN: string): Int64;
@@ -576,6 +579,15 @@ begin
   end;
   if Result = '' then
     Result := '_';
+end;
+
+var
+  GTempSeq: LongInt = 0;
+
+function UniqueTempFile(const Prefix, Ext: string): string;
+begin
+  Result := IncludeTrailingPathDelimiter(GetTempDir(False)) + Prefix + IntToStr(GetProcessID) + '_' +
+    IntToHex(PtrUInt(GetCurrentThreadId), 1) + '_' + IntToStr(InterlockedIncrement(GTempSeq)) + Ext;
 end;
 
 function HumanBytes(B: Int64): string;

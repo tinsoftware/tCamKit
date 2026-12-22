@@ -25,7 +25,7 @@ implementation
 
 uses
   StrUtils, Math, DateUtils, fpjson, jsonparser, base64,
-  tcc_brand, tcc_sys, tcc_cams, tcc_stream, tcc_onvif, tcc_timeline, tcc_tools, tcc_events;
+  tcc_brand, tcc_sys, tcc_cams, tcc_stream, tcc_onvif, tcc_timeline, tcc_tools, tcc_events, tcc_health;
 
 const
   PROTO_VERSIONS: array[0..2] of string = ('2025-06-18', '2025-03-26', '2024-11-05');   {noi18n}
@@ -385,6 +385,36 @@ begin
   Result.Add('events', arr);   // mới nhất trước
 end;
 
+{ sức khoẻ thiết bị (tcc_health – chỉ đọc API của hãng / ONVIF) }
+function ToolDeviceHealth(Args: TJSONObject): TJSONObject;
+var
+  a: TCameras;
+  arr: TJSONArray;
+  i, bad: Integer;
+  key: string;
+  hh: TDevHealth;
+begin
+  a := LoadCams;
+  key := JStr(Args, 'device');
+  if (key <> '') and (FindDevice(a, key) < 0) then
+    raise EMcpError.CreateFmt('device "%s" not found', [key]);   {noi18n}
+  arr := TJSONArray.Create;
+  bad := 0;
+  for i := 0 to High(a) do
+    if (key = '') or (FindDevice(a, key) = i) then
+    begin
+      hh := DeviceHealth(a[i]);
+      if hh.Level in [hlWarn, hlDanger] then
+        Inc(bad);
+      arr.Add(GetJSON(HealthJson(hh)));
+      if arr.Count >= 64 then
+        Break;
+    end;
+  Result := TJSONObject.Create(['checked', arr.Count, 'with_problems', bad,
+    'method', 'Read-only vendor APIs (Hikvision ISAPI, Dahua CGI) or ONVIF – HDD status, clock drift, NVR channel status, firmware']);   {noi18n}
+  Result.Add('devices', arr);
+end;
+
 { cảnh báo do camera / đầu ghi phát hiện (nhật ký tcc_events – tLive / Gateway ghi) }
 function ToolCameraEvents(Args: TJSONObject): TJSONObject;
 var
@@ -625,6 +655,10 @@ begin
   Result.Add(Tool('gateway_events', 'tCam Gateway events',
     'Latest motion events from tCam Gateway (newest first) with channel and snapshot file name.',
     Schema(['limit', 'integer', 'Max events (default 50)', 'since', 'string', 'Only events at or after yyyy-mm-ddThh:mm:ss (optional)'], [])));
+  Result.Add(Tool('device_health', 'Device health',
+    'Health of cameras / NVRs: HDD status and free space, clock drift vs this computer, NVR channels offline, model, serial, firmware ' +
+    'and release date, with findings (good / warning / danger). Read-only – never changes device settings.',
+    Schema(['device', 'string', 'Device id, name or number from list_devices (optional – all devices, max 64)'], [])));
   Result.Add(Tool('camera_events', 'Camera alerts',
     'Alerts detected by the cameras / NVRs themselves – motion, line crossing, intrusion, person, vehicle, tamper, video loss – ' +
     'newest first, with device, channel and time.',
@@ -680,6 +714,7 @@ begin
     'recordings': Result := ToolRecordings(Args);
     'gateway_events': Result := ToolGatewayEvents(Args);
     'camera_events': Result := ToolCameraEvents(Args);
+    'device_health': Result := ToolDeviceHealth(Args);
     'snapshot':
       begin
         Result := ToolSnapshot(Args, img);

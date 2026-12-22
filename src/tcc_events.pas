@@ -664,7 +664,7 @@ var
   gotData: Boolean;
 begin
   Result := False;
-  cfg := GetTempFileName('', 'tcce');
+  cfg := UniqueTempFile('tcce', '.cfg');
   sl := TStringList.Create;
   try
     sl.Add('user = "' + StringReplace(StringReplace(FCam.User + ':' + FCam.Pass, '\', '\\', [rfReplaceAll]), '"', '\"', [rfReplaceAll]) + '"');   {noi18n}

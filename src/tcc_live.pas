@@ -100,6 +100,7 @@ type
     procedure StopListeners;
     procedure PumpEvents;
     procedure EventsClick(Sender: TObject);
+    procedure HealthClick(Sender: TObject);
     procedure EventPick(const ACamId: string; Ch: Integer);
     procedure StopViewStreams;
     function PageCount: Integer;
@@ -184,13 +185,14 @@ type
     procedure TestEditFirst;
     { kiểm thử / ảnh chụp (TCC_DLG=events): mở hộp thoại Sự kiện }
     procedure TestEvents;
+    procedure TestHealth;
     procedure OverviewClick(Sender: TObject);
   end;
 
 implementation
 
 uses
-  StrUtils, DateUtils, Clipbrd, CheckLst, tcc_onvif, tcc_ptz, tcc_overview, tcc_brand, tcc_i18n, tcc_sys, tcc_tools, tcc_camdlg, tcc_recent, tcc_media, tcc_evdlg;
+  StrUtils, DateUtils, Clipbrd, CheckLst, tcc_onvif, tcc_ptz, tcc_overview, tcc_brand, tcc_i18n, tcc_sys, tcc_tools, tcc_camdlg, tcc_recent, tcc_media, tcc_evdlg, tcc_healthdlg;
 
 const
   GRID_OPTS: array[0..9] of Integer = (0, 1, 4, 6, 8, 9, 13, 16, 25, 36);   // số ô; 0 = tự động
@@ -253,7 +255,7 @@ const
   TA_RECON = 10; TA_RENAME = 11; TA_HIDE = 12; TA_COPY = 13; TA_EDIT = 14; TA_WEB = 15; TA_PTZ = 16;
   // hành động menu cây
   DA_VIEW = 1; DA_PICK = 2; DA_DETECT = 3; DA_RENAME = 4; DA_HIDE = 5; DA_EDIT = 6; DA_DEL = 7; DA_RECON = 8;
-  DA_WEB = 9; DA_RECALL = 10; DA_STOPALL = 11; DA_UP = 12; DA_DOWN = 13; DA_SHOW = 14; DA_SITEVIEW = 15; DA_SITERENAME = 16;
+  DA_WEB = 9; DA_RECALL = 10; DA_STOPALL = 11; DA_UP = 12; DA_DOWN = 13; DA_SHOW = 14; DA_SITEVIEW = 15; DA_SITERENAME = 16; DA_HEALTH = 17;
 
 { ───────── TLiveGrid ───────── }
 
@@ -517,6 +519,8 @@ begin
   AddBtn(_('Thư mục ghi'), 'folder-open', bkLight, @FolderClick);
   AddBtn(_('Tổng quan'), 'gauge', bkLight, @OverviewClick);
   BtnEvents := AddBtn(_('Sự kiện'), 'bell', bkLight, @EventsClick);
+  AddBtn(_('Sức khoẻ'), 'activity', bkLight, @HealthClick).Hint :=
+    _('Sức khoẻ camera / đầu ghi (ổ cứng, giờ, kênh, firmware) và báo cáo bàn giao lắp đặt – chỉ đọc');
   BtnEvents.Hint := _('Cảnh báo do camera / đầu ghi phát hiện: chuyển động, vượt hàng rào, xâm nhập, người / xe, che camera, mất tín hiệu');
   FAlertKeys := TStringList.Create;
 
@@ -1156,6 +1160,7 @@ begin
     Sep;
     It(_('Sửa…'), 'pencil', DA_EDIT);
     It(_('Mở trang quản trị'), 'external-link', DA_WEB, c.Host <> '');
+    It(_('Kiểm tra sức khoẻ…'), 'activity', DA_HEALTH, c.Host <> '');
     It(_('Lên trên'), 'arrow-up', DA_UP, ci > 0);
     It(_('Xuống dưới'), 'arrow-down', DA_DOWN, ci < High(FCams));
     Sep;
@@ -1225,6 +1230,7 @@ begin
         Rebuild;
       end;
     DA_WEB: OpenInShell('http://' + c.Host + '/');
+    DA_HEALTH: ShowHealth(Self, [c]);
     DA_UP: MoveDevice(ci, ci - 1);
     DA_DOWN: MoveDevice(ci, ci + 1);
     DA_RECALL, DA_STOPALL:
@@ -1549,10 +1555,36 @@ begin
   end;
 end;
 
+procedure TLiveView.TestHealth;
+begin
+  HealthClick(nil);
+end;
+
 procedure TLiveView.TestEvents;
 begin
   SyncListeners;
   EventsClick(nil);
+end;
+
+procedure TLiveView.HealthClick(Sender: TObject);
+var
+  a: TCameras;
+  i: Integer;
+begin
+  // thiết bị đang xem / địa điểm đang xem, không thì mọi thiết bị có địa chỉ IP
+  a := nil;
+  for i := 0 to High(FCams) do
+    if (FCams[i].Host <> '') and ((FViewCam < 0) or (i = FViewCam)) and (not FViewSiteOn or SameText(FCams[i].Site, FViewSite)) then
+    begin
+      SetLength(a, Length(a) + 1);
+      a[High(a)] := FCams[i];
+    end;
+  if Length(a) = 0 then
+  begin
+    SetStatus(_('Chưa có thiết bị nào có địa chỉ IP để kiểm tra.'));
+    Exit;
+  end;
+  ShowHealth(Self, a);
 end;
 
 procedure TLiveView.EventPick(const ACamId: string; Ch: Integer);

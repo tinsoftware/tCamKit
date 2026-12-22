@@ -994,7 +994,7 @@ begin
     'xmlns:tt="http://www.onvif.org/ver10/schema" xmlns:tptz="http://www.onvif.org/ver20/ptz/wsdl" ' +
     'xmlns:tev="http://www.onvif.org/ver10/events/wsdl" xmlns:wsa="http://www.w3.org/2005/08/addressing" ' +
     'xmlns:wsnt="http://docs.oasis-open.org/wsn/b-2">' + hdr + '<s:Body>' + Body + '</s:Body></s:Envelope>';
-  tmp := GetTempFileName('', 'tcc');
+  tmp := UniqueTempFile('tcc', '.xml');
   sl := TStringList.Create;
   try
     sl.Text := env;
@@ -1052,7 +1052,7 @@ var
 begin
   Body := '';
   Code := 0;
-  cfg := GetTempFileName('', 'tccc');
+  cfg := UniqueTempFile('tccc', '.cfg');
   sl := TStringList.Create;
   try
     // \ và " trong mật khẩu phải thoát theo cú pháp tệp cấu hình curl

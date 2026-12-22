@@ -339,6 +339,31 @@ jobs:
           ./bin/tCamKit-cli --gateway channel 'Dahua gia' --ch 3 --record motion --source camera
           timeout -s INT 10 ./bin/tCamKit-cli --gateway run > out/gwev.log 2>&1 || true
           grep -q '"kind":"line"' out/ev/gateway-events.jsonl
+          # sức khoẻ thiết bị (tcc_health – chỉ đọc): Hikvision ổ lỗi + giờ lệch + kênh mất kết nối, Dahua tốt, ONVIF đọc được
+          ./bin/tCamKit-cli --add 'Dau ghi kho' --brand hikvision --host 127.0.0.1 --user admin --pass matkhau --chans 4 --site Kho --onvif-url $U
+          set +e; ./bin/tCamKit-cli --health all --json > out/health.jsonl; rc=$?; set -e
+          test $rc = 3
+          python3 - <<'EOF'
+          import json
+          h = {d['device']: d for d in (json.loads(l) for l in open('out/health.jsonl', encoding='utf-8') if l.strip())}
+          k = h['Dau ghi kho']
+          assert k['level'] == 'danger' and k['serial'] == '1A2B3C4PAZ00000' and k['channels_offline'] == 1, k
+          assert any(not d['ok'] for d in k['hdds']) and 500 < k['clock_drift_seconds'] < 700 and k['firmware_date'] == '2020-09-17', k
+          d = h['Dahua gia']
+          assert d['level'] == 'good' and d['model'] == 'DHI-NVR4104HS-P-4KS2' and d['firmware_date'] == '2018-03-12' and d['hdds'][0]['ok'], d
+          o = h['Onvif gia']
+          assert o['source'] == 'onvif' and o['model'] == 'IPC2124', o
+          assert h['Sai mk']['level'] == 'unknown' and not h['Sai mk']['reached'], h['Sai mk']
+          print('health OK')
+          EOF
+          # báo cáo bàn giao: không có tài khoản / mật khẩu
+          ./bin/tCamKit-cli --handover out/bangiao.html --no-snapshots --site Kho
+          grep -q '1A2B3C4PAZ00000' out/bangiao.html
+          ! grep -q -e 'matkhau' -e 'admin' out/bangiao.html
+          # Gateway tự kiểm tra sức khoẻ
+          ./bin/tCamKit-cli --gateway channel 'Dau ghi kho' --ch 1 --record off
+          TCC_GW_HEALTH_DELAY=0 timeout -s INT 10 ./bin/tCamKit-cli --gateway run > out/gwh.log 2>&1 || true
+          grep -q 'hdd2' out/gwh.log
           kill $EVP || true
           unset TCC_DATA
           # máy chủ MCP (skill tkit-link mục 7a): stdio, 9 công cụ chỉ đọc, KHÔNG lộ mật khẩu camera

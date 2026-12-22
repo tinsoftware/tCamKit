@@ -69,7 +69,7 @@ function SystemdUnit(const CliPath, DataDirPath: string): string;
 implementation
 
 uses
-  {$IFDEF UNIX}BaseUnix,{$ENDIF} tcc_sys, tcc_tools, tcc_crypto, tcc_i18n, tcc_brand, tcc_events;
+  {$IFDEF UNIX}BaseUnix,{$ENDIF} tcc_sys, tcc_tools, tcc_crypto, tcc_i18n, tcc_brand, tcc_events, tcc_health;
 
 const
   GW_TICK_MS = 1000;
@@ -437,7 +437,7 @@ begin
     Exit;
   end;
   // token nằm trong URL → đưa vào tệp cấu hình curl tạm (quyền 600), không nằm trong tham số dòng lệnh
-  cfg := GetTempFileName(GetTempDir(False), 'tcc') + '.curl';
+  cfg := UniqueTempFile('tcc', '.curl');
   sl := TStringList.Create;
   try
     if PhotoFile <> '' then
@@ -648,9 +648,24 @@ type
     destructor Destroy; override;
   end;
 
+  { kiểm tra sức khoẻ các thiết bị của Gateway ở nền (tcc_health – chỉ đọc) }
+  TGwHealthThread = class(TThread)
+  private
+    FCams: TCameras;
+  protected
+    procedure Execute; override;
+  public
+    Res: TDevHealths;
+    constructor Create(const Cams: TCameras);
+  end;
+
   TGateway = class
   private
     FListeners: array of TEventListener;   // một luồng nghe cảnh báo cho mỗi thiết bị có kênh nguồn 'camera'
+    FHealth: TGwHealthThread;
+    FHealthLast: TStringList;              // camId = kết luận lần trước (chỉ báo khi khác)
+    FHealthAt: TDateTime;
+    procedure HealthTick;
     procedure StartCamListeners;
     procedure PumpCamEvents;
   private
@@ -829,6 +844,82 @@ begin
 end;
 
 { việc mỗi giây của một kênh: bật / tắt ghi theo chế độ, theo dõi chuyển động, cảnh báo }
+constructor TGwHealthThread.Create(const Cams: TCameras);
+begin
+  FCams := Cams;
+  inherited Create(False);
+end;
+
+procedure TGwHealthThread.Execute;
+var
+  i: Integer;
+begin
+  SetLength(Res, Length(FCams));
+  for i := 0 to High(FCams) do
+  begin
+    if Terminated then
+      Exit;
+    Res[i] := DeviceHealth(FCams[i]);
+  end;
+end;
+
+{ sức khoẻ thiết bị: 2 phút sau khi chạy rồi mỗi 6 giờ; có vấn đề MỚI (ổ cứng lỗi, giờ lệch, kênh mất kết nối) → nhật ký + Telegram }
+procedure TGateway.HealthTick;
+var
+  cams: TCameras;
+  i, k: Integer;
+  seen: Boolean;
+  h: TDevHealth;
+  txt, msg, err: string;
+begin
+  if FHealth <> nil then
+  begin
+    if not FHealth.Finished then
+      Exit;
+    for i := 0 to High(FHealth.Res) do
+    begin
+      h := FHealth.Res[i];
+      if not (h.Level in [hlWarn, hlDanger]) then
+      begin
+        FHealthLast.Values[h.CamId] := '';
+        Continue;
+      end;
+      txt := '';
+      for k := 0 to High(h.Findings) do
+        txt := txt + '• ' + h.Findings[k] + LineEnding;
+      if FHealthLast.Values[h.CamId] = IntToStr(Length(txt)) + ':' + IntToStr(Ord(h.Level)) then
+        Continue;   // như lần trước – không nhắc lại
+      FHealthLast.Values[h.CamId] := IntToStr(Length(txt)) + ':' + IntToStr(Ord(h.Level));
+      Log(Format(_('Sức khoẻ %s: %s'), [h.Name, HealthLevelText(h.Level)]) + LineEnding + Trim(txt));
+      if (FToken <> '') and (FCfg.TgChat <> '') then
+      begin
+        msg := Format(_('Sức khoẻ thiết bị – %s: %s'), [h.Name, HealthLevelText(h.Level)]) + LineEnding + Trim(txt);
+        if not TelegramSend(FToken, FCfg.TgChat, msg, '', err) then
+          Log('Telegram: ' + err);
+      end;
+    end;
+    FreeAndNil(FHealth);
+  end;
+  if Now < FHealthAt then
+    Exit;
+  FHealthAt := Now + 6 / 24;
+  cams := nil;
+  for i := 0 to High(FChans) do
+  begin
+    seen := False;
+    for k := 0 to High(cams) do
+      if cams[k].Id = FChans[i].Cam.Id then
+        seen := True;
+    if not seen and (FChans[i].Cam.Host <> '') then
+    begin
+      SetLength(cams, Length(cams) + 1);
+      cams[High(cams)] := FChans[i].Cam;
+    end;
+  end;
+  if Length(cams) > 0 then
+    FHealth := TGwHealthThread.Create(cams);
+end;
+
 { kênh có nguồn phát hiện 'camera' → nghe cảnh báo của thiết bị đó (một kết nối mỗi thiết bị) }
 procedure TGateway.StartCamListeners;
 var
@@ -1383,9 +1474,12 @@ begin
   nextClean := Now;
   day := DayOf(Now);
   StartCamListeners;
+  FHealthLast := TStringList.Create;
+  FHealthAt := Now + StrToIntDef(GetEnvironmentVariable('TCC_GW_HEALTH_DELAY'), 120) / SecsPerDay;   // kiểm thử: TCC_GW_HEALTH_DELAY=0
   while not StopFlag do
   begin
     PumpCamEvents;
+    HealthTick;
     for i := 0 to High(FChans) do
       try
         TickChan(FChans[i]);
@@ -1414,6 +1508,13 @@ begin
     Sleep(GW_TICK_MS);
   end;
   Log(_('Đang dừng Gateway…'));
+  if FHealth <> nil then
+  begin
+    FHealth.Terminate;
+    FHealth.WaitFor;
+    FreeAndNil(FHealth);
+  end;
+  FreeAndNil(FHealthLast);
   for i := 0 to High(FListeners) do
     FListeners[i].Free;
   FListeners := nil;

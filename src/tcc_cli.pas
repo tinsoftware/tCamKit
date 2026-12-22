@@ -16,7 +16,7 @@ implementation
 uses
   {$IFDEF UNIX}BaseUnix,{$ENDIF}{$IFDEF WINDOWS}Windows,{$ENDIF}   // trước tcc_modes: BaseUnix cũng có kiểu TMode
   Classes, SysUtils, fpjson, Math, StrUtils, DateUtils, tcc_brand, tcc_sys, tcc_i18n, tcc_modes, tcc_cams, tcc_onvif, tcc_stream,
-  tcc_tools, tkit_link, tcc_kitlink, tcc_crypto, tcc_timeline, tcc_gateway, tcc_xmenu, tcc_mcp, tcc_mcpclients, tcc_events;
+  tcc_tools, tkit_link, tcc_kitlink, tcc_crypto, tcc_timeline, tcc_gateway, tcc_xmenu, tcc_mcp, tcc_mcpclients, tcc_events, tcc_health;
 
 const
   CMDS: array[0..17] of string = ('--version', '--help', '-h', '--detect', '--capabilities', '--find-app', '--brands',
@@ -38,7 +38,7 @@ begin
   Result := (a = '--record') or (a = '--channels') or (a = '--playback') or (a = '--backup') or (a = '--restore') or
     (a = '--selftest-crypto') or (a = '--ptz') or (a = '--timeline') or (a = '--clip') or (a = '--gateway') or
     (a = '--explorer-menu') or (a = '--mcp') or (a = '--mcp-config') or (a = '--mcp-clients') or (a = '--mcp-install') or
-    (a = '--mcp-uninstall') or (a = '--events') or (a = '--events-log');
+    (a = '--mcp-uninstall') or (a = '--events') or (a = '--events-log') or (a = '--health') or (a = '--handover');
 end;
 
 { giá trị của --tên (tìm từ tham số thứ From) }
@@ -114,6 +114,7 @@ begin
   WriteLn('  tCamKit-cli --detect <file…>  ·  --capabilities  ·  --find-app <khoá>  ·  --version');   {noi18n}
   WriteLn('  tCamKit-cli --explorer-menu on|off   (Windows: menu chuột phải t C a m K i t ▸)');   {noi18n}
   WriteLn('  tCamKit-cli --events <tên camera|all> [--seconds 60] [--json] [--log]  ·  --events-log [--limit 50] [--json]');   {noi18n}
+  WriteLn('  tCamKit-cli --health <tên camera|all> [--json]  ·  --handover <báo cáo.html> [--site S] [--title T] [--note N] [--no-snapshots]');   {noi18n}
   WriteLn('  tCamKit-cli --mcp  ·  --mcp-config  ·  --mcp-clients  ·  --mcp-install <tên|all>  ·  --mcp-uninstall <tên|all>');   {noi18n}
   WriteLn(_('      máy chủ MCP chỉ đọc cho trợ lý AI (Claude, Cursor, VS Code…) – không bao giờ trả mật khẩu camera'));
   WriteLn;
@@ -1174,6 +1175,114 @@ begin
   Result := IfThen(n > 0, 0, 1);
 end;
 
+{ --health <thiết bị | all> [--json]: sức khoẻ camera / đầu ghi (ổ cứng, giờ, kênh, firmware) – chỉ đọc; mã thoát 3 = có vấn đề }
+function CmdHealth: Integer;
+var
+  a: TCameras;
+  i, k: Integer;
+  hh: TDevHealth;
+  key: string;
+  any, bad: Boolean;
+begin
+  key := Pos1(1);
+  if key = '' then
+    Exit(2);
+  a := LoadCamsCli;
+  any := False;
+  bad := False;
+  for i := 0 to High(a) do
+    if SameText(key, 'all') or (a[i].Id = key) or SameText(a[i].Name, key) then
+    begin
+      any := True;
+      hh := DeviceHealth(a[i]);
+      if hh.Level in [hlWarn, hlDanger] then
+        bad := True;
+      if Flag('--json') then
+        WriteLn(HealthJson(hh))
+      else
+      begin
+        WriteLn(a[i].Name + ': ' + HealthSummary(hh));
+        if hh.Serial <> '' then
+          WriteLn('  ' + Format(_('Model %s · sê-ri %s · firmware %s %s'), [hh.Model, hh.Serial, hh.Firmware, hh.FwDate]));
+        for k := 0 to High(hh.Findings) do
+          WriteLn('  - ' + hh.Findings[k]);
+      end;
+    end;
+  if not any then
+  begin
+    WriteLn(StdErr, _('Không thấy thiết bị.'));
+    Exit(1);
+  end;
+  Result := IfThen(bad, 3, 0);
+end;
+
+{ --handover <báo cáo.html> [--site <địa điểm>] [--title "…"] [--note "…"] [--no-snapshots]: báo cáo bàn giao lắp đặt }
+function CmdHandover: Integer;
+var
+  a, sel: TCameras;
+  hs: TDevHealths;
+  snaps: array of TStringArray;
+  i, k, ch: Integer;
+  dst, tmp, err, site, f: string;
+  L: TStringList;
+begin
+  dst := Pos1(1);
+  if dst = '' then
+    Exit(2);
+  a := LoadCamsCli;
+  site := Opt('--site', '');
+  sel := nil;
+  for i := 0 to High(a) do
+    if (site = '') or SameText(a[i].Site, site) then
+    begin
+      SetLength(sel, Length(sel) + 1);
+      sel[High(sel)] := a[i];
+    end;
+  if Length(sel) = 0 then
+  begin
+    WriteLn(StdErr, _('Không thấy thiết bị.'));
+    Exit(1);
+  end;
+  SetLength(hs, Length(sel));
+  SetLength(snaps, Length(sel));
+  tmp := IncludeTrailingPathDelimiter(GetTempDir) + 'tcc-handover-' + IntToStr(GetProcessID) + PathDelim;   {noi18n}
+  ForceDirectories(tmp);
+  try
+    for i := 0 to High(sel) do
+    begin
+      WriteLn(StdErr, Format(_('Kiểm tra %s…'), [sel[i].Name]));
+      hs[i] := DeviceHealth(sel[i]);
+      SetLength(snaps[i], ChanCount(sel[i]));
+      if Flag('--no-snapshots') or (FFmpegExe = '') then
+        Continue;
+      for k := 0 to ChanCount(sel[i]) - 1 do
+      begin
+        ch := ChanNo(sel[i], k);
+        f := tmp + Format('%d_%d.jpg', [i, ch]);   {noi18n}
+        if Snapshot(StreamUrlCh(sel[i], ch, False), f, err) then
+          snaps[i][k] := f;
+      end;
+    end;
+    L := TStringList.Create;
+    try
+      L.Text := HandoverHtml(sel, hs, snaps, Opt('--title', Format(_('Biên bản bàn giao hệ thống camera%s'),
+        [IfThen(site <> '', ' – ' + site, '')])), Opt('--note', ''));
+      L.WriteBOM := False;
+      L.SaveToFile(dst);
+    finally
+      L.Free;
+    end;
+  finally
+    for i := 0 to High(snaps) do
+      for k := 0 to High(snaps[i]) do
+        if snaps[i][k] <> '' then
+          SysUtils.DeleteFile(snaps[i][k]);
+    RemoveDir(tmp);
+  end;
+  WriteLn(dst);
+  Result := 0;
+end;
+
 { --events-log [--limit 50] [--json]: cảnh báo đã ghi nhật ký (mới nhất trước) }
 function CmdEventsLog: Integer;
 var
@@ -1295,6 +1404,10 @@ begin
     Result := CmdEvents
   else if a = '--events-log' then
     Result := CmdEventsLog
+  else if a = '--health' then
+    Result := CmdHealth
+  else if a = '--handover' then
+    Result := CmdHandover
   else if a = '--mcp-config' then
     WriteLn(McpConfigSnippet(McpExePath))
   else if (a = '--mcp-clients') or (a = '--mcp-install') or (a = '--mcp-uninstall') then
