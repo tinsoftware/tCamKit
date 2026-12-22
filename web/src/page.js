@@ -423,8 +423,11 @@ export function renderPage(lang, slug = '', basic = {}, opt = {}) {
     ld.push({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
       { '@type': 'ListItem', position: 1, name: 'tCamKit', item: abs(t.lang, '') }, { '@type': 'ListItem', position: 2, name: tt.name, item: canon }] });
   } else {
-    ld.push({ '@context': 'https://schema.org', '@type': 'SoftwareApplication', name: 'tCamKit', operatingSystem: 'Windows 10, Windows 11, Linux',
-      applicationCategory: 'UtilitiesApplication', downloadUrl: DOWNLOAD_URL, offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' } });
+    // cùng @id với trang sản phẩm tinsoftware.net/app/tcamkit (tccLd bên repo tinsoftware.net) – một thực thể app cho công cụ tìm kiếm
+    ld.push({ '@context': 'https://schema.org', '@type': 'SoftwareApplication', '@id': 'https://www.tinsoftware.net/app/tcamkit#app', name: 'tCamKit',
+      url: INTRO_URL, operatingSystem: 'Windows 10, Windows 11, Linux', applicationCategory: 'MultimediaApplication', creativeWorkStatus: 'Beta',
+      downloadUrl: DOWNLOAD_URL, offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+      publisher: { '@type': 'Organization', name: 'tinsoftware', url: 'https://www.tinsoftware.net' } });
   }
   const cards = [...TOOLS, ...PAGES].map((x) => `<a class="card" href="${pathOf(t.lang, x.slug)}"${x.slug === slug ? ' aria-current="page"' : ''}><h3>${ic(x.icon)}${esc(x[t.lang].name)}</h3><p>${esc(x[t.lang].lead)}</p></a>`).join('');
   const u = UI[t.lang];
