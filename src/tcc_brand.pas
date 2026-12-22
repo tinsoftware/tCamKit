@@ -22,6 +22,7 @@ const
   TnkUrl       = 'https://tinsoftware.net/app/tnetkit';
   TckUrl       = 'https://tinsoftware.net/app/tcleankit';
   TmkUrl       = 'https://tinsoftware.net/app/tmediakit';
+  TdkUrl       = 'https://tinsoftware.net/app/tdeskit';
   AppPageUrl   = 'https://tinsoftware.net/app/tcamkit';
   ReleasesUrl  = 'https://github.com/' + UpdateRepo + '/releases/latest';
   GuideUrlVi   = 'https://github.com/' + UpdateRepo + '/blob/main/docs/huong-dan-su-dung.md';

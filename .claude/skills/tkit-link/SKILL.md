@@ -1,6 +1,6 @@
 ---
 name: tkit-link
-description: Quy ước liên kết giữa các app máy tính tinsoftware (tKit – tFolderAudit, tNetKit, tVideoAuto, tCleanKit, tMediaKit…) – app tự ghi danh, tìm nhau trên máy, gọi nhau bằng tham số, xử lý khi app kia chưa cài (tự cài từ Release chính thức có SHA-256, chọn đường dẫn, mở trang tải); nút Thêm vào mọi trợ lý AI (MCP) có trên máy (Claude Desktop cả bản Store, Claude Code, Cursor, Windsurf, Antigravity, Gemini CLI, VS Code, Cline, Codex, LM Studio). Dùng khi làm tính năng gọi sang / nhận lệnh từ app tinsoftware khác, khi thêm app tKit mới, hoặc khi người dùng nhắc tKit Link, tnk_tfa, "mở bằng tFolderAudit / tNetKit / tVideoAuto".
+description: Quy ước liên kết giữa các app máy tính tinsoftware (tKit – tFolderAudit, tNetKit, tVideoAuto, tCleanKit, tMediaKit, tDesKit…) – app tự ghi danh, tìm nhau trên máy, gọi nhau bằng tham số, xử lý khi app kia chưa cài (tự cài từ Release chính thức có SHA-256, chọn đường dẫn, mở trang tải); nút Thêm vào mọi trợ lý AI (MCP) có trên máy (Claude Desktop cả bản Store, Claude Code, Cursor, Windsurf, Antigravity, Gemini CLI, VS Code, Cline, Codex, LM Studio). Dùng khi làm tính năng gọi sang / nhận lệnh từ app tinsoftware khác, khi thêm app tKit mới, hoặc khi người dùng nhắc tKit Link, tnk_tfa, "mở bằng tFolderAudit / tNetKit / tVideoAuto".
 ---
 
 # tKit Link – liên kết các app máy tính tinsoftware
@@ -25,6 +25,7 @@ description: Quy ước liên kết giữa các app máy tính tinsoftware (tKit
 | `tva` | tVideoAuto | `tVideoAuto(.exe)` | `tVideoAuto-cli(.exe)` | `tinsoftware/tVideoAuto-releases` | tinsoftware.net/app/tvideoauto |
 | `tck` | tCleanKit (gọi tắt tCK) | `tCleanKit(.exe)` | `tCleanKit-cli.exe` · `tcleankit-cli` | `tinsoftware/tCleanKit-releases` | tinsoftware.net/app/tcleankit |
 | `tmk` | tMediaKit (gọi tắt tMK) | `tMediaKit(.exe)` | `tMediaKit-cli(.exe)` | `tinsoftware/tMediaKit-releases` | tinsoftware.net/app/tmediakit |
+| `tdk` | tDesKit (gọi tắt tDK) | `tDesKit(.exe)` | `tDesKit-cli(.exe)` | `tinsoftware/tDesKit-releases` | tinsoftware.net/app/tdeskit |
 
 App mới: thêm một dòng vào bảng này + `KIT_APPS` (bản gốc) rồi chép sang mọi app. Exe đổi tên / thêm bản dòng lệnh → sửa ở đây.
 
@@ -88,6 +89,9 @@ Gọi sớm lúc khởi động, ở **cả bản giao diện lẫn bản dòng 
 | tMediaKit | `kar-convert`, `kar-project`, `kar-render` | (dòng lệnh) `--kar-convert <lời> <kết quả.ass\|lrc>` · `--kar-project <lời> <nhạc> <p.tmkk>` · `--kar-render <p.tmkk> <kết quả.mp4\|mp3>` | đổi lời karaoke · tạo project · dựng video karaoke / xuất beat |
 | tMediaKit | `vid-import`, `vid-render`, `vid-args` | (dòng lệnh) `--vid-import <project> <p.tmkv>` · `--vid-render <project> <kết quả.mp4\|gif\|mp3>` · `--vid-args <project> <kết quả.mp4>` | nhập project Premiere / DaVinci / Final Cut / OTIO / EDL / CapCut · dựng · in lệnh ffmpeg |
 | tMediaKit | – | `tMediaKit "<file>"` | mở file bằng giao diện, app tự chọn chế độ (`ModeOfFile`) |
+| tDesKit | `mode` | `--mode tremote\|trecord\|tshare` | mở thẳng chế độ: điều khiển từ xa · quay màn hình · trình chiếu / truyền tệp |
+| tDesKit | `connect`, `discover`, `send-file` | (dòng lệnh) `--connect <ID \| alias \| IP>` · `--discover` · `--connect … --send <tệp>` | kết nối / tìm máy tDesKit trong mạng / gửi tệp sang máy kia |
+| tNetKit → tDesKit | `connect` | (gợi ý) thiết bị đang có tDesKit (cổng 47590) › *Điều khiển bằng tDesKit* → `tDesKit --connect <IP>` | **Làm ở lần build sau của tNetKit** |
 | tNetKit → tFolderAudit | `access-check` · `recent-growth` | **Máy này › Chia sẻ** (chuột phải) › *Kiểm tra truy cập bằng tFolderAudit* → `"\\máy\chia sẻ" --page access` · cảnh báo **ổ sắp đầy** của máy trạm › *Xem ai vừa làm đầy ổ* → `"\\máy\C$" --page growth` · tFA bản cũ (không có cap) → mở thường. **Làm ở lần build sau của tNetKit** | |
 | tFolderAudit → tCleanKit | `page` | Ổ đĩa › Thùng rác › **Dọn rác khác…** → `--page clean` · Bảo mật › Dấu hiệu bất thường › *Nén NTFS* → gợi ý **tCleanKit › Dung lượng › Nén** (`--page storage`) · chuột phải thư mục rác / cache trong cây (`CleanKitPageFor`: Temp, Cache, Logs… → `clean`; `.ollama`, `huggingface`, `node_modules`, `.npm`, `pip`, `.gradle`, `.nuget`, `.cache`… → `ai`; `Zalo`, `ZaloPC` → `apps`) › **Dọn bằng tCleanKit…** · không có cap → mở thường | tFA chỉ chỉ chỗ – không tự xoá thay tCleanKit |
 | tCleanKit → tFolderAudit | `page` | **Ranh giới:** tCK = DỌN rác máy cá nhân (gồm làm trống Thùng rác của mình); tFA = KIỂM KÊ / khôi phục Thùng rác mọi người dùng, máy chủ, NAS. tCK › Dọn dẹp (dòng Thùng rác) › *Xem Thùng rác mọi người dùng / máy chủ* → tFA `--page recycle`; tCK › Dung lượng (thư mục lớn không phải rác) › *Phân tích dung lượng bằng tFolderAudit* → `"<thư mục>" --page tree`. **Làm ở lần build sau của tCleanKit** | |
@@ -112,6 +116,9 @@ Nút / menu **vẫn hiện** (đừng ẩn – người dùng không biết có 
 - Máy không có Internet: app gửi vẫn nên có đường thay thế (VD tNetKit › *Xuất chia sẻ cho tFolderAudit* ra CSV → tFA `--import-sources`).
 - Chữ trong hộp thoại lấy từ unit: `KitNotFoundText(key, purpose)` (purpose '' = `KitAppDesc`), nút `KitDlgCaption(0..3)`
   – **không tự viết lại chữ** để 3 app nói giống nhau.
+  **Dấu `&` trên nút:** Windows coi `&` là phím tắt (nuốt dấu, gạch chân chữ sau) – khi đưa `KitDlgCaption` ("Tải & cài tự động") vào
+  `QuestionDlg` / nút / mục menu chuẩn thì phải là `&&` – **`KitDlgCaption` đã trả sẵn `&&`** (từ tkit_link sau 1.0.26, đừng đổi thêm lần nữa); chữ của app tự có `&` đưa vào nút / menu chuẩn thì tự đổi.
+  **Nút Cài / cài lại… khi app đã có:** `KitNotFoundText` tự đổi sang "… đã có trên máy này (phiên bản …) · thư mục · Tải & cài lại … cài đè vào <thư mục đang cài>"; `KitSuggestDir` trả thư mục đang cài (cài lại đúng chỗ), chưa có thì ưu tiên thư mục cha tên `tinsoftware`.
 
 ### 6a. Trang Cài đặt › Ứng dụng liên kết – GIỐNG HỆT ở mọi app
 
@@ -303,10 +310,10 @@ gốc, giữ số thực; Cursor / Codex được thêm; `--mcp-clients` báo *�
 | tCleanKit (`tck`) | MCP mục 7a ✔ (`tck_mcpclients.pas`). Còn: 2 điểm nối sang tFA (mục 5 – Thùng rác mọi người dùng / máy chủ, Phân tích dung lượng); đồng bộ `tkit_link.pas` từ bản gốc | ◐ MCP xong · điểm nối lần build sau |
 | tMediaKit (`tmk`) | Ghi danh `tmk` ✔ (`tmk_kitlink.pas`, `TMK_CAPS`), Ứng dụng liên kết, ô giới thiệu app, bản quyền TMK / TKS. Còn: máy chủ MCP `--mcp` rồi chép lõi mục 7a (`tmk_mcpclients.pas`, tên `tmediakit`); `--capabilities` / `--find-app` ở bản dòng lệnh; menu chuột phải Explorer mục 7c (mở file theo chế độ); gói macOS | ◐ ghi danh xong · MCP lần build sau |
 
-**Chuẩn tKit 12/2026** (tên gọi chung của đợt này – dán câu "Áp dụng Chuẩn tKit 12/2026" cho phiên làm app khác; mọi app tKit, làm ở lần build kế tiếp): (1) bấm logo góc trái = Giới thiệu; (2) **nút phiên bản cố định**
+**Chuẩn tKit 12/2026** (tên gọi chung của đợt này – dán câu "Áp dụng Chuẩn tKit 12/2026" cho phiên làm app khác; mọi app tKit, làm ở lần build kế tiếp): (1) bấm logo góc trái = Giới thiệu, **tiêu đề cửa sổ không ghi phiên bản** (`<Tên app> – <câu giới thiệu>`); (2) **nút phiên bản cố định**
 trên thanh đầu, màu xanh / cam / đỏ theo tình trạng cập nhật (tGKIT mục 5); (3) cài vào thư mục chọn + **Di chuyển…** thư mục cài (mục 6c –
-cần bản `tkit_link.pas` mới từ tFolderAudit trước). Trạng thái: tFolderAudit – ✔ 1.0.25 (bản mẫu) · tVideoAuto – chưa · tNetKit – chưa · tCleanKit – chưa ·
-tMediaKit – chưa · tCamKit – chưa · tDesKit – chưa.
+cần bản `tkit_link.pas` mới từ tFolderAudit trước). Trạng thái: tFolderAudit – ✔ 1.0.25 (bản mẫu; tiêu đề không phiên bản từ 1.0.26) · tVideoAuto – chưa · tNetKit – ✔ 0.1.14 · tCleanKit – chưa ·
+tMediaKit – chưa · tCamKit – chưa · tDesKit – ✔ 0.1.8 (ghi danh `tdk` có trong `KIT_APPS` của bản gốc sau tFolderAudit 1.0.25).
 
 Mỗi app làm xong: đánh ✔ + số phiên bản ở bảng này **trong bản gốc** (tFolderAudit) rồi chép skill sang các app.
 

@@ -69,6 +69,11 @@ entries.append((fn, 'TCK_LOGO_64'))
 fn = os.path.join(OUT, 'tmk_logo_64.png')
 cairosvg.svg2png(url=os.path.join(ASSETS, 'brand', 'tmk-logo.svg'), write_to=fn, output_width=64, output_height=64)
 entries.append((fn, 'TMK_LOGO_64'))
+# tDesKit – logo PNG 512 lấy từ tinsoftware.net (public/img/tdk.png – bản gốc: repo tinsoftware/tDesKit)
+fn = os.path.join(OUT, 'tdk_logo_64.png')
+from PIL import Image
+Image.open(os.path.join(ASSETS, 'brand', 'tdk-logo.png')).convert('RGBA').resize((64, 64), Image.LANCZOS).save(fn)
+entries.append((fn, 'TDK_LOGO_64'))
 # icon exe: cỡ nhỏ dạng BMP 32-bit (tương thích mọi loader, kể cả LCL), 256 dạng PNG
 def write_ico(path, src_svg, sizes):
     import io, struct

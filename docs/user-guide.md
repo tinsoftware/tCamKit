@@ -41,7 +41,7 @@ colour = update status) · **Language** (VI / EN) · **Text size** (90 – 175 %
 | dark **0.5.2** | not checked yet / offline | check now |
 
 **Settings**: **General** (language, text size, data folder) · **Tools** (ffmpeg, ffprobe, ffplay status) ·
-**Linked apps** (open / install other tinsoftware apps: tFolderAudit, tNetKit, tVideoAuto, tCleanKit, tMediaKit) ·
+**Linked apps** (open / install other tinsoftware apps: tFolderAudit, tNetKit, tVideoAuto, tCleanKit, tMediaKit, tDesKit) ·
 **License & updates** (TCC-… key or tKit suite key TKS-…, update check, **Install folder**: Open folder · **Move…**).
 Installing another tinsoftware app from Linked apps: pick **exactly the folder to install into** (no extra sub-folder; suggested next to your other tKit apps);
 installed apps also get **Move…** – everything is copied and checked before the old folder is deleted, settings are kept, shortcuts are fixed.

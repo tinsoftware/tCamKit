@@ -10,19 +10,19 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "X-Source-Language: vi\n"
 
-#: src/tcc_brand.pas:29
+#: src/tcc_brand.pas:30
 msgid "Xem camera mọi hãng trên một màn hình"
 msgstr ""
 
-#: src/tcc_brand.pas:30
+#: src/tcc_brand.pas:31
 msgid "tCamKit – Xem, tìm, ghi hình camera mọi hãng trên một màn hình"
 msgstr ""
 
-#: src/tcc_brand.pas:34
+#: src/tcc_brand.pas:35
 msgid "tCamKit kết nối thẳng từ máy này tới camera. Danh sách camera và mật khẩu được mã hóa trên máy này, mật khẩu không hiện lại kể cả trong app; không gì được gửi về tinsoftware."
 msgstr ""
 
-#: src/tcc_brand.pas:35
+#: src/tcc_brand.pas:36
 msgid "Chỉ xem và ghi hình camera bạn sở hữu hoặc được phép truy cập. Ghi hình nơi có người khác cần tuân thủ quy định về bảo vệ dữ liệu cá nhân."
 msgstr ""
 
@@ -106,7 +106,7 @@ msgstr ""
 msgid "Thử từng kênh của đầu ghi (tối đa 32) để biết kênh nào có hình"
 msgstr ""
 
-#: src/tcc_camdlg.pas:257 src/tcc_live.pas:2276 src/tcc_scan.pas:195 src/tcc_ui.pas:172
+#: src/tcc_camdlg.pas:257 src/tcc_live.pas:2276 src/tcc_scan.pas:195 src/tcc_ui.pas:173
 msgid "Hủy"
 msgstr ""
 
@@ -610,7 +610,7 @@ msgstr ""
 msgid "Không biết app \"%s\" – dùng một trong: %s."
 msgstr ""
 
-#: src/tcc_kitlink.pas:96 src/tcc_kitlink.pas:252 src/tkit_link.pas:634 src/tkit_link.pas:1024
+#: src/tcc_kitlink.pas:96 src/tcc_kitlink.pas:252 src/tkit_link.pas:659 src/tkit_link.pas:1071
 msgid "%s chưa có trên máy này."
 msgstr ""
 
@@ -1246,119 +1246,123 @@ msgstr ""
 msgid "Dựng video, karaoke, audio, ảnh"
 msgstr ""
 
-#: src/tcc_main.pas:715
+#: src/tcc_main.pas:700
+msgid "Điều khiển máy tính từ xa trong LAN / VPN"
+msgstr ""
+
+#: src/tcc_main.pas:716
 msgid "Bạn muốn làm gì?"
 msgstr ""
 
-#: src/tcc_main.pas:732
+#: src/tcc_main.pas:733
 msgid "Hoặc kéo thả danh sách camera (.tcc, .m3u, .csv, tệp xuất thiết bị Dahua .xml) hay video đã ghi vào cửa sổ – tCamKit tự mở đúng chế độ."
 msgstr ""
 
-#: src/tcc_main.pas:739
+#: src/tcc_main.pas:740
 msgid "Mở gần đây"
 msgstr ""
 
-#: src/tcc_main.pas:747
+#: src/tcc_main.pas:748
 msgid "Xóa danh sách"
 msgstr ""
 
-#: src/tcc_main.pas:955
+#: src/tcc_main.pas:956
 msgid "Chưa nhận ra loại file: %s"
 msgstr ""
 
-#: src/tcc_main.pas:971
+#: src/tcc_main.pas:972
 msgid "Đã mở bằng %s. Các file không hợp chế độ này được bỏ qua:"
 msgstr ""
 
-#: src/tcc_main.pas:1207
+#: src/tcc_main.pas:1208
 msgid "Đã chuyển %s từ %s tới %s."
 msgstr ""
 
-#: src/tcc_main.pas:1209
+#: src/tcc_main.pas:1210
 msgid "Đã sửa lối tắt Desktop / Start menu. Dịch vụ tCam Gateway (nếu đã cài) trỏ sang chỗ mới – trên Linux chạy: systemctl --user daemon-reload && systemctl --user restart tcamkit-gateway"
 msgstr ""
 
-#: src/tcc_main.pas:1228
+#: src/tcc_main.pas:1229
 msgid "Khởi động lại để cập nhật"
 msgstr ""
 
-#: src/tcc_main.pas:1229
+#: src/tcc_main.pas:1230
 msgid "Đã tải bản %s – bấm để cài và mở lại app (đang dùng %s)."
 msgstr ""
 
-#: src/tcc_main.pas:1235
+#: src/tcc_main.pas:1236
 msgid "Đang tải %s…"
 msgstr ""
 
-#: src/tcc_main.pas:1236
+#: src/tcc_main.pas:1237
 msgid "Đang tải bản %s ở nền (đang dùng %s)."
 msgstr ""
 
-#: src/tcc_main.pas:1245
+#: src/tcc_main.pas:1246
 msgid "Đang dùng bản mới nhất (%s) · kiểm tra lúc %s – bấm để xem Giới thiệu."
 msgstr ""
 
-#: src/tcc_main.pas:1251
+#: src/tcc_main.pas:1252
 msgid "Có bản %s"
 msgstr ""
 
-#: src/tcc_main.pas:1253
+#: src/tcc_main.pas:1254
 msgid "Có bản mới %s (đang dùng %s) – bấm để xem có gì mới và cập nhật."
 msgstr ""
 
-#: src/tcc_main.pas:1259
+#: src/tcc_main.pas:1260
 msgid "%s · đã cũ"
 msgstr ""
 
-#: src/tcc_main.pas:1260
+#: src/tcc_main.pas:1261
 msgid "Bấm để cập nhật."
 msgstr ""
 
-#: src/tcc_main.pas:1267
+#: src/tcc_main.pas:1268
 msgid "Phiên bản %s · chưa kiểm tra bản mới – bấm để kiểm tra ngay."
 msgstr ""
 
-#: src/tcc_main.pas:1344 src/tcc_settings.pas:615
+#: src/tcc_main.pas:1345 src/tcc_settings.pas:615
 msgid "Mở lại tCamKit ngay để áp dụng?"
 msgstr ""
 
-#: src/tcc_main.pas:1403
+#: src/tcc_main.pas:1404
 msgid "Có lỗi xảy ra: "
 msgstr ""
 
-#: src/tcc_main.pas:1404
+#: src/tcc_main.pas:1405
 msgid "Chi tiết đã ghi vào: "
 msgstr ""
 
-#: src/tcc_main.pas:1404
+#: src/tcc_main.pas:1405
 msgid "Gửi file này cho tinsoftware để sửa nhanh."
 msgstr ""
 
-#: src/tcc_main.pas:1455
+#: src/tcc_main.pas:1456
 msgid "Đang tải bản mới %s ở nền…"
 msgstr ""
 
-#: src/tcc_main.pas:1498
+#: src/tcc_main.pas:1499
 msgid "Không kiểm tra được bản mới: "
 msgstr ""
 
-#: src/tcc_main.pas:1504
+#: src/tcc_main.pas:1505
 msgid "Bạn đang dùng bản mới nhất (%s)."
 msgstr ""
 
-#: src/tcc_main.pas:1520
+#: src/tcc_main.pas:1521
 msgid "Không tải được bản cập nhật: "
 msgstr ""
 
-#: src/tcc_main.pas:1565
-msgid "Đang tải bản %s…"
+#: src/tcc_main.pas:1566
+msgid "Đang tải bản mới…"
 msgstr ""
 
-#: src/tcc_main.pas:1577
+#: src/tcc_main.pas:1578
 msgid "Đã tải bản mới – bấm nút Khởi động lại để cập nhật trên thanh đầu khi xong việc đang làm."
 msgstr ""
 
-#: src/tcc_main.pas:1583
+#: src/tcc_main.pas:1584
 msgid "Không cài được bản cập nhật: "
 msgstr ""
 
@@ -1606,7 +1610,7 @@ msgstr ""
 msgid "Mã kích hoạt"
 msgstr ""
 
-#: src/tcc_proform.pas:289 src/tcc_ui.pas:176
+#: src/tcc_proform.pas:289 src/tcc_ui.pas:177
 msgid "Tất cả"
 msgstr ""
 
@@ -1894,7 +1898,7 @@ msgstr ""
 msgid "Dò camera"
 msgstr ""
 
-#: src/tcc_scan.pas:232 src/tcc_ui.pas:173
+#: src/tcc_scan.pas:232 src/tcc_ui.pas:174
 msgid "Dừng"
 msgstr ""
 
@@ -2090,7 +2094,7 @@ msgstr ""
 msgid "Thư mục cài"
 msgstr ""
 
-#: src/tcc_settings.pas:458 src/tkit_link.pas:617
+#: src/tcc_settings.pas:458 src/tkit_link.pas:624
 msgid "Di chuyển…"
 msgstr ""
 
@@ -2298,59 +2302,59 @@ msgstr ""
 msgid "Linux: cài ffmpeg bằng trình quản lý gói (VD: sudo apt install ffmpeg) rồi mở lại."
 msgstr ""
 
-#: src/tcc_ui.pas:169
+#: src/tcc_ui.pas:170
 msgid "&Có"
 msgstr ""
 
-#: src/tcc_ui.pas:170
+#: src/tcc_ui.pas:171
 msgid "&Không"
 msgstr ""
 
-#: src/tcc_ui.pas:171
+#: src/tcc_ui.pas:172
 msgid "&OK"
 msgstr ""
 
-#: src/tcc_ui.pas:174
+#: src/tcc_ui.pas:175
 msgid "Thử lại"
 msgstr ""
 
-#: src/tcc_ui.pas:175
+#: src/tcc_ui.pas:176
 msgid "&Bỏ qua"
 msgstr ""
 
-#: src/tcc_ui.pas:177
+#: src/tcc_ui.pas:178
 msgid "Không với tất cả"
 msgstr ""
 
-#: src/tcc_ui.pas:178
+#: src/tcc_ui.pas:179
 msgid "Có với tất cả"
 msgstr ""
 
-#: src/tcc_ui.pas:179
+#: src/tcc_ui.pas:180
 msgid "Trợ giúp"
 msgstr ""
 
-#: src/tcc_ui.pas:181
+#: src/tcc_ui.pas:182
 msgid "Cảnh báo"
 msgstr ""
 
-#: src/tcc_ui.pas:182
+#: src/tcc_ui.pas:183
 msgid "Lỗi"
 msgstr ""
 
-#: src/tcc_ui.pas:183
+#: src/tcc_ui.pas:184
 msgid "Thông tin"
 msgstr ""
 
-#: src/tcc_ui.pas:184
+#: src/tcc_ui.pas:185
 msgid "Xác nhận"
 msgstr ""
 
-#: src/tcc_ui.pas:710
+#: src/tcc_ui.pas:711
 msgid "Ẩn ô giới thiệu app"
 msgstr ""
 
-#: src/tcc_ui.pas:729
+#: src/tcc_ui.pas:730
 msgid "%s – %s"
 msgstr ""
 
@@ -2478,159 +2482,179 @@ msgstr ""
 msgid "mọi app tKit (tFolderAudit, tNetKit, tCleanKit, tVideoAuto, tMediaKit…), cả app ra sau"
 msgstr ""
 
-#: src/tkit_link.pas:568
+#: src/tkit_link.pas:571
 msgid "Ứng dụng liên kết"
 msgstr ""
 
-#: src/tkit_link.pas:574
+#: src/tkit_link.pas:577
 msgid "Các app máy tính của tinsoftware tự tìm thấy nhau trên máy này (mỗi app tự ghi danh khi mở – không cần cài đặt, không cần quyền quản trị) để gửi việc qua lại."
 msgstr ""
 
-#: src/tkit_link.pas:575
+#: src/tkit_link.pas:578
 msgid "App chưa có thì cài tự động từ trang phát hành chính thức (kiểm tra SHA-256)."
 msgstr ""
 
-#: src/tkit_link.pas:581
+#: src/tkit_link.pas:584
 msgid "Kiểm kê dung lượng & phân quyền thư mục, file trùng lặp, báo cáo cho IT."
 msgstr ""
 
-#: src/tkit_link.pas:583
+#: src/tkit_link.pas:586
 msgid "Quét mạng nội bộ, kho thiết bị, giám sát – tìm thư mục chia sẻ rồi gửi sang tFolderAudit kiểm kê."
 msgstr ""
 
-#: src/tkit_link.pas:585
+#: src/tkit_link.pas:588
 msgid "Tải video / playlist theo quy tắc, quản lý thư viện video và xử lý hàng loạt (cắt, đổi khung, tốc độ…)."
 msgstr ""
 
-#: src/tkit_link.pas:587
+#: src/tkit_link.pas:590
 msgid "Dọn rác hệ thống, trình duyệt, Zalo, cache AI & lập trình an toàn – xem trước, cách ly, hoàn tác."
 msgstr ""
 
-#: src/tkit_link.pas:599
-msgid "Chưa có trên máy này."
+#: src/tkit_link.pas:592
+msgid "Dựng video, làm karaoke, sửa audio và ảnh trong một app – xử lý hết trên máy."
 msgstr ""
 
-#: src/tkit_link.pas:604
-msgid "Đã có · phiên bản %s · %s"
+#: src/tkit_link.pas:594
+msgid "Điều khiển máy tính từ xa trong mạng nội bộ / VPN (mã hóa đầu cuối, không tài khoản), truyền tệp, trình chiếu và quay màn hình."
 msgstr ""
 
 #: src/tkit_link.pas:606
+msgid "Chưa có trên máy này."
+msgstr ""
+
+#: src/tkit_link.pas:611
+msgid "Đã có · phiên bản %s · %s"
+msgstr ""
+
+#: src/tkit_link.pas:613
 msgid "Đã có · %s"
 msgstr ""
 
-#: src/tkit_link.pas:608
+#: src/tkit_link.pas:615
 msgid "(đường dẫn tự chọn)"
 msgstr ""
 
-#: src/tkit_link.pas:614
+#: src/tkit_link.pas:621
 msgid "Mở"
 msgstr ""
 
-#: src/tkit_link.pas:615
+#: src/tkit_link.pas:622
 msgid "Cài / cài lại…"
 msgstr ""
 
-#: src/tkit_link.pas:616 src/tkit_link.pas:649
+#: src/tkit_link.pas:623 src/tkit_link.pas:674
 msgid "Chọn đường dẫn…"
 msgstr ""
 
-#: src/tkit_link.pas:619
+#: src/tkit_link.pas:626
 msgid "Giới thiệu"
 msgstr ""
 
-#: src/tkit_link.pas:638
+#: src/tkit_link.pas:647
+msgid "%s đã có trên máy này (phiên bản %s)."
+msgstr ""
+
+#: src/tkit_link.pas:649
+msgid "%s đã có trên máy này."
+msgstr ""
+
+#: src/tkit_link.pas:652
+msgid "Tải & cài lại: tải bản mới nhất từ trang phát hành chính thức (kiểm tra SHA-256) và cài đè vào %s – giữ nguyên cấu hình, không cần quyền quản trị. Đóng %s trước khi cài lại."
+msgstr ""
+
+#: src/tkit_link.pas:655 src/tkit_link.pas:663
 msgid "Linux: cài gói .deb hoặc .tar.gz ở trang tải, rồi mở lại."
 msgstr ""
 
-#: src/tkit_link.pas:640
+#: src/tkit_link.pas:665
 msgid "Tải & cài tự động: tải bản mới nhất từ trang phát hành chính thức (kiểm tra SHA-256), giải nén vào %s – không cần quyền quản trị."
 msgstr ""
 
-#: src/tkit_link.pas:641
+#: src/tkit_link.pas:666
 msgid "Bấm Tải & cài tự động để chọn thư mục khác."
 msgstr ""
 
-#: src/tkit_link.pas:648
+#: src/tkit_link.pas:673
 msgid "Tải & cài tự động"
 msgstr ""
 
-#: src/tkit_link.pas:650
+#: src/tkit_link.pas:675
 msgid "Mở trang tải"
 msgstr ""
 
-#: src/tkit_link.pas:880
+#: src/tkit_link.pas:927
 msgid "Không chép được %s: %s"
 msgstr ""
 
-#: src/tkit_link.pas:891 src/tkit_link.pas:1324
+#: src/tkit_link.pas:938 src/tkit_link.pas:1371
 msgid "Không tạo được thư mục %s (cần quyền quản trị?)"
 msgstr ""
 
-#: src/tkit_link.pas:1030 src/tkit_link.pas:1088
+#: src/tkit_link.pas:1077 src/tkit_link.pas:1135
 msgid "Thư mục mới trùng hoặc nằm trong thư mục đang cài."
 msgstr ""
 
-#: src/tkit_link.pas:1035 src/tkit_link.pas:1093
+#: src/tkit_link.pas:1082 src/tkit_link.pas:1140
 msgid "Thư mục %s không trống – chọn thư mục trống hoặc chưa có."
 msgstr ""
 
-#: src/tkit_link.pas:1040
+#: src/tkit_link.pas:1087
 msgid "%s đang chạy – đóng app rồi thử lại."
 msgstr ""
 
-#: src/tkit_link.pas:1043 src/tkit_link.pas:1097
+#: src/tkit_link.pas:1090 src/tkit_link.pas:1144
 msgid "Đang chép %s → %s…"
 msgstr ""
 
-#: src/tkit_link.pas:1054 src/tkit_link.pas:1105
+#: src/tkit_link.pas:1101 src/tkit_link.pas:1152
 msgid "Bản chép không đủ tệp – giữ nguyên chỗ cũ."
 msgstr ""
 
-#: src/tkit_link.pas:1058
+#: src/tkit_link.pas:1105
 msgid "Đang xoá thư mục cũ…"
 msgstr ""
 
-#: src/tkit_link.pas:1060
+#: src/tkit_link.pas:1107
 msgid "Đã chuyển nhưng còn sót tệp ở %s – xoá tay giúp."
 msgstr ""
 
-#: src/tkit_link.pas:1197
+#: src/tkit_link.pas:1244
 msgid "Linux: cài bằng gói .deb / .tar.gz ở trang tải (%s)"
 msgstr ""
 
-#: src/tkit_link.pas:1201
+#: src/tkit_link.pas:1248
 msgid "Đang hỏi bản phát hành mới nhất…"
 msgstr ""
 
-#: src/tkit_link.pas:1247
+#: src/tkit_link.pas:1294
 msgid "Bản phát hành %s không có %s"
 msgstr ""
 
-#: src/tkit_link.pas:1270
+#: src/tkit_link.pas:1317
 msgid "Bản phát hành %s không có mã SHA-256 – không cài"
 msgstr ""
 
-#: src/tkit_link.pas:1276
+#: src/tkit_link.pas:1323
 msgid "Đang tải %s %s…"
 msgstr ""
 
-#: src/tkit_link.pas:1286
+#: src/tkit_link.pas:1333
 msgid "SHA-256 không khớp – gói tải về bị hỏng hoặc bị sửa, đã huỷ"
 msgstr ""
 
-#: src/tkit_link.pas:1291
+#: src/tkit_link.pas:1338
 msgid "Đang giải nén vào %s…"
 msgstr ""
 
-#: src/tkit_link.pas:1303
+#: src/tkit_link.pas:1350
 msgid "Giải nén: "
 msgstr ""
 
-#: src/tkit_link.pas:1341
+#: src/tkit_link.pas:1388
 msgid "Gói %s không có %s"
 msgstr ""
 
-#: src/tkit_link.pas:1373
+#: src/tkit_link.pas:1420
 msgid "Ứng dụng khác của tinsoftware – đã có trên máy thì bấm để mở, chưa có thì mở trang giới thiệu"
 msgstr ""
 

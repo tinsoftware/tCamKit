@@ -697,6 +697,7 @@ begin
   Promo.AddApp('TNK_LOGO_64', 'tNetKit', _('Quét mạng & kiểm kê thiết bị cho IT'), TnkUrl);
   Promo.AddApp('TCK_LOGO_64', 'tCleanKit', _('Dọn rác máy tính, rác AI & ứng dụng an toàn'), TckUrl);
   Promo.AddApp('TMK_LOGO_64', 'tMediaKit', _('Dựng video, karaoke, audio, ảnh'), TmkUrl);
+  Promo.AddApp('TDK_LOGO_64', 'tDesKit', _('Điều khiển máy tính từ xa trong LAN / VPN'), TdkUrl);
   Promo.OnHideRequest := @PromoHide;
   Promo.OnChange := @LayoutStatus;
   Promo.Visible := not CfgPromoHidden;
@@ -1562,7 +1563,7 @@ begin
   UpdTimer.Enabled := True;
   RefreshVerBtn;
   Screen.Cursor := crAppStart;
-  Caption := AppName + ' – ' + Format(_('Đang tải bản %s…'), [UpdInfo.Version]);
+  Caption := AppName + ' – ' + _('Đang tải bản mới…');   // tiêu đề cửa sổ không ghi phiên bản (Chuẩn tKit 12/2026)
 end;
 
 { đã tải xong: hỏi lưu việc đang làm, thay file app, mở lại }

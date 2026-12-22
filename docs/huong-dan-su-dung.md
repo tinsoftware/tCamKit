@@ -40,7 +40,7 @@ cập nhật) · **Ngôn ngữ** (VI / EN) · **Cỡ chữ** (90 – 175 %) · *
 | tối **0.5.2** | chưa kiểm tra / không có mạng | kiểm tra ngay |
 
 **Cài đặt** gồm: **Chung** (ngôn ngữ, cỡ chữ, thư mục dữ liệu) · **Công cụ** (tình trạng ffmpeg, ffprobe, ffplay) ·
-**Ứng dụng liên kết** (mở / cài app tinsoftware khác: tFolderAudit, tNetKit, tVideoAuto, tCleanKit, tMediaKit) ·
+**Ứng dụng liên kết** (mở / cài app tinsoftware khác: tFolderAudit, tNetKit, tVideoAuto, tCleanKit, tMediaKit, tDesKit) ·
 **Bản quyền & cập nhật** (mã TCC-… hoặc mã trọn bộ tKit TKS-…, kiểm tra bản mới, **Thư mục cài**: Mở thư mục · **Di chuyển…**).
 Cài app tinsoftware khác từ Ứng dụng liên kết: chọn **đúng thư mục muốn cài** (không lồng thêm thư mục con; gợi ý cạnh app tKit đã có);
 app đã có thì thêm nút **Di chuyển…** – chép đủ tệp rồi mới xoá chỗ cũ, giữ cấu hình, tự sửa lối tắt.

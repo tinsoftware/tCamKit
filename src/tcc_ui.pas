@@ -89,6 +89,7 @@ type
     procedure Paint; override;
     procedure MouseEnter; override;
     procedure MouseLeave; override;
+    procedure Click; override;
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -816,6 +817,16 @@ begin
     bmp.Free;
   end;
   Result := Min(MaxW, S(10) + S(16) + S(6) + w1 + w2 + S(8) + S(14) + S(10));
+end;
+
+{ bấm ô (skill tkit-link mục 6b): app đã có trên máy → mở luôn app; chưa có → trang giới thiệu trên trình duyệt }
+procedure TTccPromo.Click;
+begin
+  inherited Click;
+  if FName = '' then
+    Exit;
+  if not KitLaunchIfInstalled(FName) then
+    OpenURL(FUrl);
 end;
 
 procedure TTccPromo.MouseEnter;
