@@ -57,6 +57,14 @@ app đã có thì thêm nút **Di chuyển…** – chép đủ tệp rồi mớ
 
 Màn hình chia 2 phần như phần mềm CCTV: **cây thiết bị** bên trái, **lưới kênh** ở giữa.
 
+**Cảnh báo từ camera (từ 0.7):** tCamKit nghe cảnh báo do **chính camera / đầu ghi phát hiện** – chuyển động, vượt hàng rào ảo, xâm nhập vùng,
+phát hiện người / xe (camera có AI), che / phá camera, mất tín hiệu, ngõ vào báo động – qua API chính thức: Hikvision / Ezviz (ISAPI),
+Dahua / KBVision / Imou (CGI), camera ONVIF khác (PullPoint). Không tốn CPU máy tính vì thiết bị đã tự phân tích; **bật và vẽ vùng phát hiện
+trên thiết bị** (trang quản trị / app của hãng) – tCamKit chỉ nghe, không đổi cấu hình. Có cảnh báo: ô kênh **nháy viền cam** kèm nhãn loại,
+nút **Sự kiện** (chuông) chuyển màu cam, dòng trạng thái ghi sự kiện mới nhất. Bấm **Sự kiện** để xem danh sách (lọc theo loại, tình trạng
+nghe từng thiết bị – sai mật khẩu / không hỗ trợ), bấm đúp để xem kênh. Cảnh báo được ghi nhật ký (`camera-events.jsonl` trong thư mục dữ liệu)
+và hiện thành **vạch đỏ** trên thanh thời gian tRec. Tắt ở Cài đặt › Chung › Xem trực tiếp.
+
 **Nhẹ máy khi xem nhiều camera:** lưới nhiều ô tự dùng **luồng phụ** và giảm số hình / giây theo số ô (4 ô: 5 hình / giây · 9 ô: 4 ·
 16 ô: 3 · 25 – 36 ô: 2); phóng to một ô dùng **luồng chính**. Chỉ trang lưới đang xem mới mở luồng; thu nhỏ cửa sổ hoặc chuyển sang chế độ
 khác thì tạm ngắt luồng xem (camera đang ghi vẫn ghi). Máy có card đồ hoạ thì giải mã bằng GPU; GPU lỗi thì kênh đó tự chuyển sang CPU.
@@ -193,8 +201,10 @@ tScan **chỉ đọc**: không thử mật khẩu, không đổi cấu hình thi
 | `--clip <camera \| thư mục> --from "2026-01-31 08:30" --to "2026-01-31 08:45" <đoạn.mp4> [--dir <thư mục ghi>]` | xuất đoạn từ các tệp đã ghi |
 | `--storage [--res 1080p] [--codec h265] [--fps 15] [--cams 8] [--days 30] [--hdd 4]` | tính dung lượng ổ ghi |
 | `--capabilities` · `--find-app <khoá>` · `--detect <file…>` · `--version` | tKit Link, chẩn đoán |
-| `--mcp` · `--mcp-config` · `--mcp-clients` · `--mcp-install <tên\|all>` · `--mcp-uninstall <tên\|all>` | máy chủ MCP cho trợ lý AI (chỉ đọc: `list_devices`, `device_status`, `recordings`, `gateway_events`, `snapshot`, `find_cameras`, `storage_estimate`, `rtsp_url`, `brands`) – tự thêm vào cấu hình trợ lý AI, sao lưu tệp cũ |
+| `--mcp` · `--mcp-config` · `--mcp-clients` · `--mcp-install <tên\|all>` · `--mcp-uninstall <tên\|all>` | máy chủ MCP cho trợ lý AI (chỉ đọc: `list_devices`, `device_status`, `recordings`, `gateway_events`, `camera_events`, `snapshot`, `find_cameras`, `storage_estimate`, `rtsp_url`, `brands`) – tự thêm vào cấu hình trợ lý AI, sao lưu tệp cũ |
 | `--explorer-menu on\|off` | Windows: bật / tắt menu chuột phải Explorer (triển khai hàng loạt) |
+| `--events <tên camera\|all> [--seconds 60] [--json] [--log]` · `--events-log [--limit 50] [--json]` | nghe cảnh báo do camera phát hiện (ISAPI / Dahua CGI / ONVIF) · xem nhật ký cảnh báo |
+| `--add … --onvif-url http://<IP>:<cổng>/onvif/device_service` | địa chỉ ONVIF – cổng web khác 80 thì cảnh báo / dò kênh dùng cổng này |
 
 Mã thoát: 0 được · 1 lỗi / không có · 2 sai tham số.
 
@@ -208,7 +218,9 @@ tRec (thanh thời gian) đọc được bản ghi của Gateway.
 1. Thêm camera (app tLive, hoặc `--add`), rồi chọn kênh cần ghi:
    `tCamKit-cli --gateway channel "Cổng trước" --record always --motion on` ·
    `--record schedule --hours "1-5 08:00-18:00; 6 08:00-12:00"` (1 = thứ Hai … 7 = Chủ nhật) · `--record motion` (chỉ ghi khi có chuyển động, ghi tiếp 60 giây) ·
-   `--sensitivity 0.02` (nhỏ = nhạy hơn) · `--remove`.
+   `--sensitivity 0.02` (nhỏ = nhạy hơn) · **`--source camera`** – dùng **cảnh báo của chính camera** (chuyển động, vượt hàng rào, người / xe…)
+   thay vì Gateway tự phân tích hình: nhẹ máy hơn hẳn (Raspberry Pi gánh được nhiều kênh), không báo nhầm vì lá cây / đổi sáng nếu camera
+   có lọc người / xe · `--source scene` quay lại tự phân tích · `--remove`.
 2. Giữ bao lâu: `tCamKit-cli --gateway set --keep-days 30 --max-use 90` (quá 30 ngày, hoặc ổ dùng quá 90% thì xoá đoạn cũ nhất trước).
 3. Web cho điện thoại: `tCamKit-cli --gateway web-pass` (mật khẩu ≥ 8 ký tự, chỉ lưu bản băm) → mở `http://<IP máy Gateway>:8787`.
    Xem từ xa: cài **Tailscale** (hoặc WireGuard) trên máy Gateway và điện thoại – **không mở cổng ra Internet**.

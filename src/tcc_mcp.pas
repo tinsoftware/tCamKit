@@ -25,7 +25,7 @@ implementation
 
 uses
   StrUtils, Math, DateUtils, fpjson, jsonparser, base64,
-  tcc_brand, tcc_sys, tcc_cams, tcc_stream, tcc_onvif, tcc_timeline, tcc_tools;
+  tcc_brand, tcc_sys, tcc_cams, tcc_stream, tcc_onvif, tcc_timeline, tcc_tools, tcc_events;
 
 const
   PROTO_VERSIONS: array[0..2] of string = ('2025-06-18', '2025-03-26', '2024-11-05');   {noi18n}
@@ -385,6 +385,45 @@ begin
   Result.Add('events', arr);   // mới nhất trước
 end;
 
+{ cảnh báo do camera / đầu ghi phát hiện (nhật ký tcc_events – tLive / Gateway ghi) }
+function ToolCameraEvents(Args: TJSONObject): TJSONObject;
+var
+  ev: TCamEvents;
+  arr: TJSONArray;
+  i, lim: Integer;
+  since: TDateTime;
+  dev, kind, s1: string;
+begin
+  lim := EnsureRange(JInt(Args, 'limit', 100), 1, MAX_ROWS);
+  since := 0;
+  s1 := JStr(Args, 'since');
+  if s1 <> '' then
+    if not TryEncodeDateTime(StrToIntDef(Copy(s1, 1, 4), 0), StrToIntDef(Copy(s1, 6, 2), 0), StrToIntDef(Copy(s1, 9, 2), 0),
+      StrToIntDef(Copy(s1, 12, 2), 0), StrToIntDef(Copy(s1, 15, 2), 0), StrToIntDef(Copy(s1, 18, 2), 0), 0, since) then
+      raise EMcpError.Create('since must be yyyy-mm-dd or yyyy-mm-ddThh:mm:ss');   {noi18n}
+  dev := JStr(Args, 'device');
+  kind := LowerCase(JStr(Args, 'kind'));
+  ev := ReadEventLog(since, 20000);
+  arr := TJSONArray.Create;
+  for i := 0 to High(ev) do
+  begin
+    if arr.Count >= lim then
+      Break;
+    if (dev <> '') and not (SameText(ev[i].CamName, dev) or (ev[i].CamId = dev)) then
+      Continue;
+    if (kind <> '') and (EvKindKey(ev[i].Kind) <> kind) then
+      Continue;
+    if JBool(Args, 'only_start', True) and not ev[i].Active then
+      Continue;
+    arr.Add(GetJSON(EventJson(ev[i])));
+  end;
+  Result := TJSONObject.Create(['count', arr.Count,
+    'source', 'Events detected by the cameras / NVRs themselves (ISAPI, Dahua CGI, ONVIF), logged while tCamKit or tCam Gateway runs']);   {noi18n}
+  if not FileExists(EventLogFile) then
+    Result.Add('note', 'No camera events logged yet – open tCamKit (tLive) or run tCam Gateway with --source camera.');   {noi18n}
+  Result.Add('events', arr);
+end;
+
 function ToolSnapshot(Args: TJSONObject; out ImgB64: string): TJSONObject;
 var
   a: TCameras;
@@ -586,6 +625,13 @@ begin
   Result.Add(Tool('gateway_events', 'tCam Gateway events',
     'Latest motion events from tCam Gateway (newest first) with channel and snapshot file name.',
     Schema(['limit', 'integer', 'Max events (default 50)', 'since', 'string', 'Only events at or after yyyy-mm-ddThh:mm:ss (optional)'], [])));
+  Result.Add(Tool('camera_events', 'Camera alerts',
+    'Alerts detected by the cameras / NVRs themselves – motion, line crossing, intrusion, person, vehicle, tamper, video loss – ' +
+    'newest first, with device, channel and time.',
+    Schema(['limit', 'integer', 'Max events (default 100)', 'since', 'string', 'From yyyy-mm-dd or yyyy-mm-ddThh:mm:ss (optional)',
+      'device', 'string', 'Only this device name or id (optional)',
+      'kind', 'string', 'motion, line, intrusion, human, vehicle, tamper, videoloss or alarm (optional)',
+      'only_start', 'boolean', 'Only the start of each alert (default true)'], [])));
   Result.Add(Tool('snapshot', 'Snapshot of a channel',
     'Takes a JPEG snapshot of one camera / NVR channel right now (sub stream by default) and returns the image. ' +
     'The file is also saved in the tCamKit data folder.',
@@ -633,6 +679,7 @@ begin
     'device_status': Result := ToolDeviceStatus(Args);
     'recordings': Result := ToolRecordings(Args);
     'gateway_events': Result := ToolGatewayEvents(Args);
+    'camera_events': Result := ToolCameraEvents(Args);
     'snapshot':
       begin
         Result := ToolSnapshot(Args, img);

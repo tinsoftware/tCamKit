@@ -16,7 +16,7 @@ implementation
 uses
   {$IFDEF UNIX}BaseUnix,{$ENDIF}{$IFDEF WINDOWS}Windows,{$ENDIF}   // trước tcc_modes: BaseUnix cũng có kiểu TMode
   Classes, SysUtils, fpjson, Math, StrUtils, DateUtils, tcc_brand, tcc_sys, tcc_i18n, tcc_modes, tcc_cams, tcc_onvif, tcc_stream,
-  tcc_tools, tkit_link, tcc_kitlink, tcc_crypto, tcc_timeline, tcc_gateway, tcc_xmenu, tcc_mcp, tcc_mcpclients;
+  tcc_tools, tkit_link, tcc_kitlink, tcc_crypto, tcc_timeline, tcc_gateway, tcc_xmenu, tcc_mcp, tcc_mcpclients, tcc_events;
 
 const
   CMDS: array[0..17] of string = ('--version', '--help', '-h', '--detect', '--capabilities', '--find-app', '--brands',
@@ -38,7 +38,7 @@ begin
   Result := (a = '--record') or (a = '--channels') or (a = '--playback') or (a = '--backup') or (a = '--restore') or
     (a = '--selftest-crypto') or (a = '--ptz') or (a = '--timeline') or (a = '--clip') or (a = '--gateway') or
     (a = '--explorer-menu') or (a = '--mcp') or (a = '--mcp-config') or (a = '--mcp-clients') or (a = '--mcp-install') or
-    (a = '--mcp-uninstall');
+    (a = '--mcp-uninstall') or (a = '--events') or (a = '--events-log');
 end;
 
 { giá trị của --tên (tìm từ tham số thứ From) }
@@ -108,11 +108,12 @@ begin
   WriteLn('  tCamKit-cli --snapshot <rtsp://… | tên camera> <ảnh.jpg>');   {noi18n}
   WriteLn('  tCamKit-cli --record <rtsp://… | tên camera> <thư mục> [--minutes N | --seconds N]');   {noi18n}
   WriteLn('  tCamKit-cli --timeline <camera | thư mục> [--date 2026-01-31] [--json]  ·  --clip <camera> --from "…" --to "…" <đoạn.mp4> [--dir <thư mục ghi>]');   {noi18n}
-  WriteLn('  tCamKit-cli --gateway status | run | channel <camera> [--ch N] --record always|schedule|motion|off [--hours "1-5 08:00-18:00"] [--motion on] [--sensitivity 0.02] [--remove]');   {noi18n}
+  WriteLn('  tCamKit-cli --gateway status | run | channel <camera> [--ch N] --record always|schedule|motion|off [--hours "1-5 08:00-18:00"] [--motion on] [--sensitivity 0.02] [--source camera|scene] [--remove]');   {noi18n}
   WriteLn('  tCamKit-cli --gateway set [--keep-days 30] [--max-use 90] [--port 8787] [--bind 0.0.0.0] [--dir …] | web-pass | telegram --chat <id> | telegram-test | cleanup | install');   {noi18n}
   WriteLn('  tCamKit-cli --storage [--res 0..6] [--codec h264|h264+|h265|h265+] [--fps 25] [--cams 4] [--hours 24] [--days 30] [--motion 100] [--hdd TB]');   {noi18n}
   WriteLn('  tCamKit-cli --detect <file…>  ·  --capabilities  ·  --find-app <khoá>  ·  --version');   {noi18n}
   WriteLn('  tCamKit-cli --explorer-menu on|off   (Windows: menu chuột phải t C a m K i t ▸)');   {noi18n}
+  WriteLn('  tCamKit-cli --events <tên camera|all> [--seconds 60] [--json] [--log]  ·  --events-log [--limit 50] [--json]');   {noi18n}
   WriteLn('  tCamKit-cli --mcp  ·  --mcp-config  ·  --mcp-clients  ·  --mcp-install <tên|all>  ·  --mcp-uninstall <tên|all>');   {noi18n}
   WriteLn(_('      máy chủ MCP chỉ đọc cho trợ lý AI (Claude, Cursor, VS Code…) – không bao giờ trả mật khẩu camera'));
   WriteLn;
@@ -238,6 +239,7 @@ begin
   c.Ch := StrToIntDef(Opt('--ch', '1'), 1);
   c.Chans := Min(MAX_CHANS, StrToIntDef(Opt('--chans', '0'), 0));
   c.Site := Opt('--site', '');
+  c.Onvif := Opt('--onvif-url', '');   // địa chỉ dịch vụ ONVIF (cổng web khác 80)
   for i := 1 to WordCount(Opt('--alt', ''), [',', ';', ' ']) do
   begin
     SetLength(c.Alt, Length(c.Alt) + 1);
@@ -852,6 +854,10 @@ begin
     v := Opt('--sensitivity', '');
     if v <> '' then
       g.Channels[k].Sensitivity := EnsureRange(StrToFloatDef(v, 0.02, DotFmt), 0.002, 0.5);
+    // --source camera: dùng cảnh báo của chính camera (chuyển động / hàng rào / người / xe) thay vì Gateway tự phân tích hình
+    v := LowerCase(Opt('--source', ''));
+    if (v = 'camera') or (v = 'scene') then
+      g.Channels[k].Source := IfThen(v = 'camera', 'camera', '');
     if g.Channels[k].Mode = grMotion then
       g.Channels[k].Motion := True;
     SaveGwConfig(g);
@@ -1104,6 +1110,86 @@ begin
   Result := 0;
 end;
 
+{ --events <thiết bị | all> [--seconds 60] [--json] [--log]: nghe cảnh báo do camera / đầu ghi phát hiện (ISAPI / Dahua CGI / ONVIF) }
+function CmdEvents: Integer;
+var
+  a: TCameras;
+  L: array of TEventListener;
+  i, k, secs, n: Integer;
+  t0: QWord;
+  ev: TCamEvents;
+  json, toLog, all: Boolean;
+  key: string;
+begin
+  key := Pos1(1);
+  if key = '' then
+    Exit(2);
+  a := LoadCamsCli;
+  all := SameText(key, 'all');
+  secs := StrToIntDef(Opt('--seconds', '60'), 60);
+  json := Flag('--json');
+  toLog := Flag('--log');
+  L := nil;
+  for i := 0 to High(a) do
+    if all or (a[i].Id = key) or SameText(a[i].Name, key) then
+    begin
+      SetLength(L, Length(L) + 1);
+      L[High(L)] := TEventListener.Create(a[i]);
+      if not json then
+        WriteLn(StdErr, Format(_('Nghe sự kiện: %s (%s)'), [a[i].Name, L[High(L)].Method]));
+    end;
+  if Length(L) = 0 then
+  begin
+    WriteLn(StdErr, _('Không thấy thiết bị.'));
+    Exit(1);
+  end;
+  n := 0;
+  t0 := GetTickCount64;
+  while (secs <= 0) or (GetTickCount64 - t0 < QWord(secs) * 1000) do
+  begin
+    for i := 0 to High(L) do
+    begin
+      ev := L[i].Take;
+      for k := 0 to High(ev) do
+      begin
+        Inc(n);
+        if toLog then
+          AppendEventLog(ev[k]);
+        if json then
+          WriteLn(EventJson(ev[k]))
+        else
+          WriteLn(Format('%s  %-20s %-14s %-24s %s', [FormatDateTime('hh:nn:ss', ev[k].T), ev[k].CamName, ev[k].ChName,
+            EvKindName(ev[k].Kind), IfThen(ev[k].Active, _('bắt đầu'), _('kết thúc'))]));
+        Flush(Output);
+      end;
+    end;
+    Sleep(200);
+  end;
+  for i := 0 to High(L) do
+  begin
+    if (not json) and (L[i].State in [esAuth, esUnsupported, esError]) then
+      WriteLn(StdErr, L[i].ErrText);
+    L[i].Free;
+  end;
+  Result := IfThen(n > 0, 0, 1);
+end;
+
+{ --events-log [--limit 50] [--json]: cảnh báo đã ghi nhật ký (mới nhất trước) }
+function CmdEventsLog: Integer;
+var
+  ev: TCamEvents;
+  i: Integer;
+begin
+  ev := ReadEventLog(0, StrToIntDef(Opt('--limit', '50'), 50));
+  for i := 0 to High(ev) do
+    if Flag('--json') then
+      WriteLn(EventJson(ev[i]))
+    else
+      WriteLn(Format('%s  %-20s %-14s %-24s %s', [FormatDateTime('yyyy-mm-dd hh:nn:ss', ev[i].T), ev[i].CamName, ev[i].ChName,
+        EvKindName(ev[i].Kind), IfThen(ev[i].Active, _('bắt đầu'), _('kết thúc'))]));
+  Result := 0;
+end;
+
 { đường dẫn bản dòng lệnh để trợ lý AI chạy "--mcp" (bản giao diện gọi được thì vẫn ưu tiên tCamKit-cli cạnh đó) }
 function McpExePath: string;
 var
@@ -1205,6 +1291,10 @@ begin
     end;
     WriteLn(KitFindAppText(Arg(2), Result));
   end
+  else if a = '--events' then
+    Result := CmdEvents
+  else if a = '--events-log' then
+    Result := CmdEventsLog
   else if a = '--mcp-config' then
     WriteLn(McpConfigSnippet(McpExePath))
   else if (a = '--mcp-clients') or (a = '--mcp-install') or (a = '--mcp-uninstall') then

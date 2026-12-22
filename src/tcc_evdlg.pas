@@ -1,0 +1,262 @@
+{ tCamKit – hộp thoại Sự kiện (tLive): cảnh báo do camera / đầu ghi phát hiện (tcc_events) – mới nhất trước, lọc theo loại,
+  tình trạng nghe của từng thiết bị (đang nghe / sai mật khẩu / không hỗ trợ). Bấm đúp hoặc "Xem kênh" → chọn ô của kênh đó.
+  Đọc nhật ký camera-events.jsonl (tLive ghi), làm mới mỗi 2 giây. Tên thiết bị / kênh là dữ liệu cá nhân – chữ xanh lá. }
+unit tcc_evdlg;
+
+{$mode objfpc}{$H+}
+
+interface
+
+uses
+  Classes, SysUtils;
+
+type
+  TEvPickEvent = procedure(const CamId: string; Ch: Integer) of object;
+
+{ Status: mỗi dòng "thiết bị: tình trạng nghe" }
+procedure ShowEvents(AOwner: TComponent; Status: TStrings; OnPick: TEvPickEvent);
+
+implementation
+
+uses
+  Math, Forms, Controls, Graphics, ExtCtrls, StdCtrls, ComCtrls, LCLIntf,
+  tcc_ui, tcc_i18n, tcc_sys, tcc_events;
+
+type
+  TEvForm = class(TForm)
+  private
+    FList: TListView;
+    FKind: TComboBox;
+    FStat: TLabel;
+    FTimer: TTimer;
+    FEv: TCamEvents;
+    FSig: string;
+    FOnPick: TEvPickEvent;
+    procedure Fill;
+    procedure TickH(Sender: TObject);
+    procedure KindChange(Sender: TObject);
+    procedure PickClick(Sender: TObject);
+    procedure FolderClick(Sender: TObject);
+    procedure CloseClick(Sender: TObject);
+  public
+    constructor CreateEv(AOwner: TComponent; Status: TStrings; OnPick: TEvPickEvent);
+  end;
+
+constructor TEvForm.CreateEv(AOwner: TComponent; Status: TStrings; OnPick: TEvPickEvent);
+var
+  bar, hd, row: TPanel;
+  b: TTccButton;
+  col: TListColumn;
+  k: TEvKind;
+  lbl: TLabel;
+begin
+  inherited CreateNew(AOwner, 1);
+  FOnPick := OnPick;
+  Caption := _('Sự kiện từ camera');
+  Position := poOwnerFormCenter;
+  BorderIcons := [biSystemMenu, biMaximize];
+  Font.Name := UIFontBody;
+  Font.Size := FS(9);
+  Color := ClrBg;
+  Width := S(920);
+  Height := Min(S(620), Screen.WorkAreaHeight - S(60));
+  Constraints.MinWidth := S(640);
+  Constraints.MinHeight := S(400);
+
+  hd := TPanel.Create(Self);
+  hd.Parent := Self;
+  hd.Align := alTop;
+  hd.BevelOuter := bvNone;
+  hd.Color := ClrBg;
+  hd.AutoSize := True;
+  lbl := TLabel.Create(Self);
+  lbl.Parent := hd;
+  lbl.Align := alTop;
+  lbl.ShowAccelChar := False;
+  lbl.WordWrap := True;
+  lbl.AutoSize := True;
+  lbl.BorderSpacing.Left := S(16);
+  lbl.BorderSpacing.Right := S(16);
+  lbl.BorderSpacing.Top := S(10);
+  lbl.Font.Color := ClrMuted;
+  lbl.Caption := _('Cảnh báo do chính camera / đầu ghi phát hiện (chuyển động, vượt hàng rào, xâm nhập, người / xe, che camera, mất tín hiệu).') + ' ' +
+    _('Bật và vẽ vùng phát hiện trên thiết bị – tCamKit chỉ nghe, không đổi cấu hình.');
+  row := TPanel.Create(Self);
+  row.Parent := hd;
+  row.Align := alTop;
+  row.Top := 1000;
+  row.BevelOuter := bvNone;
+  row.Color := ClrBg;
+  row.Height := S(44);
+  FKind := TComboBox.Create(Self);
+  FKind.Parent := row;
+  FKind.Style := csDropDownList;
+  FKind.Items.Add(_('Mọi loại'));
+  for k := Low(TEvKind) to High(TEvKind) do
+    FKind.Items.Add(EvKindName(k));
+  FKind.ItemIndex := 0;
+  FKind.Align := alRight;
+  FKind.Width := S(220);
+  FKind.BorderSpacing.Right := S(16);
+  FKind.BorderSpacing.Top := S(8);
+  FKind.BorderSpacing.Bottom := S(8);
+  FKind.OnChange := @KindChange;
+  FStat := TLabel.Create(Self);
+  FStat.Parent := row;
+  FStat.Align := alClient;
+  FStat.Layout := tlCenter;
+  FStat.ShowAccelChar := False;
+  FStat.BorderSpacing.Left := S(16);
+  FStat.Font.Color := ClrText;
+  if (Status <> nil) and (Status.Count > 0) then
+    FStat.Caption := StringReplace(Trim(Status.Text), LineEnding, ' · ', [rfReplaceAll])
+  else
+    FStat.Caption := _('Chưa nghe thiết bị nào – bật ở Cài đặt › Chung › Xem trực tiếp.');
+
+  bar := TPanel.Create(Self);
+  bar.Parent := Self;
+  bar.Align := alBottom;
+  bar.Height := S(52);
+  bar.BevelOuter := bvNone;
+  bar.Color := ClrBg;
+  b := TTccButton.Create(Self);
+  b.Parent := bar;
+  b.Caption := _('Đóng');
+  b.Kind := bkLight;
+  b.FitWidth;
+  b.SetBounds(bar.ClientWidth - b.Width - S(16), S(10), b.Width, S(32));
+  b.Anchors := [akTop, akRight];
+  b.OnClick := @CloseClick;
+  b := TTccButton.Create(Self);
+  b.Parent := bar;
+  b.Caption := _('Xem kênh');
+  b.Icon := 'monitor-play';
+  b.Kind := bkPrimary;
+  b.FitWidth;
+  b.SetBounds(S(16), S(10), b.Width, S(32));
+  b.OnClick := @PickClick;
+  b := TTccButton.Create(Self);
+  b.Parent := bar;
+  b.Caption := _('Mở thư mục nhật ký');
+  b.Icon := 'folder-open';
+  b.Kind := bkLight;
+  b.FitWidth;
+  b.SetBounds(S(16) + S(150), S(10), b.Width, S(32));
+  b.OnClick := @FolderClick;
+
+  FList := TListView.Create(Self);
+  FList.Parent := Self;
+  FList.Align := alClient;
+  FList.BorderSpacing.Left := S(16);
+  FList.BorderSpacing.Right := S(16);
+  FList.ViewStyle := vsReport;
+  FList.ReadOnly := True;
+  FList.RowSelect := True;
+  FList.Font.Color := ClrMy;   // tên thiết bị / kênh – dữ liệu cá nhân
+  FList.OnDblClick := @PickClick;
+  col := FList.Columns.Add; col.Caption := _('Thời gian'); col.Width := S(150);
+  col := FList.Columns.Add; col.Caption := _('Thiết bị'); col.Width := S(200);
+  col := FList.Columns.Add; col.Caption := _('Kênh'); col.Width := S(170);
+  col := FList.Columns.Add; col.Caption := _('Loại'); col.Width := S(180);
+  col := FList.Columns.Add; col.Caption := _('Trạng thái'); col.Width := S(90);
+  col := FList.Columns.Add; col.Caption := _('Nguồn'); col.Width := S(80);
+  bar.Top := 30000;
+  FTimer := TTimer.Create(Self);
+  FTimer.Interval := 2000;
+  FTimer.OnTimer := @TickH;
+  Fill;
+end;
+
+procedure TEvForm.Fill;
+var
+  i, sel: Integer;
+  it: TListItem;
+  sig: string;
+  want: Integer;
+begin
+  FEv := ReadEventLog(0, 500);
+  want := FKind.ItemIndex - 1;   // -1 = mọi loại
+  sig := IntToStr(Length(FEv)) + '|' + IntToStr(want);
+  if Length(FEv) > 0 then
+    sig := sig + '|' + FloatToStr(FEv[0].T);
+  if sig = FSig then
+    Exit;
+  FSig := sig;
+  sel := FList.ItemIndex;
+  FList.Items.BeginUpdate;
+  try
+    FList.Items.Clear;
+    for i := 0 to High(FEv) do
+    begin
+      if (want >= 0) and (Ord(FEv[i].Kind) <> want) then
+        Continue;
+      it := FList.Items.Add;
+      it.Caption := FormatDateTime('dd"/"mm hh:nn:ss', FEv[i].T);
+      it.SubItems.Add(FEv[i].CamName);
+      it.SubItems.Add(FEv[i].ChName);
+      it.SubItems.Add(EvKindName(FEv[i].Kind));
+      if FEv[i].Active then
+        it.SubItems.Add(_('bắt đầu'))
+      else
+        it.SubItems.Add(_('kết thúc'));
+      it.SubItems.Add(UpperCase(FEv[i].Src));
+      it.Data := Pointer(PtrInt(i));
+    end;
+  finally
+    FList.Items.EndUpdate;
+  end;
+  if (sel >= 0) and (sel < FList.Items.Count) then
+    FList.ItemIndex := sel;
+  if FList.Items.Count = 0 then
+    Caption := _('Sự kiện từ camera')
+  else
+    Caption := _('Sự kiện từ camera') + Format(' (%d)', [FList.Items.Count]);
+end;
+
+procedure TEvForm.TickH(Sender: TObject);
+begin
+  Fill;
+end;
+
+procedure TEvForm.KindChange(Sender: TObject);
+begin
+  FSig := '';
+  Fill;
+end;
+
+procedure TEvForm.PickClick(Sender: TObject);
+var
+  i: Integer;
+begin
+  if (FList.Selected = nil) or not Assigned(FOnPick) then
+    Exit;
+  i := PtrInt(FList.Selected.Data);
+  if (i < 0) or (i > High(FEv)) then
+    Exit;
+  FOnPick(FEv[i].CamId, FEv[i].Ch);
+  ModalResult := mrOk;
+end;
+
+procedure TEvForm.FolderClick(Sender: TObject);
+begin
+  OpenInShell(ExtractFilePath(EventLogFile));
+end;
+
+procedure TEvForm.CloseClick(Sender: TObject);
+begin
+  ModalResult := mrCancel;
+end;
+
+procedure ShowEvents(AOwner: TComponent; Status: TStrings; OnPick: TEvPickEvent);
+var
+  f: TEvForm;
+begin
+  f := TEvForm.CreateEv(AOwner, Status, OnPick);
+  try
+    f.ShowModal;
+  finally
+    f.Free;
+  end;
+end;
+
+end.

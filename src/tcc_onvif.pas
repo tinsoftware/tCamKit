@@ -65,6 +65,12 @@ function OnvifStreams(const XAddr, User, Pass: string; out Streams: TOnvifStream
 function ApiChannels(const C: TCamera; out Names: TStrArr; out Source, Err: string): Boolean;
 { HTTP GET có xác thực Digest / Basic (curl --anyauth) }
 function HttpAuthGet(const Url, User, Pass: string; out Body: string; out Code: Integer): Boolean;
+{ XML theo tên cục bộ (bỏ tiền tố) – dùng chung cho sự kiện ONVIF / ISAPI }
+function TagValues(const Xml, Name: string): TStringList;
+function TagValue(const Xml, Name: string): string;
+function XmlEscape(const S: string): string;
+{ SOAP ONVIF có WS-Security; Extra = header thêm (VD WS-Addressing), TimeoutS giây }
+function SoapEx(const Url, User, Pass, Extra, Body: string; out Resp, Err: string; TimeoutS: Integer): Boolean;
 
 type
   TPtzTarget = record
@@ -959,18 +965,35 @@ begin
     '</UsernameToken></Security></s:Header>';
 end;
 
+
 function Soap(const Url, User, Pass, Body: string; out Resp, Err: string): Boolean;
+begin
+  Result := SoapEx(Url, User, Pass, '', Body, Resp, Err, 6);
+end;
+
+{ Extra: khối header thêm (WS-Addressing của sự kiện ONVIF) · TimeoutS: thời gian chờ trả lời (PullMessages chờ sự kiện tới 10 giây) }
+function SoapEx(const Url, User, Pass, Extra, Body: string; out Resp, Err: string; TimeoutS: Integer): Boolean;
 var
-  env, tmp, o: string;
+  env, tmp, o, hdr: string;
   sl: TStringList;
   rc: Integer;
 begin
   Result := False;
   Resp := '';
   Err := '';
+  hdr := SecurityHeader(User, Pass);
+  if Extra <> '' then
+  begin
+    if hdr = '' then
+      hdr := '<s:Header>' + Extra + '</s:Header>'
+    else
+      hdr := StringReplace(hdr, '</s:Header>', Extra + '</s:Header>', []);
+  end;
   env := '<?xml version="1.0" encoding="UTF-8"?><s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" ' +
     'xmlns:tds="http://www.onvif.org/ver10/device/wsdl" xmlns:trt="http://www.onvif.org/ver10/media/wsdl" ' +
-    'xmlns:tt="http://www.onvif.org/ver10/schema" xmlns:tptz="http://www.onvif.org/ver20/ptz/wsdl">' + SecurityHeader(User, Pass) + '<s:Body>' + Body + '</s:Body></s:Envelope>';
+    'xmlns:tt="http://www.onvif.org/ver10/schema" xmlns:tptz="http://www.onvif.org/ver20/ptz/wsdl" ' +
+    'xmlns:tev="http://www.onvif.org/ver10/events/wsdl" xmlns:wsa="http://www.w3.org/2005/08/addressing" ' +
+    'xmlns:wsnt="http://docs.oasis-open.org/wsn/b-2">' + hdr + '<s:Body>' + Body + '</s:Body></s:Envelope>';
   tmp := GetTempFileName('', 'tcc');
   sl := TStringList.Create;
   try
@@ -981,8 +1004,8 @@ begin
     sl.Free;
   end;
   try
-    rc := RunCapture(CurlExe, ['-s', '-m', '6', '-H', 'Content-Type: application/soap+xml; charset=utf-8',
-      '--data-binary', '@' + tmp, Url], o, 10000);
+    rc := RunCapture(CurlExe, ['-s', '-m', IntToStr(TimeoutS), '-H', 'Content-Type: application/soap+xml; charset=utf-8',
+      '--data-binary', '@' + tmp, Url], o, (TimeoutS + 4) * 1000);
   finally
     SysUtils.DeleteFile(tmp);
   end;

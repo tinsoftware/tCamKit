@@ -28,6 +28,7 @@ type
     Hours: string;          // "1-5 08:00-18:00; 6 08:00-12:00" (1 = thứ Hai … 7 = Chủ nhật); trống = cả ngày
     Motion: Boolean;        // phát hiện chuyển động + cảnh báo
     Sensitivity: Double;    // ngưỡng scene 0.005 – 0.2 (nhỏ = nhạy)
+    Source: string;         // phát hiện: '' / 'scene' = Gateway tự phân tích hình (ffmpeg) · 'camera' = cảnh báo của chính camera (tcc_events – nhẹ máy)
   end;
   TGwChannels = array of TGwChannel;
 
@@ -68,7 +69,7 @@ function SystemdUnit(const CliPath, DataDirPath: string): string;
 implementation
 
 uses
-  {$IFDEF UNIX}BaseUnix,{$ENDIF} tcc_sys, tcc_tools, tcc_crypto, tcc_i18n, tcc_brand;
+  {$IFDEF UNIX}BaseUnix,{$ENDIF} tcc_sys, tcc_tools, tcc_crypto, tcc_i18n, tcc_brand, tcc_events;
 
 const
   GW_TICK_MS = 1000;
@@ -166,6 +167,7 @@ begin
           ch.Hours := c.Get('hours', '');
           ch.Motion := c.Get('motion', False);
           ch.Sensitivity := c.Get('sensitivity', 0.02);
+          ch.Source := c.Get('source', '');
           if ch.CamId <> '' then
           begin
             SetLength(Result.Channels, Length(Result.Channels) + 1);
@@ -207,6 +209,8 @@ begin
       c.Add('hours', G.Channels[i].Hours);
       c.Add('motion', G.Channels[i].Motion);
       c.Add('sensitivity', G.Channels[i].Sensitivity);
+      if G.Channels[i].Source <> '' then
+        c.Add('source', G.Channels[i].Source);
       a.Add(c);
     end;
     o.Add('channels', a);
@@ -638,10 +642,17 @@ type
     Live: TCamStream;       // ảnh / MJPEG cho web – bật khi có người xem
     LiveUsed: QWord;
     MotionToday: Integer;
+    CamEvents: Integer;     // số cảnh báo từ camera đã nhận (nguồn 'camera')
+    CamLast: TDateTime;
+    CamKind: TEvKind;
     destructor Destroy; override;
   end;
 
   TGateway = class
+  private
+    FListeners: array of TEventListener;   // một luồng nghe cảnh báo cho mỗi thiết bị có kênh nguồn 'camera'
+    procedure StartCamListeners;
+    procedure PumpCamEvents;
   private
     FCfg: TGwConfig;
     FRoot: string;
@@ -818,25 +829,81 @@ begin
 end;
 
 { việc mỗi giây của một kênh: bật / tắt ghi theo chế độ, theo dõi chuyển động, cảnh báo }
+{ kênh có nguồn phát hiện 'camera' → nghe cảnh báo của thiết bị đó (một kết nối mỗi thiết bị) }
+procedure TGateway.StartCamListeners;
+var
+  i, k: Integer;
+  have: Boolean;
+begin
+  for i := 0 to High(FChans) do
+    if SameText(FChans[i].Cfg.Source, 'camera') and (FChans[i].Cfg.Motion or (FChans[i].Cfg.Mode = grMotion)) then   {noi18n}
+    begin
+      have := False;
+      for k := 0 to High(FListeners) do
+        if FListeners[k].CamId = FChans[i].Cam.Id then
+          have := True;
+      if have then
+        Continue;
+      SetLength(FListeners, Length(FListeners) + 1);
+      FListeners[High(FListeners)] := TEventListener.Create(FChans[i].Cam);
+      Log(Format(_('Nghe cảnh báo của camera: %s (%s)'), [FChans[i].Cam.Name, FListeners[High(FListeners)].Method]));
+    end;
+end;
+
+procedure TGateway.PumpCamEvents;
+var
+  i, k, j: Integer;
+  ev: TCamEvents;
+begin
+  for i := 0 to High(FListeners) do
+  begin
+    ev := FListeners[i].Take;
+    for k := 0 to High(ev) do
+    begin
+      AppendEventLog(ev[k]);
+      // kích hoạt ghi / cảnh báo: chuyển động, vượt hàng rào, xâm nhập, người / xe; che camera, mất tín hiệu chỉ báo
+      if not ev[k].Active or (ev[k].Kind = ekOther) then
+        Continue;
+      for j := 0 to High(FChans) do
+        if SameText(FChans[j].Cfg.Source, 'camera') and (FChans[j].Cam.Id = ev[k].CamId) and   {noi18n}
+          ((FChans[j].Cfg.Ch = ev[k].Ch) or not IsNvr(FChans[j].Cam)) then
+        begin
+          Inc(FChans[j].CamEvents);
+          FChans[j].CamLast := ev[k].T;
+          FChans[j].CamKind := ev[k].Kind;
+        end;
+    end;
+  end;
+end;
+
 procedure TGateway.TickChan(C: TGwChan);
 var
-  want, wantWatch: Boolean;
+  want, wantWatch, fromCam: Boolean;
   urls, labels: TStrArr;
-  err, snap, msg: string;
+  err, snap, msg, kind: string;
   n: Integer;
   last: TDateTime;
 begin
   wantWatch := C.Cfg.Motion or (C.Cfg.Mode = grMotion);
-  // chuyển động
-  if wantWatch and (C.Watch = nil) then
+  fromCam := SameText(C.Cfg.Source, 'camera');   {noi18n}
+  // chuyển động: Gateway tự phân tích hình (ffmpeg) – trừ khi dùng cảnh báo của chính camera
+  if wantWatch and not fromCam and (C.Watch = nil) then
   begin
     urls := StreamUrlsCh(C.Cam, C.Cfg.Ch, False, labels);
     if Length(urls) > 0 then
       C.Watch := TMotionWatch.Create(urls, C.Cfg.Sensitivity);
   end;
-  if C.Watch <> nil then
+  n := -1;
+  last := 0;
+  if fromCam and wantWatch then
   begin
+    n := C.CamEvents;
+    last := C.CamLast;
+  end
+  else if C.Watch <> nil then
     n := C.Watch.Events(last);
+  if n >= 0 then
+  begin
     if n > C.SeenEvents then
     begin
       C.SeenEvents := n;
@@ -853,11 +920,15 @@ begin
           snap := IncludeTrailingPathDelimiter(C.Dir) + 'snap_' + FormatDateTime('yyyy-mm-dd_hh-nn-ss', Now) + '.jpg';
           if (Length(urls) = 0) or not Snapshot(urls[0], snap, err) then
             snap := '';
-          AddEvent(C, 'motion', snap);
-          Log(Format(_('Chuyển động: %s'), [C.Title]));
+          if fromCam then
+            kind := EvKindName(C.CamKind)
+          else
+            kind := _('Chuyển động');
+          AddEvent(C, IfThen(fromCam, EvKindKey(C.CamKind), 'motion'), snap);   {noi18n}
+          Log(Format(_('%s: %s'), [kind, C.Title]));
           if (FToken <> '') and (FCfg.TgChat <> '') then
           begin
-            msg := Format(_('Chuyển động: %s – %s'), [C.Title, FormatDateTime('hh:nn:ss dd/mm', Now)]);
+            msg := Format(_('%s: %s – %s'), [kind, C.Title, FormatDateTime('hh:nn:ss dd/mm', Now)]);
             if not TelegramSend(FToken, FCfg.TgChat, msg, snap, err) then
               Log('Telegram: ' + err);
           end;
@@ -1311,8 +1382,10 @@ begin
     Log(_('Web tắt: chưa đặt mật khẩu web (tCamKit-cli --gateway web-pass).'));
   nextClean := Now;
   day := DayOf(Now);
+  StartCamListeners;
   while not StopFlag do
   begin
+    PumpCamEvents;
     for i := 0 to High(FChans) do
       try
         TickChan(FChans[i]);
@@ -1341,6 +1414,9 @@ begin
     Sleep(GW_TICK_MS);
   end;
   Log(_('Đang dừng Gateway…'));
+  for i := 0 to High(FListeners) do
+    FListeners[i].Free;
+  FListeners := nil;
   for i := 0 to High(FChans) do
     if FChans[i].Rec <> nil then
       FChans[i].Rec.Stop;

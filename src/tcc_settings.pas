@@ -27,6 +27,8 @@ function CfgHwDecode: Boolean;
 procedure SetCfgHwDecode(V: Boolean);
 function CfgPauseHidden: Boolean;
 procedure SetCfgPauseHidden(V: Boolean);
+function CfgCamEvents: Boolean;
+procedure SetCfgCamEvents(V: Boolean);
 procedure ApplyLiveCfg;
 
 const
@@ -156,10 +158,22 @@ begin
   ApplyLiveCfg;
 end;
 
+function CfgCamEvents: Boolean;
+begin
+  Result := ReadS('camEvents', '1') = '1';
+end;
+
+procedure SetCfgCamEvents(V: Boolean);
+begin
+  WriteS('camEvents', IfThen(V, '1', '0'));
+  ApplyLiveCfg;
+end;
+
 procedure ApplyLiveCfg;
 begin
   StreamHwAccel := CfgHwDecode;
   LivePauseHidden := CfgPauseHidden;
+  LiveCamEvents := CfgCamEvents;
 end;
 
 { đường dẫn bản dòng lệnh cho trợ lý AI chạy "--mcp" }
@@ -327,7 +341,7 @@ type
     FY, FW: Integer;
     FOnCheck, FOnRelaunch: TNotifyEvent;
     CLang, CZoom: TComboBox;
-    XPromo, XUpd, XHw, XPause, XMenu: TCheckBox;
+    XPromo, XUpd, XHw, XPause, XMenu, XEvents: TCheckBox;
     LblTools, LblPro, LblClean, LblTmp: TLabel;
     LblLink: array of TLabel;
     LnkMove, LnkAbout: array of TTccButton;   // Di chuyển… – chỉ hiện khi app đó đã có trên máy (skill tkit-link mục 6c)
@@ -428,6 +442,9 @@ begin
   XPause := Check(_('Tạm dừng xem khi thu nhỏ cửa sổ hoặc chuyển sang chế độ khác (đang ghi vẫn ghi tiếp)'));
   XPause.Checked := CfgPauseHidden;
   XPause.OnChange := @LiveChange;
+  XEvents := Check(_('Nhận cảnh báo do camera / đầu ghi phát hiện (chuyển động, vượt hàng rào, người / xe…)'));
+  XEvents.Checked := CfgCamEvents;
+  XEvents.OnChange := @LiveChange;
   Note(_('Lưới nhiều ô tự dùng luồng phụ và giảm số hình / giây; phóng to một ô dùng luồng chính. GPU lỗi thì kênh đó tự chuyển sang giải mã bằng CPU.'), ClrMuted);
   Sec(_('Dữ liệu'));
   Note(_('Dữ liệu lưu tại: ') + DataDir + IfThen(IsPortable, _('  (portable – cạnh file exe)'), ''), ClrMuted);
@@ -754,6 +771,7 @@ begin
     Exit;
   SetCfgHwDecode(XHw.Checked);
   SetCfgPauseHidden(XPause.Checked);
+  SetCfgCamEvents(XEvents.Checked);
 end;
 
 procedure TSettingsForm.RefreshMcp;

@@ -59,6 +59,14 @@ installed apps also get **Move…** – everything is copied and checked before 
 
 The screen is laid out like CCTV software: the **device tree** on the left, the **channel grid** in the middle.
 
+**Camera alerts (since 0.7):** tCamKit listens to alerts detected **by the cameras / NVRs themselves** – motion, line crossing, intrusion,
+person / vehicle (AI cameras), tamper, video loss, alarm input – through official APIs: Hikvision / Ezviz (ISAPI), Dahua / KBVision / Imou (CGI),
+other ONVIF cameras (PullPoint). It costs no CPU on your computer because the device does the analysis; **turn detection on and draw zones on the
+device** (its web page / vendor app) – tCamKit only listens and never changes settings. On an alert the tile **flashes an orange border** with the
+alert type, the **Events** (bell) button turns orange and the status line shows the latest event. Click **Events** for the list (filter by type,
+listening status per device – wrong password / not supported), double-click to view the channel. Alerts are logged (`camera-events.jsonl` in
+the data folder) and appear as **red marks** on the tRec timeline. Turn off in Settings › General › Live view.
+
 **Light on the computer with many cameras:** large grids use the **sub stream** and fewer frames per second as the grid grows (4 tiles: 5 fps ·
 9: 4 · 16: 3 · 25 – 36: 2); one enlarged tile uses the **main stream**. Only the grid page on screen opens streams; minimizing the window or
 switching to another mode pauses live view (recording continues). With a graphics card, decoding runs on the GPU; if that fails the channel
@@ -196,8 +204,10 @@ Estimates use an average bitrate – busy scenes and noisy nights need more.
 | `--clip <camera \| folder> --from "2026-01-31 08:30" --to "2026-01-31 08:45" <clip.mp4> [--dir <recordings folder>]` | export a clip from recorded files |
 | `--storage [--res 1080p] [--codec h265] [--fps 15] [--cams 8] [--days 30] [--hdd 4]` | storage calculator |
 | `--capabilities` · `--find-app <key>` · `--detect <file…>` · `--version` | tKit Link, diagnostics |
-| `--mcp` · `--mcp-config` · `--mcp-clients` · `--mcp-install <name\|all>` · `--mcp-uninstall <name\|all>` | MCP server for AI assistants (read-only: `list_devices`, `device_status`, `recordings`, `gateway_events`, `snapshot`, `find_cameras`, `storage_estimate`, `rtsp_url`, `brands`) – adds itself to the assistants' config, backing up the old file |
+| `--mcp` · `--mcp-config` · `--mcp-clients` · `--mcp-install <name\|all>` · `--mcp-uninstall <name\|all>` | MCP server for AI assistants (read-only: `list_devices`, `device_status`, `recordings`, `gateway_events`, `camera_events`, `snapshot`, `find_cameras`, `storage_estimate`, `rtsp_url`, `brands`) – adds itself to the assistants' config, backing up the old file |
 | `--explorer-menu on\|off` | Windows: turn the Explorer context menu on / off (mass deployment) |
+| `--events <camera name\|all> [--seconds 60] [--json] [--log]` · `--events-log [--limit 50] [--json]` | listen to camera-detected alerts (ISAPI / Dahua CGI / ONVIF) · show the alert log |
+| `--add … --onvif-url http://<IP>:<port>/onvif/device_service` | ONVIF address – if the web port is not 80, alerts / channel detection use this port |
 
 Exit codes: 0 ok · 1 error / not found · 2 bad arguments.
 
@@ -211,7 +221,9 @@ tRec (timeline) reads the Gateway's recordings.
 1. Add cameras (tLive, or `--add`), then choose the channels to record:
    `tCamKit-cli --gateway channel "Front gate" --record always --motion on` ·
    `--record schedule --hours "1-5 08:00-18:00; 6 08:00-12:00"` (1 = Monday … 7 = Sunday) · `--record motion` (record only on motion, plus 60 seconds) ·
-   `--sensitivity 0.02` (smaller = more sensitive) · `--remove`.
+   `--sensitivity 0.02` (smaller = more sensitive) · **`--source camera`** – use the **camera's own alerts** (motion, line crossing, person / vehicle…) instead of the
+   Gateway analysing video: much lighter (a Raspberry Pi handles more channels), no false alarms from leaves / light changes when the camera
+   filters people / vehicles · `--source scene` switches back · `--remove`.
 2. Retention: `tCamKit-cli --gateway set --keep-days 30 --max-use 90` (older than 30 days, or drive over 90% full → the oldest files go first).
 3. Phone web: `tCamKit-cli --gateway web-pass` (password ≥ 8 characters, only a hash is stored) → open `http://<Gateway IP>:8787`.
    Remote access: install **Tailscale** (or WireGuard) on the Gateway and the phone – **do not open ports to the Internet**.

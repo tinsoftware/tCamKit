@@ -42,7 +42,7 @@ r = call('initialize', {'protocolVersion': '2025-06-18', 'capabilities': {}, 'cl
 assert r['result']['serverInfo']['name'] == 'tcamkit', r
 call('notifications/initialized', notify=True)
 tools = [t['name'] for t in call('tools/list')['result']['tools']]
-for t in ['list_devices', 'device_status', 'recordings', 'gateway_events', 'snapshot', 'find_cameras', 'storage_estimate', 'rtsp_url', 'brands']:
+for t in ['list_devices', 'device_status', 'recordings', 'gateway_events', 'camera_events', 'snapshot', 'find_cameras', 'storage_estimate', 'rtsp_url', 'brands']:
     assert t in tools, 'thiếu công cụ ' + t
 r = tool('list_devices')
 assert not r['isError'], r
@@ -67,6 +67,10 @@ r = tool('recordings')
 assert not r['isError'], r
 r = tool('gateway_events', {'limit': 5})
 assert not r['isError'], r
+r = tool('camera_events', {'limit': 5})
+assert not r['isError'], r
+r = tool('camera_events', {'since': 'sai'})
+assert r['isError'] is True, r
 r = tool('snapshot', {'device': 'khong-co-thiet-bi-nay'})
 assert r['isError'] is True, r
 r = tool('rtsp_url', {'brand': 'khong-co-hang'})

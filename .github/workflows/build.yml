@@ -314,6 +314,33 @@ jobs:
           export HOME=$HOME_SAVE
           # tKit Link
           TKIT_APPS_INI=$PWD/out/apps.ini ./bin/tCamKit-cli --capabilities | grep -q '"key" : "tcc"'
+          # cảnh báo từ camera (tcc_events): thiết bị giả phát sự kiện Hikvision ISAPI, Dahua CGI, ONVIF PullPoint
+          python3 tests/events_fake.py 8655 & EVP=$!; sleep 1
+          mkdir -p out/ev; export TCC_DATA=$PWD/out/ev; U=http://127.0.0.1:8655/onvif/device_service
+          ./bin/tCamKit-cli --add 'Hik gia' --brand hikvision --host 127.0.0.1 --user admin --pass matkhau --onvif-url $U
+          ./bin/tCamKit-cli --add 'Dahua gia' --brand dahua --host 127.0.0.1 --user admin --pass matkhau --chans 4 --onvif-url $U
+          ./bin/tCamKit-cli --add 'Onvif gia' --brand uniview --host 127.0.0.1 --user admin --pass matkhau --chans 2 --onvif-url $U
+          ./bin/tCamKit-cli --events all --seconds 6 --json --log > out/ev.jsonl
+          python3 - <<'EOF'
+          import json
+          ev = [json.loads(l) for l in open('out/ev.jsonl', encoding='utf-8') if l.strip()]
+          got = {(e['src'], e['kind'], e['ch']) for e in ev if e['active']}
+          need = {('isapi', 'motion', 1), ('isapi', 'human', 1), ('dahua', 'motion', 1), ('dahua', 'line', 3), ('dahua', 'vehicle', 2), ('onvif', 'motion', 2)}
+          assert need <= got, (need - got, got)
+          assert not any(e['src'] == 'isapi' and e['kind'] == 'videoloss' for e in ev), 'nhịp videoloss bị coi là sự kiện'
+          assert not any(e['src'] == 'onvif' and e['ch'] == 1 for e in ev), 'bản kê Initialized bị coi là sự kiện'
+          print('events OK', len(ev))
+          EOF
+          ./bin/tCamKit-cli --events-log --limit 3 | grep -q .
+          ./bin/tCamKit-cli --add 'Sai mk' --brand hikvision --host 127.0.0.1 --user admin --pass sai --onvif-url $U
+          ! ./bin/tCamKit-cli --events 'Sai mk' --seconds 3 2> out/ev.err
+          grep -qi -e 'mật khẩu' -e 'password' out/ev.err
+          # Gateway ghi theo cảnh báo của camera (--source camera)
+          ./bin/tCamKit-cli --gateway channel 'Dahua gia' --ch 3 --record motion --source camera
+          timeout -s INT 10 ./bin/tCamKit-cli --gateway run > out/gwev.log 2>&1 || true
+          grep -q '"kind":"line"' out/ev/gateway-events.jsonl
+          kill $EVP || true
+          unset TCC_DATA
           # máy chủ MCP (skill tkit-link mục 7a): stdio, 9 công cụ chỉ đọc, KHÔNG lộ mật khẩu camera
           mkdir -p out/mcp
           TCC_DATA=$PWD/out/mcp ./bin/tCamKit-cli --add 'Cong truoc' --brand hikvision --host 192.168.1.64 --user admin --pass 'matkhau-bimat'

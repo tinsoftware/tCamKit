@@ -11,17 +11,18 @@ interface
 
 uses
   Classes, SysUtils, Math, Types, Controls, Graphics, ExtCtrls, StdCtrls, ComCtrls, Forms, Dialogs, LCLType,
-  tcc_ui, tcc_field, tcc_combo, tcc_modes, tcc_view, tcc_cams, tcc_timeline;
+  tcc_ui, tcc_field, tcc_combo, tcc_modes, tcc_view, tcc_cams, tcc_timeline, tcc_events;
 
 type
   TTlRow = record
     Cam, Dir: string;
     Segs: TSegs;
+    Ev: array of TDateTime;   // giờ cảnh báo do camera phát hiện (tcc_events, bắt đầu) – vạch đỏ ở mép trên hàng
   end;
 
   TRecView = class;
 
-  { thanh thời gian: cột tên camera + trục giờ; vùng ghi = thanh xanh, ảnh chụp = vạch cam }
+  { thanh thời gian: cột tên camera + trục giờ; vùng ghi = thanh xanh, ảnh chụp = vạch cam, cảnh báo từ camera = vạch đỏ }
   TTimeline = class(TCustomControl)
   private
     FView: TRecView;
@@ -259,6 +260,14 @@ begin
         cv.FillRect(Types.Rect(x, y + S(8), Max(x + 2, x2), y + RowH - S(8)));
       end;
     end;
+    // cảnh báo từ camera: vạch đỏ ngắn ở mép trên hàng
+    cv.Brush.Color := ClrDanger;
+    for k := 0 to High(FRows[i].Ev) do
+    begin
+      x := XOf(FRows[i].Ev[k]);
+      if (x >= LabelW) and (x <= ClientWidth - S(8)) then
+        cv.FillRect(Types.Rect(x - 1, y + S(2), x + Max(2, S(2)), y + S(9)));
+    end;
   end;
   // thời điểm đang chọn
   if FAt > 0 then
@@ -425,6 +434,8 @@ begin
   FTl.BorderSpacing.Left := S(12);
   FTl.BorderSpacing.Right := S(12);
   FTl.TabStop := True;
+  FTl.ShowHint := True;
+  FTl.Hint := _('Thanh xanh = đoạn đã ghi · vạch cam = ảnh chụp · vạch đỏ = cảnh báo do camera phát hiện. Bấm chọn giờ, bấm đúp để phát, lăn chuột phóng to, Shift + kéo chọn đoạn.');
   FTl.Height := FTl.PrefH;
 
   FList := TListView.Create(Self);
@@ -662,7 +673,8 @@ end;
 procedure TRecView.LoadTimeline;
 var
   cams: TStrArr;
-  i: Integer;
+  i, k: Integer;
+  evs: TCamEvents;
   segs: TSegs;
   y, mo, d: Integer;
   day: TDateTime;
@@ -679,6 +691,8 @@ begin
   FTl.FSel0 := 0;
   FTl.FSel1 := 0;
   cams := CamFolders(DefaultOutputDir);
+  // cảnh báo từ camera trong ngày (nhật ký tcc_events) – khớp hàng theo thư mục ghi của kênh
+  evs := ReadEventLog(day, 20000);
   for i := 0 to High(cams) do
   begin
     segs := ListSegs(IncludeTrailingPathDelimiter(DefaultOutputDir) + cams[i], day);
@@ -688,6 +702,13 @@ begin
     FTl.FRows[High(FTl.FRows)].Cam := cams[i];
     FTl.FRows[High(FTl.FRows)].Dir := IncludeTrailingPathDelimiter(DefaultOutputDir) + cams[i];
     FTl.FRows[High(FTl.FRows)].Segs := segs;
+    for k := 0 to High(evs) do
+      if evs[k].Active and SameText(evs[k].Folder, cams[i]) and (evs[k].T >= day) and (evs[k].T < day + 1) then
+        with FTl.FRows[High(FTl.FRows)] do
+        begin
+          SetLength(Ev, Length(Ev) + 1);
+          Ev[High(Ev)] := evs[k].T;
+        end;
   end;
   if Length(FTl.FRows) > 0 then
     FTl.FRow := 0;

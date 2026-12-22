@@ -23,6 +23,8 @@ var
   StreamHwAccel: Boolean = True;
   { tạm dừng xem khi tLive bị ẩn (chuyển chế độ) hoặc cửa sổ thu nhỏ – đang ghi vẫn ghi tiếp }
   LivePauseHidden: Boolean = True;
+  { nghe cảnh báo do camera / đầu ghi phát hiện (tcc_events) khi tLive mở – Cài đặt › Xem trực tiếp }
+  LiveCamEvents: Boolean = True;
 
 type
 

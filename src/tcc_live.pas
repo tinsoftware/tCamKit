@@ -14,7 +14,7 @@ interface
 
 uses
   Classes, SysUtils, Math, Controls, Graphics, ExtCtrls, StdCtrls, ComCtrls, Forms, Dialogs, LCLType, Menus, Types,
-  tcc_ui, tcc_menu, tcc_modes, tcc_view, tcc_cams, tcc_stream;
+  tcc_ui, tcc_menu, tcc_modes, tcc_view, tcc_cams, tcc_stream, tcc_events;
 
 type
   TSlot = record
@@ -69,6 +69,11 @@ type
     FSolo: Integer;            // slot đang phóng to trong lưới, -1 = không
     FMainOn: TStringList;      // "camId#ch" ô được bật luồng chính
     FPaused: Boolean;          // tLive bị ẩn / cửa sổ thu nhỏ → đã ngắt luồng xem (LivePauseHidden), ghi hình vẫn chạy
+    FListeners: array of TEventListener;   // nghe cảnh báo của từng thiết bị (tcc_events)
+    FEvSig: string;            // dấu của danh sách thiết bị lúc tạo luồng nghe – đổi thì tạo lại
+    FEvCheckAt: QWord;
+    FAlertKeys: TStringList;   // "camId#kênh" = hạn nháy viền (tick) · Objects = loại sự kiện
+    FEvCount: Integer;
     FRecs: TStringList;        // "camId#ch" → TCamRecorder
     FTimer: TTimer;
     FGridMenu, FTileMenu, FTreeMenu: TTccPopup;
@@ -84,13 +89,18 @@ type
     FDetNames: TStrArr;
     FDetSrc: string;
     FDetCancel, FLoading: Boolean;
-    BtnRec, BtnPrev, BtnNext, BtnGrid: TTccButton;
+    BtnRec, BtnPrev, BtnNext, BtnGrid, BtnEvents: TTccButton;
     procedure LoadList;
     procedure FillTree;
     procedure BuildSlots;
     procedure Rebuild;
     procedure StopAll;
     procedure Tick(Sender: TObject);
+    procedure SyncListeners;
+    procedure StopListeners;
+    procedure PumpEvents;
+    procedure EventsClick(Sender: TObject);
+    procedure EventPick(const ACamId: string; Ch: Integer);
     procedure StopViewStreams;
     function PageCount: Integer;
     function PerPage: Integer;
@@ -172,13 +182,15 @@ type
     procedure AddPrepared(const C: TCamera);
     { kiểm thử (TCC_DLG=cam): Sửa camera đầu tiên, chưa có thì Thêm camera }
     procedure TestEditFirst;
+    { kiểm thử / ảnh chụp (TCC_DLG=events): mở hộp thoại Sự kiện }
+    procedure TestEvents;
     procedure OverviewClick(Sender: TObject);
   end;
 
 implementation
 
 uses
-  StrUtils, DateUtils, Clipbrd, CheckLst, tcc_onvif, tcc_ptz, tcc_overview, tcc_brand, tcc_i18n, tcc_sys, tcc_tools, tcc_camdlg, tcc_recent, tcc_media;
+  StrUtils, DateUtils, Clipbrd, CheckLst, tcc_onvif, tcc_ptz, tcc_overview, tcc_brand, tcc_i18n, tcc_sys, tcc_tools, tcc_camdlg, tcc_recent, tcc_media, tcc_evdlg;
 
 const
   GRID_OPTS: array[0..9] of Integer = (0, 1, 4, 6, 8, 9, 13, 16, 25, 36);   // số ô; 0 = tự động
@@ -296,7 +308,7 @@ end;
 
 procedure TLiveGrid.Paint;
 var
-  i, tw, th, dw, dh: Integer;
+  i, tw, th, dw, dh, k: Integer;
   r, d: TRect;
   t: TTile;
   sl: TSlot;
@@ -446,6 +458,30 @@ begin
       Canvas.Brush.Style := bsClear;
       Canvas.TextRect(d, d.Left + S(6), d.Top + S(3), title);
     end;
+    // cảnh báo từ camera: viền cam nháy + nhãn loại sự kiện ở góc phải dưới (8 giây sau sự kiện cuối)
+    k := FView.FAlertKeys.IndexOfName(FView.SlotKey(sl));
+    if (k >= 0) and (GetTickCount64 < StrToQWordDef(FView.FAlertKeys.ValueFromIndex[k], 0)) then
+    begin
+      if (GetTickCount64 div 500) mod 2 = 0 then
+      begin
+        Canvas.Brush.Style := bsClear;
+        Canvas.Pen.Color := ClrWarn;
+        Canvas.Pen.Width := Max(3, S(3));
+        Canvas.Rectangle(r.Left + 2, r.Top + 2, r.Right - 1, r.Bottom - 1);
+        Canvas.Pen.Width := 1;
+      end;
+      title := EvKindName(TEvKind(PtrInt(FView.FAlertKeys.Objects[k])));
+      Canvas.Font.Name := UIFontBody;
+      Canvas.Font.Size := FS(8);
+      Canvas.Font.Style := [fsBold];
+      Canvas.Brush.Style := bsSolid;
+      Canvas.Brush.Color := ClrWarn;
+      d := Types.Rect(Max(r.Left, r.Right - Canvas.TextWidth(title) - S(16)), r.Bottom - Canvas.TextHeight('Ag') - S(6), r.Right, r.Bottom);
+      Canvas.FillRect(d);
+      Canvas.Font.Color := clWhite;
+      Canvas.Brush.Style := bsClear;
+      Canvas.TextRect(d, d.Left + S(8), d.Top + S(3), title);
+    end;
     if i = FView.FSel then
     begin
       Canvas.Brush.Style := bsClear;
@@ -480,6 +516,9 @@ begin
   AddGap;
   AddBtn(_('Thư mục ghi'), 'folder-open', bkLight, @FolderClick);
   AddBtn(_('Tổng quan'), 'gauge', bkLight, @OverviewClick);
+  BtnEvents := AddBtn(_('Sự kiện'), 'bell', bkLight, @EventsClick);
+  BtnEvents.Hint := _('Cảnh báo do camera / đầu ghi phát hiện: chuyển động, vượt hàng rào, xâm nhập, người / xe, che camera, mất tín hiệu');
+  FAlertKeys := TStringList.Create;
 
   FMainOn := TStringList.Create;
   FMainOn.Sorted := True;
@@ -574,6 +613,8 @@ destructor TLiveView.Destroy;
 begin
   FTimer.Enabled := False;
   FDetCancel := True;
+  StopListeners;
+  FAlertKeys.Free;
   StopAll;
   FRecs.Free;   // TCamRecorder.Destroy dừng ghi, đóng tệp
   FMainOn.Free;
@@ -1422,6 +1463,139 @@ begin
   FitButtonBar(Bar, S(10));
 end;
 
+{ ───────── cảnh báo từ camera (tcc_events) ───────── }
+
+procedure TLiveView.StopListeners;
+var
+  i: Integer;
+begin
+  for i := 0 to High(FListeners) do
+    FListeners[i].Stop;
+  for i := 0 to High(FListeners) do
+    FListeners[i].Free;
+  FListeners := nil;
+  FEvSig := '';
+end;
+
+{ một luồng nghe cho mỗi thiết bị có địa chỉ IP và mật khẩu; danh sách đổi (thêm / sửa / xoá) → tạo lại }
+procedure TLiveView.SyncListeners;
+var
+  sig: string;
+  i: Integer;
+begin
+  sig := '';
+  if LiveCamEvents then
+    for i := 0 to High(FCams) do
+      if (FCams[i].Host <> '') and ((FCams[i].User = '') or (FCams[i].Pass <> '')) then
+        sig := sig + FCams[i].Id + '|' + FCams[i].Host + '|' + FCams[i].Brand + '|' + FCams[i].Onvif + '|' + FCams[i].User + '|' +
+          IntToStr(Length(FCams[i].Pass)) + '|' + IntToStr(FCams[i].Chans) + '|' + FCams[i].Name + ';';
+  if sig = FEvSig then
+    Exit;
+  StopListeners;
+  FEvSig := sig;
+  if sig = '' then
+    Exit;
+  for i := 0 to High(FCams) do
+    if (FCams[i].Host <> '') and ((FCams[i].User = '') or (FCams[i].Pass <> '')) then
+    begin
+      SetLength(FListeners, Length(FListeners) + 1);
+      FListeners[High(FListeners)] := TEventListener.Create(FCams[i]);
+    end;
+end;
+
+procedure TLiveView.PumpEvents;
+var
+  i, k, n: Integer;
+  ev: TCamEvents;
+  key, last: string;
+begin
+  n := 0;
+  last := '';
+  for i := 0 to High(FListeners) do
+  begin
+    ev := FListeners[i].Take;
+    for k := 0 to High(ev) do
+    begin
+      AppendEventLog(ev[k]);
+      Inc(FEvCount);
+      if not ev[k].Active then
+        Continue;
+      key := ev[k].CamId + '#' + IntToStr(ev[k].Ch);
+      if FAlertKeys.IndexOfName(key) < 0 then
+        FAlertKeys.AddObject(key + '=0', TObject(PtrInt(Ord(ev[k].Kind))));
+      FAlertKeys.Values[key] := IntToStr(GetTickCount64 + 8000);
+      FAlertKeys.Objects[FAlertKeys.IndexOfName(key)] := TObject(PtrInt(Ord(ev[k].Kind)));
+      Inc(n);
+      last := Format(_('%s – %s · %s lúc %s'), [EvKindName(ev[k].Kind), ev[k].CamName, ev[k].ChName, FormatDateTime('hh:nn:ss', ev[k].T)]);
+    end;
+  end;
+  if n > 0 then
+  begin
+    SetStatus(last);
+    BtnEvents.Kind := bkWarn;
+    FGrid.Invalidate;
+  end
+  else if (BtnEvents.Kind = bkWarn) and (FAlertKeys.Count > 0) then
+  begin
+    // hết hạn nháy mọi ô → nút về bình thường
+    for i := FAlertKeys.Count - 1 downto 0 do
+      if GetTickCount64 >= StrToQWordDef(FAlertKeys.ValueFromIndex[i], 0) then
+        FAlertKeys.Delete(i);
+    if FAlertKeys.Count = 0 then
+    begin
+      BtnEvents.Kind := bkLight;
+      FGrid.Invalidate;
+    end;
+  end;
+end;
+
+procedure TLiveView.TestEvents;
+begin
+  SyncListeners;
+  EventsClick(nil);
+end;
+
+procedure TLiveView.EventPick(const ACamId: string; Ch: Integer);
+var
+  i: Integer;
+begin
+  for i := 0 to High(FCams) do
+    if FCams[i].Id = ACamId then
+    begin
+      FocusChannel(i, Ch, False);
+      Exit;
+    end;
+end;
+
+procedure TLiveView.EventsClick(Sender: TObject);
+var
+  st: TStringList;
+  i, nOk, nAuth, nNo, nErr: Integer;
+begin
+  st := TStringList.Create;
+  try
+    nOk := 0; nAuth := 0; nNo := 0; nErr := 0;
+    for i := 0 to High(FListeners) do
+      case FListeners[i].State of
+        esListening: Inc(nOk);
+        esAuth: Inc(nAuth);
+        esUnsupported: Inc(nNo);
+        esError: Inc(nErr);
+      end;
+    if Length(FListeners) > 0 then
+    begin
+      st.Add(Format(_('Đang nghe %d / %d thiết bị'), [nOk, Length(FListeners)]));
+      if nAuth > 0 then st.Add(Format(_('%d sai mật khẩu'), [nAuth]));
+      if nNo > 0 then st.Add(Format(_('%d không có luồng sự kiện'), [nNo]));
+      if nErr > 0 then st.Add(Format(_('%d mất kết nối'), [nErr]));
+    end;
+    ShowEvents(Self, st, @EventPick);
+  finally
+    st.Free;
+  end;
+  BtnEvents.Kind := bkLight;
+end;
+
 { ngắt mọi luồng xem (giữ ảnh cuối trên ô) }
 procedure TLiveView.StopViewStreams;
 var
@@ -1442,6 +1616,13 @@ var
   jp: TJPEGImage;
   dirty, hidden: Boolean;
 begin
+  // cảnh báo từ camera: vẫn nghe khi tLive ẩn (nhật ký, tRec, MCP dùng) – nhẹ, mỗi thiết bị một kết nối
+  if GetTickCount64 >= FEvCheckAt then
+  begin
+    FEvCheckAt := GetTickCount64 + 3000;
+    SyncListeners;
+  end;
+  PumpEvents;
   // tạm dừng xem khi tLive bị ẩn (chuyển chế độ) hoặc cửa sổ thu nhỏ – nhẹ CPU / mạng; ghi hình (FRecs) không bị ảnh hưởng
   hidden := LivePauseHidden and (not IsVisible or (Application.MainForm = nil) or (Application.MainForm.WindowState = wsMinimized));
   if hidden <> FPaused then
