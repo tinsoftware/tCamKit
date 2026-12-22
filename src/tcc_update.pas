@@ -30,6 +30,7 @@ type
     AssetSize: Int64;
     Sha256: string;         // chữ thường hex, '' nếu GitHub không ghi
     Source: string;         // nguồn đã trả lời (URL)
+    Published: string;      // ngày phát hành yyyy-mm-dd ('' nếu nguồn không ghi)
     Err: string;
   end;
 
@@ -60,6 +61,21 @@ function UpdateCheckDue: Boolean;
 procedure MarkUpdateChecked;
 function UpdateSkipped: string;
 procedure SkipUpdateVersion(const V: string);
+
+type
+  { trạng thái nút phiên bản (Chuẩn tKit 12/2026 – tGKIT mục 5) }
+  TUpdState = (usUnknown, usLatest, usNew, usOld);
+
+{ ghi nhớ bản mới nhất + ngày phát hành sau mỗi lần hỏi được máy chủ }
+procedure RememberLatest(const U: TUpdateInfo);
+{ bản mới nhất đã biết ('' = chưa kiểm tra lần nào) }
+function UpdLatestKnown: string;
+{ usLatest xanh · usNew cam · usOld đỏ (bản mới đã ra ≥ 30 ngày hoặc cách ≥ 2 bản) · usUnknown chưa kiểm tra }
+function UpdState: TUpdState;
+{ lý do "đã cũ" (câu cho Hint / bảng cập nhật) }
+function UpdOldReason: string;
+{ lần kiểm tra gần nhất (chữ dd/mm hh:nn) }
+function UpdLastCheckText: string;
 
 implementation
 
@@ -318,12 +334,14 @@ begin
       Result.Version := o.Get('tag_name', '');
       Result.PageUrl := o.Get('html_url', '');
       Result.Notes := LeftStr(o.Get('body', ''), 6000);
+      Result.Published := Copy(o.Get('published_at', ''), 1, 10);
     end
     else if o.Find('version') <> nil then
     begin
       Result.Version := o.Get('version', '');
       Result.PageUrl := o.Get('page', '');
       Result.Notes := LeftStr(o.Get('notes', ''), 6000);
+      Result.Published := Copy(o.Get('published', o.Get('date', '')), 1, 10);
     end
     else
     begin
@@ -807,6 +825,100 @@ end;
 procedure SkipUpdateVersion(const V: string);
 begin
   IniSet('skip', V);
+end;
+
+procedure RememberLatest(const U: TUpdateInfo);
+begin
+  if not U.Ok then
+    Exit;
+  IniSet('latest', U.Version);
+  IniSet('pub', U.Published);
+end;
+
+function UpdLatestKnown: string;
+begin
+  Result := IniGet('latest', '');
+  // thử nghiệm giao diện: TCC_UPD_LATEST=0.6.0 [TCC_UPD_PUB=yyyy-mm-dd]
+  if GetEnvironmentVariable('TCC_UPD_LATEST') <> '' then   {noi18n}
+    Result := GetEnvironmentVariable('TCC_UPD_LATEST');   {noi18n}
+end;
+
+function UpdPub: string;
+begin
+  Result := IniGet('pub', '');
+  if GetEnvironmentVariable('TCC_UPD_LATEST') <> '' then   {noi18n}
+    Result := GetEnvironmentVariable('TCC_UPD_PUB');   {noi18n}
+end;
+
+{ số bản cách nhau: cùng số chính & phụ thì hiệu số bản sửa, khác thì tính 1 bản (như tFolderAudit) }
+function VerGap(const ANew, ACur: string): Integer;
+var
+  a, b: TStringArray;
+  na, nb: string;
+begin
+  na := ANew;
+  nb := ACur;
+  if (na <> '') and (na[1] in ['v', 'V']) then Delete(na, 1, 1);
+  if (nb <> '') and (nb[1] in ['v', 'V']) then Delete(nb, 1, 1);
+  a := na.Split(['.']);
+  b := nb.Split(['.']);
+  if (Length(a) >= 3) and (Length(b) >= 3) and (a[0] = b[0]) and (a[1] = b[1]) then
+    Result := StrToIntDef(a[2], 0) - StrToIntDef(b[2], 0)
+  else
+    Result := 1;
+end;
+
+function PubDays: Integer;
+var
+  v: string;
+  d: TDateTime;
+begin
+  Result := -1;
+  v := UpdPub;
+  if (Length(v) = 10) and TryEncodeDate(StrToIntDef(Copy(v, 1, 4), 0), StrToIntDef(Copy(v, 6, 2), 0), StrToIntDef(Copy(v, 9, 2), 0), d) then
+    Result := Trunc(Date - d);
+end;
+
+function UpdState: TUpdState;
+var
+  lv: string;
+begin
+  lv := UpdLatestKnown;
+  if lv = '' then
+    Exit(usUnknown);
+  if CompareVersion(lv, AppVersion) <= 0 then
+    Exit(usLatest);
+  if (PubDays >= 30) or (VerGap(lv, AppVersion) >= 2) then
+    Result := usOld
+  else
+    Result := usNew;
+end;
+
+function UpdOldReason: string;
+var
+  d, g: Integer;
+  lv: string;
+begin
+  lv := UpdLatestKnown;
+  d := PubDays;
+  g := VerGap(lv, AppVersion);
+  if d >= 30 then
+    Result := Format(_('Bản %s đã ra %d ngày mà máy này chưa cập nhật.'), [lv, d])
+  else if g >= 2 then
+    Result := Format(_('Bản đang dùng (%s) cách bản mới nhất (%s) %d bản.'), [AppVersion, lv, g])
+  else
+    Result := '';
+end;
+
+function UpdLastCheckText: string;
+var
+  last: Double;
+begin
+  last := StrToFloatDef(IniGet('last', '0'), 0, DotFmt);
+  if last <= 0 then
+    Result := '—'
+  else
+    Result := FormatDateTime('dd/mm hh:nn', last);
 end;
 
 end.

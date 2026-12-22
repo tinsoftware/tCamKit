@@ -36,7 +36,7 @@ procedure ShowAbout(AOwner: TComponent; OnUpdate, OnGuide: TNotifyEvent);
 implementation
 
 uses
-  IniFiles, Math, StrUtils, Forms, Controls, Graphics, StdCtrls, ExtCtrls, Dialogs, LCLIntf,
+  IniFiles, Math, StrUtils, Process, Forms, Controls, Graphics, StdCtrls, ExtCtrls, Dialogs, LCLIntf,
   tkit_link, tcc_brand, tcc_ui, tcc_sys, tcc_i18n, tcc_tools, tcc_media, tcc_update, tcc_license, tcc_proform,
   tcc_kitlink;
 
@@ -286,6 +286,8 @@ type
     XPromo, XUpd: TCheckBox;
     LblTools, LblPro, LblClean, LblTmp: TLabel;
     LblLink: array of TLabel;
+    LnkMove, LnkAbout: array of TTccButton;   // Di chuyển… – chỉ hiện khi app đó đã có trên máy (skill tkit-link mục 6c)
+    LblInstDir: TLabel;
     FLoading: Boolean;
     procedure NavClick(Sender: TObject);
     procedure ShowPage(I: Integer);
@@ -304,6 +306,8 @@ type
     procedure ToolsDirClick(Sender: TObject);
     procedure TempClick(Sender: TObject);
     procedure LinkClick(Sender: TObject);
+    procedure InstOpenClick(Sender: TObject);
+    procedure MoveSelfClick(Sender: TObject);
     procedure ProClick(Sender: TObject);
     procedure BuyClick(Sender: TObject);
     procedure CheckClick(Sender: TObject);
@@ -391,6 +395,8 @@ begin
   Sec(KitLinkTitle);
   Note(KitLinkIntro, ClrText);
   SetLength(LblLink, Length(KIT_APPS));
+  SetLength(LnkMove, Length(KIT_APPS));
+  SetLength(LnkAbout, Length(KIT_APPS));
   for i := 0 to High(KIT_APPS) do
   begin
     LblLink[i] := nil;
@@ -405,6 +411,10 @@ begin
       else
         b := Btn(KitActionCaption(ka), KIT_ACTION_ICON[ka], bkLight, b.Left + b.Width + S(10), @LinkClick);
       b.Tag := i * 10 + Ord(ka);
+      if ka = kaMove then
+        LnkMove[i] := b
+      else if ka = kaAbout then
+        LnkAbout[i] := b;
     end;
     Inc(FY, S(48));
   end;
@@ -441,6 +451,19 @@ begin
   LblClean.SetBounds(S(24) + S(190), FY + S(8), FW - S(190), S(40));
   RefreshClean;
   Inc(FY, S(52));
+  // thư mục cài & Di chuyển… chính tCamKit (Chuẩn tKit 12/2026 – skill tkit-link mục 6c)
+  Sec(_('Thư mục cài'));
+  LblInstDir := Note(ExcludeTrailingPathDelimiter(ExtractFilePath(ExpandFileName(ParamStr(0)))), ClrText);
+  b := Btn(_('Mở thư mục'), 'folder-open', bkLight, S(24), @InstOpenClick);
+  b := Btn(_('Di chuyển…'), 'folder-input', bkLight, b.Left + b.Width + S(10), @MoveSelfClick);
+  b.Enabled := KitApp('tcc') >= 0;   // cần dòng tcc trong KIT_APPS (bản gốc tkit_link.pas ở tFolderAudit)
+  if not b.Enabled then
+  begin
+    b.ShowHint := True;
+    b.Hint := _('Sẽ dùng được ở bản tCamKit kế tiếp (khi lõi liên kết tKit có tCamKit). Tạm thời: đóng app, chép cả thư mục sang chỗ mới rồi mở từ đó.');
+  end;
+  Inc(FY, S(48));
+  Note(_('Di chuyển… chép cả thư mục cài sang chỗ mới (giữ cấu hình, danh sách camera đã mã hóa, giấy phép, dữ liệu portable), mở lại app ở chỗ mới rồi xoá chỗ cũ; tự sửa lối tắt Desktop / Start menu.'), ClrMuted);
   EndPage;
 
   for i := 0 to 3 do
@@ -670,7 +693,17 @@ var
 begin
   for i := 0 to High(LblLink) do
     if LblLink[i] <> nil then
+    begin
       LblLink[i].Caption := KitStatusText(KIT_APPS[i].Key);
+      if (LnkMove[i] <> nil) and (LnkAbout[i] <> nil) then
+      begin
+        LnkMove[i].Visible := KitInstalledDir(KIT_APPS[i].Key) <> '';
+        if LnkMove[i].Visible then
+          LnkAbout[i].Left := LnkMove[i].Left + LnkMove[i].Width + S(10)
+        else
+          LnkAbout[i].Left := LnkMove[i].Left;   // chưa có app: Giới thiệu dồn vào chỗ nút Di chuyển…
+      end;
+    end;
 end;
 
 procedure TSettingsForm.RefreshClean;
@@ -705,9 +738,65 @@ begin
     kaOpen: KitOpenApp(KIT_APPS[k].Key, [], '');
     kaInstall: KitInstallDialog(KIT_APPS[k].Key, '', f);
     kaChoose: KitChooseExe(KIT_APPS[k].Key, f);
+    kaMove: KitMoveDialog(KIT_APPS[k].Key);
     kaAbout: OpenURL(KIT_APPS[k].Page);
   end;
   RefreshLinks;
+end;
+
+procedure TSettingsForm.InstOpenClick(Sender: TObject);
+begin
+  OpenInShell(ExtractFilePath(ExpandFileName(ParamStr(0))));
+end;
+
+{ Di chuyển… chính tCamKit: chép sang chỗ mới → mở bản ở chỗ mới (--moved-from) → thoát;
+  bản mới xoá thư mục cũ & sửa lối tắt (tcc_main MovedTick → KitHandleMoved) }
+procedure TSettingsForm.MoveSelfClick(Sender: TObject);
+var
+  dst, exe, err, old: string;
+  p: TProcess;
+begin
+  old := ExcludeTrailingPathDelimiter(ExtractFilePath(ExpandFileName(ParamStr(0))));
+  dst := KitPickDir('tcc', ExtractFilePath(old) + AppName, Format(_('Di chuyển %s'), [AppName]), False);
+  if dst = '' then
+    Exit;
+  if KitDirKind('tcc', dst) <> kdEmpty then
+    dst := IncludeTrailingPathDelimiter(dst) + AppName;
+  if MessageDlg(Format(_('Di chuyển %s'), [AppName]),
+    Format(_('Từ: %s'), [old]) + LineEnding + Format(_('Tới: %s'), [dst]) + LineEnding + LineEnding +
+    _('App sẽ chép cả thư mục cài sang chỗ mới, mở lại ở đó rồi xoá chỗ cũ. Lối tắt và dịch vụ tCam Gateway được sửa theo. Đang xem / ghi camera sẽ dừng.'),
+    mtConfirmation, [mbOK, mbCancel], 0) <> mrOK then
+    Exit;
+  Screen.Cursor := crHourGlass;
+  try
+    if not KitMoveSelfPrepare('tcc', dst, nil, exe, err) then
+    begin
+      Screen.Cursor := crDefault;
+      MessageDlg(Format(_('Không chuyển được %s: %s'), [AppName, err]), mtError, [mbOK], 0);
+      Exit;
+    end;
+  finally
+    Screen.Cursor := crDefault;
+  end;
+  p := TProcess.Create(nil);
+  try
+    p.Executable := exe;
+    p.Parameters.Add('--moved-from');
+    p.Parameters.Add(old);
+    p.Options := [];
+    try
+      p.Execute;
+    except
+      on E: Exception do
+      begin
+        MessageDlg(Format(_('Đã chép sang %s nhưng không mở được app ở đó: %s'), [dst, E.Message]), mtWarning, [mbOK], 0);
+        Exit;
+      end;
+    end;
+  finally
+    p.Free;
+  end;
+  Application.Terminate;
 end;
 
 procedure TSettingsForm.ProClick(Sender: TObject);

@@ -30,11 +30,21 @@ Click one of the 4 cards, or **drop** onto the window – the app opens the righ
 **Home** (or Esc) goes back; each mode keeps its work (cameras keep recording) when you switch.
 Inside a mode, the **header** has buttons to jump to tLive, tScan, tRec, tTool – or **Ctrl+1 … Ctrl+4**.
 
-**Header** (right): **Language** (VI / EN) · **Text size** (90 – 175 %) · **Guide** (F1) · **About** · **Settings** (Ctrl+,).
+**Header:** click the **tCamKit logo / name** (top left) to open About. Right side: **version button** (always shown – text = the version you use,
+colour = update status) · **Language** (VI / EN) · **Text size** (90 – 175 %) · **Guide** (F1) · **About** · **Settings** (Ctrl+,).
+
+| Version button | Meaning | Click |
+|---|---|---|
+| green ✓ **0.5.2** | latest version | opens About |
+| orange **Version 0.5.3 available** / **Restart to update** | a new version / downloaded, waiting to install | see what's new & update / install and restart |
+| red **0.5.0 · outdated** | a newer version has been out 30+ days, or you are 2+ versions behind | update |
+| dark **0.5.2** | not checked yet / offline | check now |
 
 **Settings**: **General** (language, text size, data folder) · **Tools** (ffmpeg, ffprobe, ffplay status) ·
 **Linked apps** (open / install other tinsoftware apps: tFolderAudit, tNetKit, tVideoAuto, tCleanKit, tMediaKit) ·
-**License & updates** (TCC-… key or tKit suite key TKS-…, update check).
+**License & updates** (TCC-… key or tKit suite key TKS-…, update check, **Install folder**: Open folder · **Move…**).
+Installing another tinsoftware app from Linked apps: pick **exactly the folder to install into** (no extra sub-folder; suggested next to your other tKit apps);
+installed apps also get **Move…** – everything is copied and checked before the old folder is deleted, settings are kept, shortcuts are fixed.
 
 ## 3. tLive – Live view
 

@@ -10,7 +10,7 @@ uses
   Classes, SysUtils, Controls, Graphics, ExtCtrls, ImgList, Forms, Menus, LCLType, LCLIntf, Types, LazUTF8;
 
 type
-  TBtnKind = (bkPrimary, bkLight, bkDark, bkGhost, bkWarn, bkOk);
+  TBtnKind = (bkPrimary, bkLight, bkDark, bkGhost, bkWarn, bkOk, bkErr);   // bkErr: nút phiên bản "đã cũ" (tGKIT mục 5)
 
   { TTccButton }
 
@@ -49,11 +49,18 @@ type
   TTccHeader = class(TCustomControl)
   private
     FSub: string;
+    FLogoW: Integer;
+    FOnLogoClick: TNotifyEvent;
   protected
     procedure Paint; override;
+    procedure MouseMove(Shift: TShiftState; X, Y: Integer); override;
+    procedure MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
   public
     constructor Create(AOwner: TComponent); override;
     property SubTitle: string read FSub write FSub;
+    { bề rộng khối logo + tên + câu giới thiệu (vùng bấm mở Giới thiệu – Chuẩn tKit 12/2026, tGKIT mục 5) }
+    property LogoWidth: Integer read FLogoW;
+    property OnLogoClick: TNotifyEvent read FOnLogoClick write FOnLogoClick;
   end;
 
   { TTccPromo – ô giới thiệu app khác của tinsoftware ở góc phải thanh trạng thái (quy ước chung app PC – TS-SKILL,
@@ -496,7 +503,7 @@ begin
   begin
     Cv.Font.Name := UIFontBody;
     Cv.Font.Style := [];
-    if B.Kind in [bkWarn, bkOk, bkGhost] then
+    if B.Kind in [bkWarn, bkOk, bkErr, bkGhost] then
       Cv.Font.Style := [fsBold];
   end;
   Cv.Font.Size := FS(9);
@@ -535,6 +542,7 @@ begin
     bkGhost: begin bg := ClrNavy2; fg := HexToColor('#E2E8F0'); br := HexToColor('#475569'); ic := 'W'; end;
     bkWarn: begin bg := HexToColor('#B45309'); fg := clWhite; br := bg; ic := 'W'; end;
     bkOk: begin bg := HexToColor('#166534'); fg := clWhite; br := bg; ic := 'W'; end;
+    bkErr: begin bg := HexToColor('#B91C1C'); fg := clWhite; br := bg; ic := 'W'; end;
   else
     begin bg := clWhite; fg := ClrText; br := HexToColor('#CBD5E1'); ic := 'D'; end;
   end;
@@ -564,6 +572,7 @@ begin
       bkDark, bkGhost: bg := HexToColor('#334155');
       bkWarn: bg := HexToColor('#92400E');
       bkOk: bg := HexToColor('#14532D');
+      bkErr: bg := HexToColor('#7F1D1D');
     end;
   end;
   // nền cha (bo góc)
@@ -622,6 +631,22 @@ begin
   FSub := _(AppTagline);
 end;
 
+procedure TTccHeader.MouseMove(Shift: TShiftState; X, Y: Integer);
+begin
+  inherited MouseMove(Shift, X, Y);
+  if Assigned(FOnLogoClick) and (X < FLogoW) then
+    Cursor := crHandPoint
+  else
+    Cursor := crDefault;
+end;
+
+procedure TTccHeader.MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+begin
+  inherited MouseUp(Button, Shift, X, Y);
+  if (Button = mbLeft) and (X < FLogoW) and Assigned(FOnLogoClick) then
+    FOnLogoClick(Self);
+end;
+
 procedure TTccHeader.Paint;
 var
   png: TPortableNetworkGraphic;
@@ -656,11 +681,13 @@ begin
   x := x + Canvas.TextWidth('t');
   Canvas.Font.Color := ClrBlue;
   Canvas.TextOut(x, ty, AppNameRest);
+  FLogoW := x + Canvas.TextWidth(AppNameRest);
   Canvas.Font.Name := UIFontBody;
   Canvas.Font.Style := [];
   Canvas.Font.Size := FS(8);
   Canvas.Font.Color := HexToColor('#94A3B8');
   Canvas.TextOut(S(66), ty + S(27), FSub);
+  FLogoW := Max(FLogoW, S(66) + Canvas.TextWidth(FSub)) + S(6);
   Canvas.Brush.Style := bsSolid;
 end;
 

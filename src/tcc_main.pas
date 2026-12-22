@@ -95,7 +95,10 @@ type
     ActiveView: TModeView;
     // tự cập nhật (quy tắc chung tKit – tcc_update)
     HdrBar: TPanel;
-    BtnUpd, BtnCheck: TTccButton;
+    BtnVer, BtnCheck: TTccButton;   // BtnVer: nút phiên bản cố định (Chuẩn tKit 12/2026 – tGKIT mục 5)
+    FVerFull, FVerShort: string;
+    FVerCompact: Boolean;
+    UpdReady: Boolean;               // đã tải xong bản mới, chờ cài & khởi động lại
     BtnLang, BtnZoom, BtnHelp, BtnAbout, BtnSettings: TTccButton;
     LangMenu, ZoomMenu: TTccPopup;
     StatusBar: TPanel;
@@ -119,6 +122,9 @@ type
     procedure StartCheck(Silent: Boolean);
     procedure CheckClick(Sender: TObject);
     procedure UpdClick(Sender: TObject);
+    procedure RefreshVerBtn;
+    procedure MovedCheck;
+    procedure LayoutHeaderOnce;
     procedure UpdTick(Sender: TObject);
     procedure OfferUpdate;
     procedure ApplyDownloaded;
@@ -656,17 +662,19 @@ begin
     mi.OnClick := @ZoomPick;
     ZoomMenu.Items.Add(mi);
   end;
-  BtnUpd := TTccButton.Create(Self);
-  BtnUpd.Parent := HdrBar;
-  BtnUpd.Kind := bkWarn;
-  BtnUpd.Icon := 'cloud-download';
-  BtnUpd.OnClick := @UpdClick;
-  BtnUpd.Visible := False;
+  // nút phiên bản: luôn hiện, ĐẦU dãy nút bên phải (gần logo) – xanh mới nhất · cam có bản mới · đỏ đã cũ · tối chưa kiểm tra
+  BtnVer := TTccButton.Create(Self);
+  BtnVer.Parent := HdrBar;
+  BtnVer.Kind := bkGhost;
+  BtnVer.Upper := False;
+  BtnVer.ShowHint := True;
+  BtnVer.OnClick := @UpdClick;
+  Header.OnLogoClick := @AboutClick;   // bấm logo / tên app = Giới thiệu
   UpdTimer := TTimer.Create(Self);
   UpdTimer.Interval := 300;
   UpdTimer.Enabled := False;
   UpdTimer.OnTimer := @UpdTick;
-  LayoutHeader;
+  RefreshVerBtn;
 
   // thanh trạng thái (tGKIT mục 9): trái = trạng thái · phải = ô giới thiệu app tinsoftware (chuột phải để ẩn)
   StatusBar := TPanel.Create(Self);
@@ -977,6 +985,8 @@ var
 begin
   OnShow := nil;
   CleanTemp;
+  // vừa được Di chuyển… tới đây (--moved-from): xoá thư mục cũ, sửa lối tắt & dịch vụ Gateway (skill tkit-link mục 6c)
+  MovedCheck;
   // tự kiểm tra bản mới khi mở app – tối đa 1 lần / ngày, im lặng nếu lỗi mạng
   if UpdateCheckDue and (GetEnvironmentVariable('TCC_OPEN') = '') and (GetEnvironmentVariable('TCC_DLG') = '') then
     StartCheck(True);
@@ -1005,7 +1015,9 @@ begin
     L := TStringList.Create;
     try
       for i := 1 to ArgCount do
-        if FileExists(Arg(i)) or DirectoryExists(Arg(i)) then
+        if (i > 1) and (Arg(i - 1) = '--moved-from') then   // thư mục cũ của Di chuyển… – không phải tệp cần mở
+          Continue
+        else if FileExists(Arg(i)) or DirectoryExists(Arg(i)) then
           L.Add(Arg(i));
       if L.Count > 0 then
         OpenDropped(L);
@@ -1108,18 +1120,32 @@ end;
 { ───────── tự cập nhật ───────── }
 
 procedure TMainForm.LayoutHeader;
+begin
+  // nút phiên bản đủ chữ; thiếu chỗ (khối nút bên phải lấn vào logo) → chỉ còn biểu tượng + số phiên bản
+  FVerCompact := False;
+  LayoutHeaderOnce;
+  if (Header.LogoWidth > 0) and (Header.ClientWidth - HdrBar.Width < Header.LogoWidth + S(12)) then
+  begin
+    FVerCompact := True;
+    LayoutHeaderOnce;
+  end;
+end;
+
+procedure TMainForm.LayoutHeaderOnce;
 var
   x, k: Integer;
   b: TTccButton;
   bs: array[0..4] of TTccButton;
 begin
   x := S(12);
-  if BtnUpd.Visible then
-  begin
-    BtnUpd.FitWidth;
-    BtnUpd.SetBounds(x, (Header.Height - BtnUpd.Height) div 2, BtnUpd.Width, BtnUpd.Height);
-    x := x + BtnUpd.Width + S(8);
-  end;
+  BtnVer.Upper := False;
+  if FVerCompact then
+    BtnVer.Caption := FVerShort
+  else
+    BtnVer.Caption := FVerFull;
+  BtnVer.FitWidth;
+  BtnVer.SetBounds(x, (Header.Height - BtnVer.Height) div 2, BtnVer.Width, BtnVer.Height);
+  x := x + BtnVer.Width + S(8);
   bs[0] := BtnLang;
   bs[1] := BtnZoom;
   bs[2] := BtnHelp;
@@ -1143,6 +1169,106 @@ begin
     Switch.SetBounds(x + Max(0, (k - Switch.NeededWidth(Switch.Compact)) div 2), (Header.Height - S(44)) div 2,
       Min(k, Switch.NeededWidth(Switch.Compact)), S(44));
   end;
+end;
+
+{ thư mục cài vừa đổi chỗ: dịch vụ tCam Gateway (systemd, Linux) đang trỏ exe cũ → sửa đường dẫn trong tệp dịch vụ }
+procedure TccAfterMove(const OldDir, NewDir: string);
+var
+  fn: string;
+  sl: TStringList;
+begin
+  {$IFDEF UNIX}
+  fn := IncludeTrailingPathDelimiter(GetEnvironmentVariable('HOME')) + '.config/systemd/user/tcamkit-gateway.service';   {noi18n}
+  if not FileExists(fn) then
+    Exit;
+  sl := TStringList.Create;
+  try
+    sl.LoadFromFile(fn);
+    sl.Text := StringReplace(sl.Text, IncludeTrailingPathDelimiter(OldDir), IncludeTrailingPathDelimiter(NewDir), [rfReplaceAll]);
+    sl.SaveToFile(fn);
+  finally
+    sl.Free;
+  end;
+  {$ENDIF}
+end;
+
+procedure TMainForm.MovedCheck;
+var
+  old: string;
+begin
+  KitOnMoved := @TccAfterMove;
+  Screen.Cursor := crHourGlass;
+  try
+    old := KitHandleMoved('tcc');
+  finally
+    Screen.Cursor := crDefault;
+  end;
+  if old <> '' then
+    MessageDlg(AppName, Format(_('Đã chuyển %s từ %s tới %s.'), [AppName, old,
+      ExcludeTrailingPathDelimiter(ExtractFilePath(ExpandFileName(ParamStr(0))))]) + LineEnding + LineEnding +
+      _('Đã sửa lối tắt Desktop / Start menu. Dịch vụ tCam Gateway (nếu đã cài) trỏ sang chỗ mới – trên Linux chạy: systemctl --user daemon-reload && systemctl --user restart tcamkit-gateway'),
+      mtInformation, [mbOK], 0);
+end;
+
+{ nút phiên bản (Chuẩn tKit 12/2026 – tGKIT mục 5): chữ = phiên bản đang dùng, màu = tình trạng cập nhật }
+procedure TMainForm.RefreshVerBtn;
+var
+  lv: string;
+  st: TUpdState;
+begin
+  if BtnVer = nil then
+    Exit;
+  lv := UpdLatestKnown;
+  st := UpdState;
+  FVerShort := AppVersion;
+  if UpdReady then
+  begin
+    BtnVer.Kind := bkWarn;
+    BtnVer.Icon := 'rotate-cw';
+    FVerFull := _('Khởi động lại để cập nhật');
+    BtnVer.Hint := Format(_('Đã tải bản %s – bấm để cài và mở lại app (đang dùng %s).'), [UpdInfo.Version, AppVersion]);
+  end
+  else if UpdThread is TUpdDownloadThread then
+  begin
+    BtnVer.Kind := bkWarn;
+    BtnVer.Icon := 'cloud-download';
+    FVerFull := Format(_('Đang tải %s…'), [UpdInfo.Version]);
+    BtnVer.Hint := Format(_('Đang tải bản %s ở nền (đang dùng %s).'), [UpdInfo.Version, AppVersion]);
+  end
+  else
+    case st of
+      usLatest:
+        begin
+          BtnVer.Kind := bkOk;
+          BtnVer.Icon := 'check';
+          FVerFull := AppVersion;
+          BtnVer.Hint := Format(_('Đang dùng bản mới nhất (%s) · kiểm tra lúc %s – bấm để xem Giới thiệu.'), [AppVersion, UpdLastCheckText]);
+        end;
+      usNew:
+        begin
+          BtnVer.Kind := bkWarn;
+          BtnVer.Icon := 'cloud-download';
+          FVerFull := Format(_('Có bản %s'), [lv]);
+          FVerShort := lv;
+          BtnVer.Hint := Format(_('Có bản mới %s (đang dùng %s) – bấm để xem có gì mới và cập nhật.'), [lv, AppVersion]);
+        end;
+      usOld:
+        begin
+          BtnVer.Kind := bkErr;
+          BtnVer.Icon := 'triangle-alert';
+          FVerFull := Format(_('%s · đã cũ'), [AppVersion]);
+          BtnVer.Hint := UpdOldReason + ' ' + _('Bấm để cập nhật.');
+        end;
+    else
+      begin
+        BtnVer.Kind := bkGhost;
+        BtnVer.Icon := 'refresh-cw';
+        FVerFull := AppVersion;
+        BtnVer.Hint := Format(_('Phiên bản %s · chưa kiểm tra bản mới – bấm để kiểm tra ngay.'), [AppVersion]);
+      end;
+    end;
+  LayoutHeader;
+  BtnVer.Invalidate;
 end;
 
 function TMainForm.HdrBtn(const Cap, AIcon, AHint: string; Ev: TNotifyEvent): TTccButton;
@@ -1319,7 +1445,27 @@ end;
 
 procedure TMainForm.UpdClick(Sender: TObject);
 begin
-  OfferUpdate;
+  if UpdReady then
+  begin
+    ApplyDownloaded;
+    Exit;
+  end;
+  if UpdThread <> nil then
+  begin
+    LblStatus.Caption := Format(_('Đang tải bản mới %s ở nền…'), [UpdInfo.Version]);
+    Exit;
+  end;
+  case UpdState of
+    usLatest:
+      AboutClick(Sender);
+    usNew, usOld:
+      if UpdInfo.Ok and UpdInfo.Newer then
+        OfferUpdate
+      else
+        StartCheck(False);
+  else
+    StartCheck(False);
+  end;
 end;
 
 procedure TMainForm.UpdTick(Sender: TObject);
@@ -1341,7 +1487,11 @@ begin
     UpdTimer.Enabled := False;
     Screen.Cursor := crDefault;
     if UpdInfo.Ok then
+    begin
       MarkUpdateChecked;
+      RememberLatest(UpdInfo);
+    end;
+    RefreshVerBtn;
     if not UpdInfo.Ok then
     begin
       if not UpdSilent then
@@ -1354,9 +1504,6 @@ begin
         MessageDlg(AppName, Format(_('Bạn đang dùng bản mới nhất (%s).'), [AppVersion]), mtInformation, [mbOK], 0);
       Exit;
     end;
-    BtnUpd.Caption := Format(_('Có bản %s'), [UpdInfo.Version]);
-    BtnUpd.Visible := True;
-    LayoutHeader;
     // tự kiểm tra: bản người dùng đã chọn "Bỏ qua" thì chỉ hiện nút, không bật hộp thoại
     if UpdSilent and (UpdInfo.Version = UpdateSkipped) then
       Exit;
@@ -1375,6 +1522,7 @@ begin
     UpdTimer.Enabled := False;
     Screen.Cursor := crDefault;
     Caption := AppName + ' – ' + _(AppTagline);
+    RefreshVerBtn;
     if ok then
       ApplyDownloaded;
   end;
@@ -1412,6 +1560,7 @@ begin
   UpdThread := th;
   th.Start;
   UpdTimer.Enabled := True;
+  RefreshVerBtn;
   Screen.Cursor := crAppStart;
   Caption := AppName + ' – ' + Format(_('Đang tải bản %s…'), [UpdInfo.Version]);
 end;
@@ -1423,7 +1572,9 @@ var
 begin
   if (ActiveView <> nil) and not ActiveView.CanLeave then
   begin
-    MessageDlg(AppName, _('Đã tải bản mới – bản cập nhật sẽ được cài khi bạn bấm lại nút Có bản mới.'), mtInformation, [mbOK], 0);
+    UpdReady := True;
+    RefreshVerBtn;
+    MessageDlg(AppName, _('Đã tải bản mới – bấm nút Khởi động lại để cập nhật trên thanh đầu khi xong việc đang làm.'), mtInformation, [mbOK], 0);
     Exit;
   end;
   StopPlay;

@@ -29,11 +29,21 @@ Bấm một trong 4 thẻ, hoặc **kéo thả** vào cửa sổ – app tự m�
 Nút **Trang chính** (hoặc Esc) để quay lại; mỗi chế độ giữ nguyên việc đang làm (camera vẫn ghi hình) khi chuyển qua lại.
 Khi đang ở một chế độ, **thanh đầu** có nút chuyển thẳng sang tLive, tScan, tRec, tTool – hoặc **Ctrl+1 … Ctrl+4**.
 
-**Thanh đầu** (bên phải): **Ngôn ngữ** (VI / EN) · **Cỡ chữ** (90 – 175 %) · **Hướng dẫn** (F1) · **Giới thiệu** · **Cài đặt** (Ctrl+,).
+**Thanh đầu:** bấm **logo / tên tCamKit** (góc trái) để mở Giới thiệu. Bên phải: **nút phiên bản** (luôn hiện, chữ = bản đang dùng, màu = tình trạng
+cập nhật) · **Ngôn ngữ** (VI / EN) · **Cỡ chữ** (90 – 175 %) · **Hướng dẫn** (F1) · **Giới thiệu** · **Cài đặt** (Ctrl+,).
+
+| Nút phiên bản | Nghĩa | Bấm vào |
+|---|---|---|
+| xanh lá ✓ **0.5.2** | đang dùng bản mới nhất | mở Giới thiệu |
+| cam **Có bản 0.5.3** / **Khởi động lại để cập nhật** | có bản mới / đã tải xong, chờ cài | xem có gì mới & cập nhật / cài và mở lại |
+| đỏ **0.5.0 · đã cũ** | bản mới đã ra từ 30 ngày, hoặc đang cách từ 2 bản | cập nhật |
+| tối **0.5.2** | chưa kiểm tra / không có mạng | kiểm tra ngay |
 
 **Cài đặt** gồm: **Chung** (ngôn ngữ, cỡ chữ, thư mục dữ liệu) · **Công cụ** (tình trạng ffmpeg, ffprobe, ffplay) ·
 **Ứng dụng liên kết** (mở / cài app tinsoftware khác: tFolderAudit, tNetKit, tVideoAuto, tCleanKit, tMediaKit) ·
-**Bản quyền & cập nhật** (mã TCC-… hoặc mã trọn bộ tKit TKS-…, kiểm tra bản mới).
+**Bản quyền & cập nhật** (mã TCC-… hoặc mã trọn bộ tKit TKS-…, kiểm tra bản mới, **Thư mục cài**: Mở thư mục · **Di chuyển…**).
+Cài app tinsoftware khác từ Ứng dụng liên kết: chọn **đúng thư mục muốn cài** (không lồng thêm thư mục con; gợi ý cạnh app tKit đã có);
+app đã có thì thêm nút **Di chuyển…** – chép đủ tệp rồi mới xoá chỗ cũ, giữ cấu hình, tự sửa lối tắt.
 
 ## 3. tLive – Xem trực tiếp
 

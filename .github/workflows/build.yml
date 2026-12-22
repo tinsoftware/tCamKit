@@ -506,7 +506,7 @@ jobs:
           $size = (Get-Item $zip).Length
           # tệp cập nhật dạng tinsoftware.net (nguồn 3 của app – trang tinsoftware.net/tCamKit-update.json đọc lại tệp này)
           function Write-Manifest($repo) {
-            @{ app = 'tCamKit'; version = $ver; page = "https://github.com/$repo/releases/tag/$tag"; notes = $notes;
+            @{ app = 'tCamKit'; version = $ver; published = (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd'); page = "https://github.com/$repo/releases/tag/$tag"; notes = $notes;
                assets = @(@{ name = $zip; url = "https://github.com/$repo/releases/download/$tag/$zip"; size = $size; sha256 = $sha }) } |
               ConvertTo-Json -Depth 5 | Out-File -Encoding utf8NoBOM tCamKit-update.json
           }
