@@ -666,7 +666,7 @@ export const ARTICLES = [
     },
   },
   {
-    id: 'lag', topic: 'xem-camera', icon: 'refresh-cw', date: '2026-12-21', tools: [], related: ['view-pc', 'storage', 'remote'],
+    id: 'lag', topic: 'xem-camera', icon: 'refresh-cw', date: '2026-12-21', tools: [], related: ['many-cams', 'view-pc', 'remote'],
     vi: {
       slug: 'camera-bi-giat-lag-mat-ket-noi', name: 'Camera bị giật, lag, mất kết nối: cách xử lý',
       title: 'Camera bị giật, lag, chậm, mất kết nối: nguyên nhân và cách xử lý | tCamKit',
@@ -788,7 +788,7 @@ export const ARTICLES = [
     },
   },
   {
-    id: 'motion-alert', topic: 'ghi-hinh', icon: 'triangle-alert', date: '2026-12-21', tools: [], related: ['record-pc', 'storage', 'security'],
+    id: 'motion-alert', topic: 'ghi-hinh', icon: 'triangle-alert', date: '2026-12-21', tools: [], related: ['cam-alerts', 'record-pc', 'storage'],
     vi: {
       slug: 'canh-bao-chuyen-dong-telegram', name: 'Phát hiện chuyển động & cảnh báo qua Telegram',
       title: 'Phát hiện chuyển động camera và gửi cảnh báo kèm ảnh qua Telegram, ghi hình khi có người | tCamKit',
@@ -900,6 +900,399 @@ export const ARTICLES = [
       faq: [
         ['Can shops with different camera brands be combined?', 'Yes, if their NVRs / cameras support RTSP or ONVIF – nearly all Hikvision, Dahua, Uniview NVRs do.'],
         ['The shop has no static IP – how to view remotely?', 'Use a Tailscale-style VPN – no static IP, no port forwarding, and it works behind ISP CGNAT.'],
+      ],
+    },
+  },
+  {
+    id: 'cam-alerts', topic: 'ghi-hinh', icon: 'triangle-alert', date: '2026-12-23', tools: [], related: ['motion-alert', 'playback', 'floor-plan'],
+    vi: {
+      slug: 'canh-bao-nguoi-xe-tu-camera', name: 'Nhận cảnh báo người, xe, vượt hàng rào từ chính camera',
+      title: 'Nhận cảnh báo người, xe, vượt hàng rào ảo từ camera Hikvision, Dahua, ONVIF trên máy tính | tCamKit',
+      desc: 'Camera và đầu ghi đời mới tự phát hiện chuyển động, người, xe, vượt hàng rào. Cách gom các cảnh báo đó về máy tính, đánh dấu trên thanh thời gian và ghi hình theo cảnh báo – không tốn CPU.',
+      h1: 'Nhận cảnh báo người, xe, vượt hàng rào từ chính camera',
+      lead: 'Camera AI ngày nay tự nhận ra người, xe, người đi qua hàng rào ảo. Thay vì để phần mềm trên máy tính phân tích lại hình (nặng máy, hay báo nhầm), hãy nghe thẳng cảnh báo camera đã phát hiện.',
+      secs: [
+        { h: 'Camera tự phát hiện được gì?', ul: [
+          'Chuyển động (motion) – camera nào cũng có.',
+          'Vượt hàng rào ảo (line crossing) và xâm nhập vùng (intrusion) – vẽ đường / vùng trên hình, chỉ báo khi có vật đi qua.',
+          'Phân loại người / xe trên camera AI (Hikvision AcuSense, Dahua SMD Plus…) – lá cây, mưa, đèn xe không gây báo nhầm.',
+          'Che / phá camera, mất tín hiệu, ngõ vào báo động (cảm biến cửa, nút khẩn).'] },
+        { h: 'Bật trên thiết bị trước', ol: [
+          'Vào trang quản trị (trình duyệt) hoặc app của hãng › Sự kiện / Event › bật loại phát hiện cần dùng.',
+          'Vẽ vùng / hàng rào ảo ở đúng chỗ người đi qua (cửa, cổng, lối đi), tránh vùng cây và đường xe.',
+          'Bật lọc mục tiêu Người / Xe nếu camera có.',
+          'Thử đi qua để chắc camera báo đúng, rồi mới cho phần mềm nghe.'] },
+        { h: 'Phần mềm nghe cảnh báo thế nào?', ul: [
+          'Hikvision / Ezviz: luồng sự kiện ISAPI (alertStream) – đầu ghi đẩy từng sự kiện ngay khi xảy ra.',
+          'Dahua / KBVision / Imou: eventManager của CGI – mỗi sự kiện một dòng (VideoMotion, CrossLineDetection…).',
+          'Hãng khác: đăng ký sự kiện ONVIF (PullPoint) – chuẩn chung, camera ONVIF Profile S / T đều có.',
+          'Chỉ đọc: không đổi cấu hình thiết bị, chỉ dùng tài khoản để nghe.'] },
+        { h: 'Dùng cảnh báo vào việc gì?', ul: [
+          'Ô camera nháy để chú ý ngay kênh có chuyện khi đang xem nhiều camera.',
+          'Đánh dấu trên thanh thời gian để xem lại đúng lúc có người / xe – khỏi tua cả ngày.',
+          'Ghi hình và gửi ảnh Telegram theo cảnh báo của camera thay vì tự phân tích hình – máy yếu (Raspberry Pi) cũng gánh được nhiều kênh.'] },
+      ],
+      app: 'tCamKit (từ 0.7) tự nghe cảnh báo của mọi thiết bị trong danh sách: Hikvision ISAPI, Dahua CGI, ONVIF PullPoint. Có cảnh báo, ô kênh nháy viền cam kèm loại (Phát hiện người, Vượt hàng rào ảo…), nút Sự kiện liệt kê và lọc theo loại, tRec có vạch đỏ ở đúng giờ. tCam Gateway thêm --source camera: ghi hình và báo Telegram theo cảnh báo của camera. Sai mật khẩu thì thử lại thưa để không khoá tài khoản.',
+      faq: [
+        ['Camera không có AI thì sao?', 'Vẫn nhận được cảnh báo chuyển động thường. Nếu hay báo nhầm, dùng vùng phát hiện nhỏ lại, giảm độ nhạy, hoặc để tCam Gateway tự phân tích hình (--source scene).'],
+        ['Có phải mở cổng hay dùng cloud của hãng không?', 'Không. Phần mềm kết nối thẳng tới thiết bị trong mạng (hoặc qua VPN) bằng API chính thức – không qua máy chủ cloud.'],
+      ],
+    },
+    en: {
+      slug: 'camera-person-vehicle-alerts', name: 'Get person, vehicle and line-crossing alerts from the camera itself',
+      title: 'Receive person, vehicle and line-crossing alerts from Hikvision, Dahua and ONVIF cameras on a PC | tCamKit',
+      desc: 'Modern cameras and NVRs detect motion, people, vehicles and line crossing themselves. How to collect those alerts on a PC, mark them on the timeline and record on them – at no CPU cost.',
+      h1: 'Get person, vehicle and line-crossing alerts from the camera itself',
+      lead: 'Today’s AI cameras recognise people, vehicles and someone crossing a virtual line. Instead of having PC software re-analyse the video (heavy, often false), listen to the alerts the camera already detected.',
+      secs: [
+        { h: 'What cameras detect on their own', ul: [
+          'Motion – every camera has it.',
+          'Line crossing and intrusion – draw a line / zone on the image, alerts only when something passes.',
+          'Person / vehicle classification on AI cameras (Hikvision AcuSense, Dahua SMD Plus…) – trees, rain and headlights don’t trigger.',
+          'Tamper, video loss, alarm inputs (door sensors, panic buttons).'] },
+        { h: 'Turn it on in the device first', ol: [
+          'Open the web page or vendor app › Event › enable the detection types you need.',
+          'Draw zones / lines where people actually pass (doors, gates, paths), away from trees and roads.',
+          'Enable the Person / Vehicle target filter if the camera has it.',
+          'Walk past to confirm the camera alerts correctly before letting software listen.'] },
+        { h: 'How software listens', ul: [
+          'Hikvision / Ezviz: the ISAPI event stream (alertStream) – the NVR pushes each event as it happens.',
+          'Dahua / KBVision / Imou: the CGI eventManager – one line per event (VideoMotion, CrossLineDetection…).',
+          'Other brands: ONVIF event subscription (PullPoint) – the common standard of ONVIF Profile S / T cameras.',
+          'Read-only: device settings are never changed; the account is only used to listen.'] },
+        { h: 'What alerts are good for', ul: [
+          'The camera tile flashes so you notice the right channel while watching many.',
+          'Marks on the timeline let you play back the exact moment a person / vehicle appeared – no scrubbing through the day.',
+          'Record and send Telegram photos on the camera’s alerts instead of analysing video yourself – even a Raspberry Pi handles many channels.'] },
+      ],
+      app: 'tCamKit (since 0.7) listens to alerts from every device in your list: Hikvision ISAPI, Dahua CGI, ONVIF PullPoint. On an alert the tile flashes orange with the type (Person detected, Line crossing…), the Events button lists and filters them, and tRec shows a red mark at that time. tCam Gateway adds --source camera: record and send Telegram alerts on the camera’s own detections. Wrong passwords are retried slowly so the account isn’t locked.',
+      faq: [
+        ['What if the camera has no AI?', 'You still get ordinary motion alerts. If they are noisy, shrink the detection zone, lower sensitivity, or let tCam Gateway analyse the video itself (--source scene).'],
+        ['Do I need port forwarding or the vendor cloud?', 'No. The software connects straight to the device on your network (or over a VPN) using the official API – no cloud server involved.'],
+      ],
+    },
+  },
+  {
+    id: 'nvr-health', topic: 'ghi-hinh', icon: 'shield-check', date: '2026-12-23', tools: ['tinh-o-cung-camera'], related: ['storage', 'handover', 'playback'],
+    vi: {
+      slug: 'kiem-tra-o-cung-dau-ghi', name: 'Kiểm tra sức khoẻ đầu ghi: ổ cứng, giờ, kênh mất kết nối',
+      title: 'Kiểm tra sức khoẻ đầu ghi camera: ổ cứng lỗi, đầy, giờ lệch, kênh mất kết nối, firmware cũ | tCamKit',
+      desc: 'Đầu ghi hỏng ổ cứng thường chỉ bị phát hiện khi cần xem lại. Cách kiểm tra ổ cứng, giờ thiết bị, kênh mất kết nối và firmware của đầu ghi Hikvision, Dahua định kỳ – chỉ đọc, không đổi cấu hình.',
+      h1: 'Kiểm tra sức khoẻ đầu ghi: ổ cứng, giờ, kênh',
+      lead: 'Câu chuyện hay gặp: có trộm, mở đầu ghi ra mới thấy ổ cứng hỏng từ tháng trước, hoặc giờ lệch nửa ngày nên không tìm ra đoạn cần xem. Vài phút kiểm tra định kỳ tránh được chuyện đó.',
+      secs: [
+        { h: 'Bốn thứ cần kiểm tra', ul: [
+          'Ổ cứng: còn hoạt động không (trạng thái OK / lỗi / chưa định dạng), dung lượng, còn trống bao nhiêu. Đầu ghi không có ổ thì không ghi gì cả.',
+          'Giờ thiết bị: lệch vài phút đã khó tìm đoạn ghi; lệch nhiều giờ thì bản ghi gần như vô dụng làm bằng chứng.',
+          'Kênh đầu ghi: camera nào đang mất kết nối (đứt dây, mất nguồn PoE, đổi IP).',
+          'Firmware: bản quá cũ thường có lỗ hổng bảo mật đã được hãng vá.'] },
+        { h: 'Đọc các thông tin này ở đâu?', ul: [
+          'Trang quản trị của đầu ghi: Lưu trữ / Storage, Hệ thống / System › Thời gian, Thông tin thiết bị.',
+          'Phần mềm đọc qua API chính thức: Hikvision ISAPI, Dahua CGI, hoặc ONVIF (thông tin thiết bị, giờ hệ thống).',
+          'Nên đọc định kỳ (mỗi tuần, hoặc để máy luôn bật tự kiểm tra) thay vì đợi có chuyện.'] },
+        { h: 'Khi phát hiện vấn đề', ol: [
+          'Ổ cứng lỗi: thay ổ (loại chuyên camera như WD Purple, Seagate SkyHawk), định dạng trên đầu ghi.',
+          'Giờ lệch: bật đồng bộ giờ NTP trên đầu ghi và camera, đặt đúng múi giờ.',
+          'Kênh mất kết nối: kiểm tra dây mạng, nguồn PoE, địa chỉ IP của camera.',
+          'Firmware cũ: tải bản mới đúng model từ trang chính thức của hãng, đọc ghi chú trước khi nâng cấp.'] },
+      ],
+      app: 'tCamKit (từ 0.7): nút Sức khoẻ trong tLive (hoặc chuột phải thiết bị › Kiểm tra sức khoẻ…) đọc ổ cứng, giờ lệch so với máy tính, kênh mất kết nối, model, sê-ri, firmware và ngày phát hành – đánh giá Tốt / Cần chú ý / Nguy hiểm. Chỉ đọc: không đổi cấu hình, không đặt lại giờ, không nâng cấp firmware. tCam Gateway tự kiểm tra mỗi 6 giờ và báo vấn đề mới qua Telegram. Dòng lệnh: tCamKit-cli --health all.',
+      faq: [
+        ['Ổ cứng đầy có phải lỗi không?', 'Thường không – đầu ghi ghi đè đoạn cũ nhất khi đầy. Cần chú ý là ổ lỗi, chưa định dạng, hoặc số ngày lưu ít hơn mong muốn.'],
+        ['Camera lẻ (không đầu ghi) có kiểm tra được không?', 'Được phần thông tin thiết bị, firmware và giờ (qua ONVIF). Thẻ nhớ trong camera tuỳ hãng mới đọc được.'],
+      ],
+    },
+    en: {
+      slug: 'check-nvr-hard-drive-health', name: 'Check NVR health: hard drives, clock, offline channels',
+      title: 'Check camera NVR health: failed or full drives, clock drift, offline channels, old firmware | tCamKit',
+      desc: 'A failed NVR drive is usually found only when you need footage. How to check drives, device clock, offline channels and firmware on Hikvision and Dahua NVRs regularly – read-only, no settings changed.',
+      h1: 'Check NVR health: drives, clock, channels',
+      lead: 'A familiar story: after a break-in you open the NVR and the drive died last month, or the clock is half a day off and the clip can’t be found. A few minutes of regular checks prevent that.',
+      secs: [
+        { h: 'Four things to check', ul: [
+          'Hard drives: working or not (OK / error / unformatted), capacity, free space. An NVR without a drive records nothing.',
+          'Device clock: a few minutes off makes clips hard to find; hours off makes footage nearly useless as evidence.',
+          'NVR channels: which cameras are offline (cable, PoE power, changed IP).',
+          'Firmware: very old versions often have security holes the vendor already fixed.'] },
+        { h: 'Where to read this', ul: [
+          'The NVR web page: Storage, System › Time, Device information.',
+          'Software via official APIs: Hikvision ISAPI, Dahua CGI, or ONVIF (device information, system time).',
+          'Check regularly (weekly, or let an always-on box check itself) instead of waiting for trouble.'] },
+        { h: 'When something is wrong', ol: [
+          'Failed drive: replace it (a surveillance drive such as WD Purple or Seagate SkyHawk) and format it in the NVR.',
+          'Clock drift: enable NTP time sync on the NVR and cameras, set the right time zone.',
+          'Offline channel: check the network cable, PoE power and the camera’s IP address.',
+          'Old firmware: download the right model’s update from the vendor’s official site and read the notes before upgrading.'] },
+      ],
+      app: 'tCamKit (since 0.7): the Health button in tLive (or right-click a device › Check health…) reads drives, clock drift vs the PC, offline channels, model, serial, firmware and its release date – rated Good / Warning / Danger. Read-only: no settings changed, no clock set, no firmware upgrade. tCam Gateway checks every 6 hours and sends new problems to Telegram. Command line: tCamKit-cli --health all.',
+      faq: [
+        ['Is a full drive a problem?', 'Usually not – the NVR overwrites the oldest footage when full. Watch for failed or unformatted drives, or fewer days of recording than you expect.'],
+        ['Can single cameras (no NVR) be checked?', 'Device information, firmware and clock, yes (via ONVIF). The camera’s SD card depends on the brand.'],
+      ],
+    },
+  },
+  {
+    id: 'handover', topic: 'an-toan', icon: 'file-text', date: '2026-12-23', tools: ['tinh-o-cung-camera'], related: ['nvr-health', 'security', 'multi-site'],
+    vi: {
+      slug: 'bien-ban-ban-giao-camera', name: 'Biên bản bàn giao hệ thống camera cho khách',
+      title: 'Lập biên bản bàn giao hệ thống camera: danh sách thiết bị, ảnh từng kênh, ổ cứng, số ngày lưu | tCamKit',
+      desc: 'Thợ lắp camera nên bàn giao gì cho khách? Mẫu nội dung biên bản bàn giao: thiết bị, số sê-ri, ảnh từng kênh, ổ cứng, số ngày lưu – và vì sao không ghi mật khẩu vào biên bản.',
+      h1: 'Biên bản bàn giao hệ thống camera',
+      lead: 'Lắp xong mà chỉ đưa khách mật khẩu app là chưa đủ. Một biên bản bàn giao rõ ràng giúp khách biết mình có gì, giúp thợ có bằng chứng hệ thống chạy tốt lúc bàn giao, và dễ bảo hành về sau.',
+      secs: [
+        { h: 'Biên bản nên có', ul: [
+          'Địa điểm, ngày bàn giao, đơn vị lắp đặt.',
+          'Danh sách thiết bị: hãng, model, số sê-ri, firmware, địa chỉ IP trong mạng.',
+          'Từng kênh: tên vị trí (Cổng, Quầy, Kho…) và ảnh chụp góc quay lúc bàn giao.',
+          'Ổ cứng: dung lượng, tình trạng, số ngày lưu ước tính.',
+          'Kết luận tình trạng: tất cả kênh có hình, giờ đúng, ổ cứng tốt.'] },
+        { h: 'Không ghi mật khẩu vào biên bản', ul: [
+          'Biên bản hay được in, chụp, gửi qua chat – mật khẩu trong đó coi như lộ.',
+          'Bàn giao mật khẩu riêng (giấy niêm phong, nhắn trực tiếp chủ nhà) và khuyên khách đổi mật khẩu sau khi nhận.',
+          'Tài khoản quản trị nên do chủ nhà giữ; thợ dùng tài khoản phụ nếu cần bảo trì.'] },
+        { h: 'Ảnh từng kênh để làm gì?', p: ['Ảnh góc quay lúc bàn giao là bằng chứng camera đã lắp đúng vị trí, đủ sáng, không bị che. Về sau camera bị xoay lệch, bị che hay mất hình, so với ảnh này là biết ngay.'] },
+      ],
+      app: 'tCamKit (từ 0.7): nút Sức khoẻ › Báo cáo bàn giao… tự kiểm tra từng thiết bị, chụp ảnh luồng phụ của mọi kênh và tạo trang HTML (in hoặc lưu PDF từ trình duyệt): địa điểm, thiết bị, model, sê-ri, firmware, ổ cứng và số ngày lưu ước tính, kết luận sức khoẻ, ảnh từng kênh – không có tài khoản / mật khẩu. Dòng lệnh: tCamKit-cli --handover ban-giao.html --site "Cửa hàng".',
+      faq: [
+        ['Khách không rành máy tính thì xem biên bản thế nào?', 'Biên bản là trang web một tệp, mở bằng trình duyệt nào cũng được, in ra giấy hoặc lưu PDF gửi qua Zalo / email.'],
+        ['Có lập được cho nhiều địa điểm?', 'Có – lập theo từng địa điểm (cửa hàng, chi nhánh) hoặc gộp tất cả.'],
+      ],
+    },
+    en: {
+      slug: 'cctv-handover-report', name: 'A CCTV handover report for your customer',
+      title: 'Write a CCTV system handover report: device list, a photo of every channel, drives, days of recording | tCamKit',
+      desc: 'What should installers hand over to customers? What a CCTV handover report should contain – devices, serial numbers, a photo per channel, drives, days of recording – and why passwords stay out of it.',
+      h1: 'A CCTV system handover report',
+      lead: 'Handing over just the app password isn’t enough. A clear handover report tells the customer what they own, proves the system worked at handover, and makes warranty work easier later.',
+      secs: [
+        { h: 'What the report should contain', ul: [
+          'Site, handover date, installer.',
+          'Device list: brand, model, serial number, firmware, local IP address.',
+          'Each channel: a location name (Gate, Till, Warehouse…) and a snapshot of the view at handover.',
+          'Drives: capacity, status, estimated days of recording.',
+          'Conclusion: all channels have video, the clock is right, drives are healthy.'] },
+        { h: 'Keep passwords out of the report', ul: [
+          'Reports get printed, photographed and sent over chat – any password in them is as good as leaked.',
+          'Hand passwords over separately (a sealed note, a direct message to the owner) and advise changing them after handover.',
+          'The owner should keep the admin account; installers use a secondary account for maintenance.'] },
+        { h: 'Why a photo of every channel?', p: ['A snapshot of each view at handover proves cameras were mounted in the right place, well lit and unobstructed. If a camera is later turned, covered or loses video, comparing with this photo shows it at once.'] },
+      ],
+      app: 'tCamKit (since 0.7): Health › Handover report… checks every device, takes a sub-stream snapshot of each channel and builds an HTML page (print or save as PDF from the browser): sites, devices, model, serial, firmware, drives and estimated days of recording, health findings, a photo per channel – no usernames / passwords. Command line: tCamKit-cli --handover handover.html --site "Shop".',
+      faq: [
+        ['How does a non-technical customer open it?', 'It is a single-file web page that opens in any browser, prints on paper or saves as PDF to send by email or chat.'],
+        ['Can it cover several sites?', 'Yes – one report per site (shop, branch) or all together.'],
+      ],
+    },
+  },
+  {
+    id: 'sync-playback', topic: 'ghi-hinh', icon: 'layout-grid', date: '2026-12-23', tools: [], related: ['playback', 'cam-alerts', 'record-pc'],
+    vi: {
+      slug: 'xem-lai-nhieu-camera-cung-luc', name: 'Xem lại nhiều camera cùng lúc, cùng một giờ',
+      title: 'Xem lại nhiều camera cùng lúc trên một màn hình, đồng bộ thời gian, xuất video ghép nhiều kênh | tCamKit',
+      desc: 'Lần theo một người đi qua cổng, sân, kho? Cách xem lại 2–9 camera cùng một mốc giờ trên lưới ghép và xuất đoạn ghép thành một video để gửi đi hoặc làm bằng chứng.',
+      h1: 'Xem lại nhiều camera cùng lúc, cùng một giờ',
+      lead: 'Một sự việc thường đi qua nhiều camera: người vào cổng, đi qua sân, vào kho. Xem lại từng camera một rồi dò giờ rất mất công; xem đồng bộ nhiều kênh cùng một giờ thì thấy ngay đường đi.',
+      secs: [
+        { h: 'Khi nào cần xem đồng bộ?', ul: [
+          'Lần theo một người / xe qua nhiều vị trí.',
+          'Đối chiếu hai góc quay cùng một sự việc (trong quầy và ngoài cửa).',
+          'Làm bằng chứng: một video ghép cho thấy cả diễn biến, dễ gửi cho người khác xem.'] },
+        { h: 'Điều kiện để đồng bộ đúng', ul: [
+          'Giờ trên các camera / đầu ghi phải đúng và giống nhau – bật NTP.',
+          'Bản ghi có tên / mốc giờ rõ ràng; phần mềm chọn đúng đoạn của từng camera theo giờ.',
+          'Camera không có bản ghi lúc đó hiện ô đen thay vì làm lệch giờ các ô khác.'] },
+        { h: 'Làm thế nào', ol: [
+          'Mở phần xem lại theo thanh thời gian.',
+          'Chọn các camera cần xem (2–9).',
+          'Bấm vào thời điểm cần xem, phát lưới ghép.',
+          'Muốn lưu: chọn khoảng thời gian, xuất thành một video ghép.'] },
+      ],
+      app: 'tCamKit (từ 0.7), chế độ tRec: Ctrl + bấm tên 2–9 camera bên trái thanh thời gian, bấm thời điểm, bấm Xem đồng bộ – một cửa sổ lưới 2×1 / 2×2 / 3×3 phát mọi camera cùng giờ. Giữ Shift kéo để chọn khoảng rồi bấm Xuất đoạn ghép → tệp ghep_<ngày>_<giờ>.mp4. Vạch đỏ cảnh báo từ camera giúp tìm đúng lúc có người / xe. Dòng lệnh: tCamKit-cli --mosaic "Cổng" "Sân" "Kho" ghep.mp4 --from … --to ….',
+      faq: [
+        ['Xem đồng bộ bản ghi trên đầu ghi được không?', 'Tính năng này dùng bản ghi trên máy tính (tCamKit / tCam Gateway ghi). Bản ghi trên đầu ghi thì tải đoạn về trước, hoặc dùng phần mềm của hãng.'],
+        ['Video ghép có nặng không?', 'Mỗi ô 640×360, cả lưới 1280×720 (lưới 3×3: 1920×1080), mã hoá H.264 – vài phút chỉ vài chục MB.'],
+      ],
+    },
+    en: {
+      slug: 'synced-multi-camera-playback', name: 'Play back several cameras at the same time',
+      title: 'Play back several cameras at once on one screen, time-synced, and export a multi-channel mosaic video | tCamKit',
+      desc: 'Following someone through the gate, yard and warehouse? How to play back 2–9 cameras at the same moment on a mosaic and export the range as one video to share or keep as evidence.',
+      h1: 'Play back several cameras at the same time',
+      lead: 'An incident usually crosses several cameras: in through the gate, across the yard, into the warehouse. Playing each camera back and matching times is slow; synced playback shows the whole path at once.',
+      secs: [
+        { h: 'When synced playback helps', ul: [
+          'Following a person / vehicle across locations.',
+          'Comparing two angles of the same incident (inside the shop and at the door).',
+          'Evidence: one mosaic video shows the whole sequence and is easy to share.'] },
+        { h: 'What it needs', ul: [
+          'Cameras / NVRs with correct, matching clocks – turn on NTP.',
+          'Recordings with clear time stamps; the software picks each camera’s segment by time.',
+          'Cameras with no recording at that moment show a black tile instead of shifting the others.'] },
+        { h: 'How to do it', ol: [
+          'Open timeline playback.',
+          'Select the cameras (2–9).',
+          'Click the moment to watch and play the mosaic.',
+          'To keep it: select a time range and export one mosaic video.'] },
+      ],
+      app: 'tCamKit (since 0.7), tRec mode: Ctrl + click 2–9 camera names left of the timeline, click a time, click Synced playback – one 2×1 / 2×2 / 3×3 mosaic window plays every camera at the same time. Shift + drag to select a range, then Export mosaic clip → ghep_<date>_<time>.mp4. Red camera-alert marks help find the moment a person / vehicle appeared. Command line: tCamKit-cli --mosaic "Gate" "Yard" "Warehouse" mosaic.mp4 --from … --to ….',
+      faq: [
+        ['Does it work with footage stored on the NVR?', 'It uses recordings on the PC (recorded by tCamKit / tCam Gateway). For NVR footage, download the clips first or use the vendor software.'],
+        ['Is the mosaic video large?', 'Each tile is 640×360, the grid 1280×720 (3×3: 1920×1080), H.264 – a few minutes is a few tens of MB.'],
+      ],
+    },
+  },
+  {
+    id: 'floor-plan', topic: 'xem-camera', icon: 'image', date: '2026-12-23', tools: [], related: ['multi-site', 'cam-alerts', 'view-pc'],
+    vi: {
+      slug: 'so-do-mat-bang-camera', name: 'Sơ đồ mặt bằng: đặt camera lên bản vẽ',
+      title: 'Sơ đồ mặt bằng camera: đặt camera lên bản vẽ nhà, xưởng, bấm vào để xem, báo động nháy trên sơ đồ | tCamKit',
+      desc: 'Nhiều camera, khó nhớ kênh nào ở đâu? Đặt camera lên ảnh bản vẽ mặt bằng của từng địa điểm, bấm vào điểm để xem đúng kênh, và thấy ngay vị trí đang có cảnh báo.',
+      h1: 'Sơ đồ mặt bằng: đặt camera lên bản vẽ',
+      lead: 'Với 16, 32 camera, tên kênh "Kênh 7", "Kênh 12" chẳng nói lên gì. Một sơ đồ mặt bằng có vị trí từng camera giúp người trực biết ngay chỗ nào, nhất là khi có báo động.',
+      secs: [
+        { h: 'Ảnh sơ đồ lấy ở đâu?', ul: [
+          'Bản vẽ mặt bằng của toà nhà / xưởng (chụp hoặc xuất PNG).',
+          'Ảnh chụp màn hình bản đồ vệ tinh cho bãi xe, khuôn viên rộng.',
+          'Sơ đồ vẽ tay rồi chụp lại – miễn thể hiện được các khu vực chính.'] },
+        { h: 'Đặt camera hợp lý', ul: [
+          'Mỗi điểm đặt đúng vị trí lắp camera, tên kênh đặt theo khu vực (Cổng, Quầy, Kho…).',
+          'Mỗi địa điểm một sơ đồ riêng (cửa hàng, kho, nhà).',
+          'Nhìn sơ đồ còn thấy được vùng chưa có camera để bổ sung.'] },
+        { h: 'Dùng khi trực', ul: [
+          'Bấm vào điểm trên sơ đồ để mở ngay kênh đó.',
+          'Có cảnh báo (người, xe, vượt hàng rào), điểm trên sơ đồ nháy – biết chỗ nào mà không phải đọc tên kênh.'] },
+      ],
+      app: 'tCamKit (từ 0.7), tLive › Sơ đồ: chọn ảnh sơ đồ cho từng địa điểm, bật Đặt camera, chọn kênh rồi bấm vào ảnh để đặt; kéo để dời, chuột phải để bỏ. Khi xem, bấm điểm để xem kênh trên lưới; điểm nháy cam khi kênh đang có cảnh báo từ camera. Ảnh và vị trí chỉ lưu trên máy của bạn.',
+      faq: [
+        ['Ảnh sơ đồ có bị gửi đi đâu không?', 'Không. Ảnh được chép vào thư mục dữ liệu của app trên máy bạn, không tải lên đâu cả.'],
+        ['Một sơ đồ có cả camera của nhiều đầu ghi được không?', 'Được – chọn bất kỳ kênh nào của mọi thiết bị để đặt lên sơ đồ.'],
+      ],
+    },
+    en: {
+      slug: 'camera-floor-plan-map', name: 'Floor plan: place cameras on a drawing',
+      title: 'Camera floor plan: place cameras on a drawing of your home or plant, click to view, alerts flash on the map | tCamKit',
+      desc: 'Too many cameras to remember which channel is where? Place cameras on a floor plan image of each site, click a point to open that channel, and see at once where an alert is happening.',
+      h1: 'Floor plan: place cameras on a drawing',
+      lead: 'With 16 or 32 cameras, names like “Channel 7” or “Channel 12” mean nothing. A floor plan showing where each camera is lets whoever is on watch know the place instantly – especially during an alarm.',
+      secs: [
+        { h: 'Where to get the plan image', ul: [
+          'The building / plant floor plan (photographed or exported as PNG).',
+          'A satellite map screenshot for car parks and large grounds.',
+          'A hand sketch photographed – as long as it shows the main areas.'] },
+        { h: 'Placing cameras well', ul: [
+          'Put each point where the camera is mounted; name channels after areas (Gate, Till, Warehouse…).',
+          'One plan per site (shop, warehouse, home).',
+          'The plan also shows areas with no coverage yet.'] },
+        { h: 'Using it on watch', ul: [
+          'Click a point on the plan to open that channel.',
+          'On an alert (person, vehicle, line crossing) the point flashes – you know where without reading channel names.'] },
+      ],
+      app: 'tCamKit (since 0.7), tLive › Map: choose a plan image for each site, turn on Place cameras, pick a channel and click the image to place it; drag to move, right-click to remove. When viewing, click a point to show that channel in the grid; points flash orange while that channel has a camera alert. The image and positions stay on your computer.',
+      faq: [
+        ['Is the plan image uploaded anywhere?', 'No. It is copied into the app’s data folder on your computer and never uploaded.'],
+        ['Can one plan hold cameras from several NVRs?', 'Yes – any channel of any device can be placed on the plan.'],
+      ],
+    },
+  },
+  {
+    id: 'ai-assistant', topic: 'xem-camera', icon: 'wand-sparkles', date: '2026-12-23', tools: [], related: ['cam-alerts', 'nvr-health', 'view-pc'],
+    vi: {
+      slug: 'hoi-tro-ly-ai-ve-camera', name: 'Hỏi trợ lý AI về camera của bạn (Claude, Cursor, VS Code)',
+      title: 'Hỏi trợ lý AI về camera: camera nào offline, hôm nay có người ở cổng lúc nào – MCP chỉ đọc, không lộ mật khẩu | tCamKit',
+      desc: 'Kết nối trợ lý AI (Claude, Cursor, VS Code…) với hệ thống camera qua MCP để hỏi bằng lời: camera nào mất kết nối, có cảnh báo gì, ổ cứng còn tốt không – chỉ đọc, không bao giờ trả mật khẩu.',
+      h1: 'Hỏi trợ lý AI về camera của bạn',
+      lead: 'Thay vì mở từng màn hình, hỏi một câu: "Camera nào đang offline?", "Hôm nay có người ở cổng lúc mấy giờ?". MCP (Model Context Protocol) là cách chuẩn để trợ lý AI dùng công cụ trên máy bạn.',
+      secs: [
+        { h: 'MCP là gì?', p: ['MCP là chuẩn mở để trợ lý AI (Claude Desktop, Claude Code, Cursor, VS Code Copilot…) gọi công cụ của phần mềm trên máy bạn. Phần mềm quyết định công cụ nào có và trả về dữ liệu gì – trợ lý AI không tự vào thiết bị được.'] },
+        { h: 'Hỏi được gì?', ul: [
+          '"Liệt kê camera ở cửa hàng" · "Camera nào đang offline?"',
+          '"Hôm nay có cảnh báo người ở cổng lúc nào?" · "Chụp kênh 2 đầu ghi kho cho tôi xem."',
+          '"Ổ cứng đầu ghi còn tốt không, giờ có lệch không?"',
+          '"Ổ 4 TB lưu được bao nhiêu ngày cho 8 camera 4MP H.265?" · "Link RTSP camera Dahua kênh 3?"'] },
+        { h: 'An toàn thế nào?', ul: [
+          'Chỉ đọc: không thêm / sửa / xoá camera, không đổi cấu hình thiết bị.',
+          'Không bao giờ trả tài khoản, mật khẩu hay đường dẫn có mật khẩu – chỉ báo "có mật khẩu".',
+          'Dữ liệu trợ lý nhận được đi tới nhà cung cấp AI bạn dùng theo chính sách của họ – cân nhắc trước khi cho xem ảnh chụp camera.'] },
+      ],
+      app: 'tCamKit (từ 0.6): Cài đặt › Trợ lý AI (MCP) › Thêm vào mọi trợ lý AI có trên máy – tự ghi cấu hình cho Claude Desktop, Claude Code, Cursor, Windsurf, VS Code, Codex… (sao lưu tệp cũ). Máy chủ MCP chỉ đọc gồm danh sách thiết bị, tình trạng trực tuyến, bản ghi, cảnh báo từ camera, sức khoẻ đầu ghi, chụp ảnh, dò camera, tính ổ cứng, link RTSP. Dòng lệnh: tCamKit-cli --mcp-install all.',
+      faq: [
+        ['Có phải mở tCamKit khi hỏi không?', 'Không. Trợ lý AI tự chạy tCamKit-cli --mcp khi cần; chỉ cần đã thêm camera vào tCamKit trên máy đó.'],
+        ['Trợ lý AI có xem được camera liên tục không?', 'Không – chỉ chụp một ảnh khi bạn yêu cầu. Xem trực tiếp vẫn dùng tCamKit.'],
+      ],
+    },
+    en: {
+      slug: 'ask-ai-assistant-about-cameras', name: 'Ask an AI assistant about your cameras (Claude, Cursor, VS Code)',
+      title: 'Ask an AI assistant about your cameras: which are offline, when was someone at the gate – read-only MCP, no passwords | tCamKit',
+      desc: 'Connect AI assistants (Claude, Cursor, VS Code…) to your camera system via MCP and ask in plain words: which cameras are offline, what alerts happened, are the drives OK – read-only, never returns passwords.',
+      h1: 'Ask an AI assistant about your cameras',
+      lead: 'Instead of opening screen after screen, ask: “Which cameras are offline?”, “When was someone at the gate today?”. MCP (Model Context Protocol) is the standard way for AI assistants to use tools on your computer.',
+      secs: [
+        { h: 'What is MCP?', p: ['MCP is an open standard that lets AI assistants (Claude Desktop, Claude Code, Cursor, VS Code Copilot…) call tools of software on your computer. The software decides which tools exist and what data they return – the assistant cannot reach your devices on its own.'] },
+        { h: 'What you can ask', ul: [
+          '“List the cameras at the shop” · “Which cameras are offline?”',
+          '“When was a person detected at the gate today?” · “Show me a snapshot of channel 2 on the warehouse NVR.”',
+          '“Are the NVR drives healthy, is the clock right?”',
+          '“How many days does a 4 TB drive hold for 8 cameras at 4MP H.265?” · “RTSP URL for a Dahua camera, channel 3?”'] },
+        { h: 'How safe is it?', ul: [
+          'Read-only: no cameras added / edited / deleted, no device settings changed.',
+          'Never returns usernames, passwords or URLs with credentials – only “has a password”.',
+          'What the assistant receives goes to your AI provider under its policy – think before sharing camera snapshots.'] },
+      ],
+      app: 'tCamKit (since 0.6): Settings › AI assistants (MCP) › Add to every AI assistant on this computer – writes the config for Claude Desktop, Claude Code, Cursor, Windsurf, VS Code, Codex… (backing up the old file). The read-only MCP server covers devices, online status, recordings, camera alerts, NVR health, snapshots, camera discovery, storage maths and RTSP URLs. Command line: tCamKit-cli --mcp-install all.',
+      faq: [
+        ['Must tCamKit be open when I ask?', 'No. The assistant runs tCamKit-cli --mcp itself; you only need your cameras added in tCamKit on that computer.'],
+        ['Can the assistant watch cameras continuously?', 'No – it only takes a single snapshot when you ask. Live viewing is still tCamKit.'],
+      ],
+    },
+  },
+  {
+    id: 'many-cams', topic: 'xem-camera', icon: 'laptop', date: '2026-12-23', tools: [], related: ['lag', 'view-pc', 'nvr-channels'],
+    vi: {
+      slug: 'xem-nhieu-camera-khong-nang-may', name: 'Xem 16–36 camera trên một máy mà không nặng',
+      title: 'Xem 16, 25, 36 camera trên một máy tính không giật, không nóng máy: luồng phụ, GPU, tạm dừng khi ẩn | tCamKit',
+      desc: 'Xem nhiều camera làm máy nóng, quạt kêu, hình giật? Ba cách giảm tải: lưới dùng luồng phụ và ít hình / giây hơn, giải mã bằng card đồ hoạ, tạm dừng xem khi không nhìn.',
+      h1: 'Xem 16–36 camera trên một máy mà không nặng',
+      lead: 'Mỗi camera là một luồng video phải giải mã liên tục. 16 luồng 4MP có thể làm máy văn phòng quá tải. Cái khó là: lưới càng nhiều ô thì mỗi ô càng nhỏ, không cần hình nét và mượt như xem một camera.',
+      secs: [
+        { h: 'Luồng phụ cho lưới, luồng chính khi phóng to', ul: [
+          'Camera nào cũng có 2 luồng: chính (nét, nặng) và phụ (nhỏ, nhẹ).',
+          'Lưới nhiều ô chỉ cần luồng phụ; bấm phóng to một ô mới chuyển sang luồng chính.',
+          'Ô càng nhỏ càng không cần nhiều hình / giây – 2–5 hình / giây là đủ theo dõi.'] },
+        { h: 'Giải mã bằng card đồ hoạ (GPU)', ul: [
+          'Card đồ hoạ Intel, AMD, NVIDIA đều có khối giải mã H.264 / H.265 riêng – nhẹ CPU hơn nhiều.',
+          'Card không hỗ trợ (hoặc driver lỗi) thì phần mềm nên tự quay về giải mã bằng CPU.'] },
+        { h: 'Không xem thì không giải mã', ul: [
+          'Thu nhỏ cửa sổ hay chuyển sang việc khác thì ngắt luồng xem – ghi hình (nếu có) vẫn chạy riêng.',
+          'Chỉ mở luồng của trang lưới đang hiện, không mở tất cả camera cùng lúc.'] },
+      ],
+      app: 'tCamKit (từ 0.6) tự làm cả ba: lưới dùng luồng phụ và giảm hình / giây theo số ô (4 ô: 5 · 9 ô: 4 · 16 ô: 3 · 25–36 ô: 2), phóng to một ô dùng luồng chính; giải mã bằng GPU khi có (lỗi thì kênh đó tự chuyển sang CPU); thu nhỏ hoặc chuyển chế độ thì tạm ngắt luồng xem, camera đang ghi vẫn ghi. Bật / tắt ở Cài đặt › Chung › Xem trực tiếp.',
+      faq: [
+        ['Máy văn phòng xem được bao nhiêu camera?', 'Với luồng phụ và GPU tích hợp đời mới, 16–25 ô là thoải mái; 36 ô nên có CPU / GPU khá hơn. Ghi hình chép nguyên luồng nên gần như không tốn CPU.'],
+        ['Hình ở lưới mờ hơn trong app hãng?', 'Lưới dùng luồng phụ cho nhẹ. Bấm đúp ô (phóng to) hoặc bật Luồng chính cho riêng ô đó khi cần nét.'],
+      ],
+    },
+    en: {
+      slug: 'view-many-cameras-without-lag', name: 'View 16–36 cameras on one PC without overload',
+      title: 'View 16, 25 or 36 cameras on one PC without stutter or a hot CPU: sub streams, GPU decoding, pause when hidden | tCamKit',
+      desc: 'Many cameras making the PC hot, loud and choppy? Three ways to cut the load: sub streams and fewer frames per second in big grids, GPU decoding, and pausing live view when you aren’t looking.',
+      h1: 'View 16–36 cameras on one PC without overload',
+      lead: 'Every camera is a video stream decoded non-stop. Sixteen 4MP streams can overload an office PC. The trick: the more tiles in the grid, the smaller each tile – it needs neither full resolution nor full frame rate.',
+      secs: [
+        { h: 'Sub stream for the grid, main stream when enlarged', ul: [
+          'Every camera has two streams: main (sharp, heavy) and sub (small, light).',
+          'Big grids only need the sub stream; switch to the main stream when a tile is enlarged.',
+          'Small tiles don’t need many frames per second – 2–5 fps is enough to keep watch.'] },
+        { h: 'Decode on the graphics card (GPU)', ul: [
+          'Intel, AMD and NVIDIA graphics all have dedicated H.264 / H.265 decoders – far lighter on the CPU.',
+          'If the card isn’t supported (or the driver fails), software should fall back to CPU decoding.'] },
+        { h: 'Not watching? Don’t decode', ul: [
+          'Minimising the window or switching tasks should pause live streams – recording (if any) keeps running separately.',
+          'Open only the streams of the grid page on screen, not every camera at once.'] },
+      ],
+      app: 'tCamKit (since 0.6) does all three: grids use sub streams and fewer fps as tiles increase (4 tiles: 5 · 9: 4 · 16: 3 · 25–36: 2), an enlarged tile uses the main stream; GPU decoding when available (a channel falls back to the CPU on failure); minimising or switching mode pauses live view while recording continues. Toggle in Settings › General › Live view.',
+      faq: [
+        ['How many cameras can an office PC show?', 'With sub streams and a recent integrated GPU, 16–25 tiles are comfortable; 36 needs a stronger CPU / GPU. Recording copies streams as-is, so it costs almost no CPU.'],
+        ['Why is the grid less sharp than the vendor app?', 'The grid uses the sub stream to stay light. Double-click (enlarge) a tile or turn on Main stream for that tile when you need detail.'],
       ],
     },
   },
