@@ -3,7 +3,7 @@
 const
   EMB_LANGS = 'en';
 
-  EMB_EN: array[0..1647] of string = (
+  EMB_EN: array[0..1651] of string = (
     '      máy chủ MCP chỉ đọc cho trợ lý AI (Claude, Cursor, VS Code…) – không bao giờ trả mật khẩu camera',
     '      read-only MCP server for AI assistants (Claude, Cursor, VS Code…) – never returns camera passwords',
     '  (portable – cạnh file exe)',
@@ -1168,6 +1168,8 @@ const
     'Build RTSP URLs by brand, check streams (resolution, codec, FPS), calculate recording storage.',
     'Tải',
     'Download',
+    'Tải & cài lại',
+    'Download & reinstall',
     'Tải & cài lại: tải bản mới nhất từ trang phát hành chính thức (kiểm tra SHA-256) và cài đè vào %s – giữ nguyên cấu hình, không cần quyền quản trị. Đóng %s trước khi cài lại.',
     'Download & reinstall: downloads the latest version from the official release page (SHA-256 checked) and installs it over %s – settings are kept, no administrator rights needed. Close %s before reinsta''lling.',
     'Tải & cài tự động',
@@ -1268,6 +1270,8 @@ const
     'View all channels of this site',
     'Xem đồng bộ',
     'Synced playback',
+    'Xem, tìm, ghi hình camera mọi hãng trên một màn hình (ONVIF / RTSP), sức khoẻ camera & đầu ghi.',
+    'View, search and record cameras of any brand on one screen (ONVIF / RTSP), camera & NVR health.',
     'Xuất danh sách',
     'Export list',
     'Xuất đoạn ghép',
