@@ -1296,6 +1296,364 @@ export const ARTICLES = [
       ],
     },
   },
+  {
+    id: 'ntp-time', topic: 'ghi-hinh', icon: 'clock', date: '2026-12-24', tools: [], related: ['nvr-health', 'playback', 'sync-playback'],
+    vi: {
+      slug: 'dong-bo-gio-camera-dau-ghi-ntp', name: 'Đồng bộ giờ camera, đầu ghi (NTP) để bản ghi đúng giờ',
+      title: 'Camera, đầu ghi bị sai giờ: cách đồng bộ giờ tự động bằng NTP, đặt đúng múi giờ Việt Nam | tCamKit',
+      desc: 'Đầu ghi lệch giờ làm bản ghi sai mốc, khó tìm đoạn cần xem và mất giá trị làm bằng chứng. Cách bật đồng bộ giờ NTP, chọn máy chủ giờ, đặt múi giờ GMT+7 và kiểm tra định kỳ.',
+      h1: 'Đồng bộ giờ camera, đầu ghi (NTP)',
+      lead: 'Đồng hồ trong đầu ghi chạy lệch dần theo thời gian, lệch hẳn sau mỗi lần mất điện nếu pin CMOS yếu. Vài phút lệch đã làm việc tìm lại đoạn ghi rối; lệch vài giờ thì bản ghi gần như vô dụng.',
+      secs: [
+        { h: 'Vì sao giờ đúng quan trọng?', ul: [
+          'Tìm đoạn ghi theo giờ: khách báo "khoảng 14h" – đầu ghi lệch 40 phút là tua mãi không thấy.',
+          'Bằng chứng: video có mốc giờ sai dễ bị nghi ngờ khi làm việc với công an, bảo hiểm.',
+          'Nhiều camera phải cùng giờ mới xem lại đồng bộ, lần theo một người qua nhiều góc được.',
+          'Giờ lệch nhiều còn làm đăng nhập ONVIF thất bại (chữ ký có mốc thời gian).'] },
+        { h: 'Bật đồng bộ giờ NTP', ol: [
+          'Trang quản trị đầu ghi › Cấu hình › Hệ thống › Thời gian (Time Settings).',
+          'Múi giờ: GMT+07:00 (Bangkok, Hà Nội, Jakarta).',
+          'Chế độ: NTP, máy chủ pool.ntp.org hoặc time.google.com; chu kỳ 60 phút.',
+          'Đầu ghi thường tự đồng bộ giờ cho camera của nó; camera lẻ thì bật NTP trên từng camera.',
+          'Lưu rồi xem lại đồng hồ trên hình đã khớp với điện thoại chưa.'] },
+        { h: 'Mạng không có Internet thì sao?', ul: [
+          'Dùng một máy trong mạng làm máy chủ giờ (router nhiều hãng có sẵn NTP server, hoặc PC / NAS).',
+          'Tối thiểu: chỉnh tay và kiểm tra định kỳ, nhất là sau khi mất điện.'] },
+      ],
+      app: 'tCamKit (từ 0.7) kiểm tra giờ của đầu ghi / camera so với máy tính trong Sức khoẻ thiết bị (Hikvision ISAPI, Dahua CGI, ONVIF) và báo "Cần chú ý" khi lệch quá 2 phút; tCam Gateway kiểm tra mỗi 6 giờ và báo Telegram. tCamKit chỉ đọc – không tự đặt giờ cho thiết bị; bạn bật NTP trên thiết bị theo hướng dẫn trên.',
+      faq: [
+        ['Đầu ghi mất điện xong lại sai giờ?', 'Pin CMOS trên bo mạch đầu ghi yếu. Bật NTP để đầu ghi tự lấy lại giờ khi có mạng, và thay pin nếu lần nào cũng sai.'],
+        ['Có cần bật giờ mùa hè (DST) không?', 'Việt Nam không dùng giờ mùa hè – để tắt.'],
+      ],
+    },
+    en: {
+      slug: 'sync-camera-nvr-time-ntp', name: 'Sync camera and NVR clocks (NTP) for correct timestamps',
+      title: 'Camera or NVR showing the wrong time: enable automatic NTP time sync and the right time zone | tCamKit',
+      desc: 'A drifting NVR clock stamps footage wrongly, makes clips hard to find and weakens it as evidence. How to enable NTP time sync, pick a time server, set the time zone and check it regularly.',
+      h1: 'Sync camera and NVR clocks (NTP)',
+      lead: 'An NVR clock drifts over time and can jump after every power cut if its CMOS battery is weak. A few minutes off already makes finding clips messy; hours off makes footage nearly useless.',
+      secs: [
+        { h: 'Why the right time matters', ul: [
+          'Finding clips by time: “around 2 pm” – with the NVR 40 minutes off you scrub forever.',
+          'Evidence: footage with wrong timestamps is easy to question with police or insurers.',
+          'Cameras must share the same time to play back in sync and follow someone across angles.',
+          'A large drift also breaks ONVIF logins (the signature includes a timestamp).'] },
+        { h: 'Turn on NTP time sync', ol: [
+          'NVR web page › Configuration › System › Time Settings.',
+          'Time zone: your local zone.',
+          'Mode: NTP, server pool.ntp.org or time.google.com, interval 60 minutes.',
+          'NVRs usually sync their own cameras; standalone cameras need NTP enabled one by one.',
+          'Save and check that the on-screen clock matches your phone.'] },
+        { h: 'No Internet on the network?', ul: [
+          'Use a local machine as the time server (many routers have an NTP server built in, or a PC / NAS).',
+          'At minimum: set the time by hand and check it regularly, especially after power cuts.'] },
+      ],
+      app: 'tCamKit (since 0.7) compares the NVR / camera clock with the PC in Device health (Hikvision ISAPI, Dahua CGI, ONVIF) and flags “Warning” when it is off by more than 2 minutes; tCam Gateway checks every 6 hours and sends a Telegram alert. tCamKit is read-only – it never sets the device clock; enable NTP on the device as above.',
+      faq: [
+        ['The NVR loses the time after every power cut?', 'The CMOS battery on its board is weak. Enable NTP so it resyncs when the network is back, and replace the battery if it keeps happening.'],
+        ['Should daylight saving be on?', 'Only if your country uses daylight saving time; otherwise leave it off.'],
+      ],
+    },
+  },
+  {
+    id: 'hdd-choice', topic: 'ghi-hinh', icon: 'hard-drive', date: '2026-12-24', tools: ['tinh-o-cung-camera'], related: ['storage', 'nvr-health', 'record-pc'],
+    vi: {
+      slug: 'chon-o-cung-cho-dau-ghi-camera', name: 'Chọn ổ cứng cho đầu ghi camera: loại nào, bao nhiêu TB?',
+      title: 'Chọn ổ cứng cho đầu ghi camera: ổ chuyên camera (WD Purple, SkyHawk) hay ổ thường, dung lượng bao nhiêu | tCamKit',
+      desc: 'Ổ cứng chuyên camera khác ổ máy tính ở đâu, nên chọn bao nhiêu TB cho 4, 8, 16 camera, ghi liên tục hay theo chuyển động, và dấu hiệu ổ sắp hỏng cần thay.',
+      h1: 'Chọn ổ cứng cho đầu ghi camera',
+      lead: 'Ổ cứng là thứ hay hỏng nhất trong hệ thống camera, vì phải ghi liên tục 24/7. Chọn đúng loại và đủ dung lượng giúp lưu đủ ngày và bớt cảnh mở ra xem lại thì ổ đã chết.',
+      secs: [
+        { h: 'Ổ chuyên camera khác gì ổ thường?', ul: [
+          'Thiết kế cho ghi liên tục 24/7 nhiều luồng cùng lúc (WD Purple, Seagate SkyHawk, Toshiba S300…).',
+          'Firmware ưu tiên ghi đều, không dừng lại sửa lỗi lâu gây mất khung hình.',
+          'Ổ máy tính thường vẫn chạy được nhưng hay hỏng sớm hơn khi ghi liên tục.',
+          'Tránh ổ SMR giá rẻ cho đầu ghi nhiều kênh – ghi chậm khi đầy.'] },
+        { h: 'Bao nhiêu TB là đủ?', ul: [
+          'Phụ thuộc số camera, độ phân giải, chuẩn nén (H.265 nhẹ hơn H.264 khoảng một nửa), ghi liên tục hay theo chuyển động, và số ngày muốn lưu.',
+          'Tham khảo 2MP H.265 ghi liên tục: khoảng 20 GB / camera / ngày – 4 camera × 30 ngày ≈ 2,4 TB.',
+          'Ghi theo chuyển động giảm còn 30–50 % tuỳ nơi đông hay vắng.',
+          'Dùng công cụ tính dung lượng để ra con số theo đúng cấu hình của bạn.'] },
+        { h: 'Dấu hiệu ổ sắp hỏng', ul: [
+          'Đầu ghi báo lỗi ổ / ổ chưa định dạng / mất ổ sau khi khởi động lại.',
+          'Bản ghi bị đứt quãng dù camera vẫn có hình.',
+          'Ổ kêu lạch cạch, đầu ghi khởi động lâu bất thường.',
+          'Ổ đã chạy liên tục 3–5 năm – nên tính chuyện thay trước khi hỏng.'] },
+      ],
+      app: 'Công cụ Tính ổ cứng camera trên trang này (và tTool trong tCamKit) tính dung lượng theo số camera, độ phân giải, chuẩn nén, giờ ghi mỗi ngày và số ngày lưu, gợi ý cỡ ổ. Sức khoẻ thiết bị trong tCamKit (từ 0.7) đọc ổ cứng của đầu ghi Hikvision / Dahua: dung lượng, còn trống, ổ lỗi / chưa định dạng – báo "Nguy hiểm" để thay kịp; tCam Gateway tự kiểm tra mỗi 6 giờ.',
+      faq: [
+        ['Đầu ghi có nhận ổ dung lượng lớn không?', 'Xem thông số đầu ghi: mỗi khe nhận tối đa bao nhiêu TB (thường 6, 8, 10 hoặc 16 TB). Đầu ghi đời cũ có thể không nhận ổ lớn.'],
+        ['Có cần ổ dự phòng (RAID) không?', 'Với cửa hàng, gia đình thì thường không. Nơi cần chắc chắn có bản ghi (ngân hàng, kho lớn) nên dùng đầu ghi hỗ trợ RAID hoặc ghi song song lên máy thứ hai.'],
+      ],
+    },
+    en: {
+      slug: 'choose-hard-drive-for-nvr', name: 'Choosing a hard drive for your NVR: which type, how many TB?',
+      title: 'Choose a hard drive for a camera NVR: surveillance drives (WD Purple, SkyHawk) or desktop, and how many TB | tCamKit',
+      desc: 'How surveillance drives differ from desktop drives, how many TB for 4, 8 or 16 cameras, continuous vs motion recording, and signs a drive is about to fail.',
+      h1: 'Choosing a hard drive for your NVR',
+      lead: 'The hard drive is what fails most often in a camera system, because it writes 24/7. The right type and enough capacity keep the days you need – and avoid finding a dead drive when you need footage.',
+      secs: [
+        { h: 'Surveillance vs desktop drives', ul: [
+          'Built for 24/7 writing of many streams at once (WD Purple, Seagate SkyHawk, Toshiba S300…).',
+          'Firmware favours steady writing over long error recovery that drops frames.',
+          'Desktop drives work but tend to fail sooner under constant writing.',
+          'Avoid cheap SMR drives in multi-channel NVRs – they slow down when full.'] },
+        { h: 'How many TB is enough?', ul: [
+          'It depends on camera count, resolution, codec (H.265 is about half of H.264), continuous vs motion recording, and days to keep.',
+          'Rule of thumb, 2MP H.265 continuous: about 20 GB per camera per day – 4 cameras × 30 days ≈ 2.4 TB.',
+          'Motion-only recording cuts that to 30–50 % depending on activity.',
+          'Use a storage calculator for figures that match your setup.'] },
+        { h: 'Signs a drive is failing', ul: [
+          'The NVR reports a drive error / unformatted drive / missing drive after reboot.',
+          'Recordings have gaps while cameras still show video.',
+          'Clicking noises, unusually slow NVR start-up.',
+          'The drive has run 3–5 years non-stop – plan a replacement before it dies.'] },
+      ],
+      app: 'The CCTV storage calculator on this site (and tTool in tCamKit) sizes storage by camera count, resolution, codec, hours per day and days to keep, and suggests a drive size. tCamKit’s Device health (since 0.7) reads Hikvision / Dahua NVR drives: capacity, free space, failed / unformatted drives – flagged “Danger” so you replace in time; tCam Gateway checks every 6 hours.',
+      faq: [
+        ['Does my NVR support large drives?', 'Check its specs: maximum TB per bay (often 6, 8, 10 or 16 TB). Old NVRs may not recognise large drives.'],
+        ['Do I need RAID?', 'Homes and shops usually don’t. Where footage must never be lost (banks, big warehouses), use an NVR with RAID or record in parallel on a second machine.'],
+      ],
+    },
+  },
+  {
+    id: 'pi-recorder', topic: 'ghi-hinh', icon: 'video', date: '2026-12-24', tools: ['tinh-o-cung-camera'], related: ['record-pc', 'motion-alert', 'cam-alerts'],
+    vi: {
+      slug: 'raspberry-pi-ghi-hinh-camera', name: 'Biến Raspberry Pi thành máy ghi camera',
+      title: 'Dùng Raspberry Pi 4 / 5 làm máy ghi camera IP: ghi 24/7, cảnh báo Telegram, xem trên điện thoại | tCamKit',
+      desc: 'Raspberry Pi tốn chưa tới 10 W điện có thể ghi camera IP 24/7 thay đầu ghi: cần gì, cài đặt từng bước, ghi theo lịch hoặc theo cảnh báo của camera, xem trên điện thoại qua VPN.',
+      h1: 'Biến Raspberry Pi thành máy ghi camera',
+      lead: 'Không muốn để máy tính bật cả ngày, cũng không muốn mua thêm đầu ghi? Raspberry Pi 4 / 5 với một ổ cứng gắn ngoài ghi được nhiều camera IP, tốn rất ít điện, chạy âm thầm 24/7.',
+      secs: [
+        { h: 'Cần chuẩn bị', ul: [
+          'Raspberry Pi 4 hoặc 5 (từ 4 GB RAM), nguồn chuẩn, tản nhiệt.',
+          'Hệ điều hành 64-bit (Raspberry Pi OS 64-bit hoặc Ubuntu ARM64).',
+          'Ổ cứng gắn ngoài qua USB 3 (SSD hoặc HDD có nguồn riêng) – không ghi lên thẻ nhớ.',
+          'Mạng dây tới router; camera đã xem được bằng RTSP.'] },
+        { h: 'Pi ghi được bao nhiêu camera?', ul: [
+          'Ghi chép nguyên luồng (không nén lại) nên CPU rất nhẹ – giới hạn thường là băng thông mạng và tốc độ ổ.',
+          'Phát hiện chuyển động bằng phần mềm thì tốn CPU hơn; dùng cảnh báo của chính camera (người / xe) thì gần như không tốn.',
+          'Thực tế: 4–8 camera 2–4MP là thoải mái với Pi 4 / 5.'] },
+        { h: 'Các bước', ol: [
+          'Cài ffmpeg: sudo apt install ffmpeg.',
+          'Tải bản dòng lệnh ARM64 của phần mềm ghi, giải nén.',
+          'Thêm camera và chọn kênh cần ghi (ghi liên tục, theo lịch, hay theo chuyển động).',
+          'Đặt thư mục ghi lên ổ gắn ngoài, đặt số ngày giữ bản ghi.',
+          'Cài chạy tự động khi Pi khởi động (dịch vụ systemd).',
+          'Xem từ xa qua VPN (Tailscale) – không mở cổng ra Internet.'] },
+      ],
+      app: 'tCam Gateway (tCamKit-cli-linux-arm64, từ 0.5): tCamKit-cli --gateway channel "Cổng" --record always · --record motion --source camera (ghi theo cảnh báo người / xe của camera, từ 0.7) · --gateway set --keep-days 30 · --gateway web-pass (trang web cho điện thoại ở cổng 8787) · --gateway telegram · --gateway install (systemd). Tự xoá bản ghi cũ, tự kiểm tra sức khoẻ đầu ghi mỗi 6 giờ; bản ghi xem được bằng tRec trên máy tính.',
+      faq: [
+        ['Mất điện Pi có làm hỏng bản ghi không?', 'Bản ghi dạng MP4 phân mảnh 15 phút một tệp – mất điện chỉ mất vài giây cuối, các tệp trước vẫn xem được. Nên dùng bộ lưu điện nhỏ.'],
+        ['Pi 3 hoặc Pi Zero có dùng được không?', 'Bản ARM64 cần hệ điều hành 64-bit; Pi 3 chạy được nhưng chậm và chỉ hợp vài camera. Pi Zero không phù hợp.'],
+      ],
+    },
+    en: {
+      slug: 'raspberry-pi-camera-recorder', name: 'Turn a Raspberry Pi into a camera recorder',
+      title: 'Use a Raspberry Pi 4 / 5 as an IP camera recorder: 24/7 recording, Telegram alerts, phone viewing | tCamKit',
+      desc: 'A Raspberry Pi drawing under 10 W can record IP cameras 24/7 instead of an NVR: what you need, step-by-step setup, scheduled or camera-alert recording, and phone viewing over a VPN.',
+      h1: 'Turn a Raspberry Pi into a camera recorder',
+      lead: 'Don’t want a PC running all day, or another NVR? A Raspberry Pi 4 / 5 with an external drive records several IP cameras, uses very little power and runs silently 24/7.',
+      secs: [
+        { h: 'What you need', ul: [
+          'Raspberry Pi 4 or 5 (4 GB RAM or more), a proper power supply, cooling.',
+          'A 64-bit OS (Raspberry Pi OS 64-bit or Ubuntu ARM64).',
+          'An external USB 3 drive (SSD or powered HDD) – never record to the SD card.',
+          'Wired network to the router; cameras already viewable over RTSP.'] },
+        { h: 'How many cameras can a Pi record?', ul: [
+          'Recording copies streams as-is (no re-encoding), so CPU load is tiny – network and drive speed are the usual limits.',
+          'Software motion detection costs more CPU; using the camera’s own person / vehicle alerts costs almost nothing.',
+          'In practice: 4–8 cameras at 2–4MP are comfortable on a Pi 4 / 5.'] },
+        { h: 'Steps', ol: [
+          'Install ffmpeg: sudo apt install ffmpeg.',
+          'Download the recorder’s ARM64 command-line build and extract it.',
+          'Add cameras and choose channels to record (continuous, scheduled or on motion).',
+          'Point the recordings folder at the external drive and set the days to keep.',
+          'Install it to start at boot (systemd service).',
+          'View remotely over a VPN (Tailscale) – no ports opened to the Internet.'] },
+      ],
+      app: 'tCam Gateway (tCamKit-cli-linux-arm64, since 0.5): tCamKit-cli --gateway channel "Gate" --record always · --record motion --source camera (record on the camera’s person / vehicle alerts, since 0.7) · --gateway set --keep-days 30 · --gateway web-pass (phone web page on port 8787) · --gateway telegram · --gateway install (systemd). Old footage is deleted automatically and NVR health is checked every 6 hours; recordings can be played back with tRec on a PC.',
+      faq: [
+        ['Does a power cut corrupt recordings?', 'Recordings are fragmented MP4, one file per 15 minutes – a cut loses only the last seconds and earlier files stay playable. A small UPS is still a good idea.'],
+        ['Can a Pi 3 or Pi Zero be used?', 'The ARM64 build needs a 64-bit OS; a Pi 3 works but is slow and suits only a few cameras. A Pi Zero is not suitable.'],
+      ],
+    },
+  },
+  {
+    id: 'tailscale', topic: 'an-toan', icon: 'globe', date: '2026-12-24', tools: [], related: ['remote', 'multi-site', 'security'],
+    vi: {
+      slug: 'xem-camera-tu-xa-tailscale', name: 'Xem camera từ xa bằng Tailscale: từng bước, không mở cổng',
+      title: 'Xem camera từ xa qua Tailscale (VPN miễn phí) từng bước: không mở cổng, không cần IP tĩnh, an toàn | tCamKit',
+      desc: 'Hướng dẫn từng bước xem camera ở nhà, cửa hàng từ xa bằng Tailscale: cài trên một máy luôn bật, bật subnet router, thêm địa chỉ VPN cho camera – không mở cổng, không cần IP tĩnh.',
+      h1: 'Xem camera từ xa bằng Tailscale',
+      lead: 'Mở cổng camera ra Internet là cách nhanh nhất để bị dò mật khẩu. Tailscale tạo mạng riêng giữa điện thoại / laptop của bạn với máy ở nhà, giống như đang ở nhà – miễn phí cho cá nhân, cài trong vài phút.',
+      secs: [
+        { h: 'Tailscale hoạt động thế nào?', ul: [
+          'Mỗi thiết bị cài Tailscale được một địa chỉ 100.x.y.z trong mạng riêng của bạn, mã hoá đầu cuối.',
+          'Không cần IP tĩnh, không mở cổng; chạy được cả khi nhà mạng dùng CGNAT.',
+          'Camera không cần cài gì: một máy trong nhà làm "cổng" (subnet router) chuyển tiếp vào mạng nội bộ.'] },
+        { h: 'Cài đặt từng bước', ol: [
+          'Tạo tài khoản Tailscale, cài trên máy luôn bật ở nhà (PC, mini PC, Raspberry Pi, NAS hoặc router hỗ trợ).',
+          'Trên máy đó bật subnet router cho dải mạng camera, VD: tailscale up --advertise-routes=192.168.1.0/24.',
+          'Vào trang quản trị Tailscale › Machines › duyệt route vừa quảng bá.',
+          'Cài Tailscale trên điện thoại / laptop, đăng nhập cùng tài khoản.',
+          'Từ xa, mở camera bằng chính IP nội bộ (192.168.1.64…) như đang ở nhà.'] },
+        { h: 'Lưu ý', ul: [
+          'Bật xác thực hai lớp cho tài khoản Tailscale – ai vào được tài khoản là vào được mạng nhà.',
+          'Hai địa điểm dùng trùng dải 192.168.1.x thì đổi dải ở một nơi, hoặc cài Tailscale trên máy có địa chỉ riêng ở mỗi nơi.',
+          'Băng thông phụ thuộc mạng ở nhà: xem từ xa nên dùng luồng phụ.'] },
+      ],
+      app: 'tCamKit lưu nhiều địa chỉ cho mỗi thiết bị: địa chỉ chính (LAN) và địa chỉ dự phòng (IP Tailscale 100.x hoặc DDNS – trong hộp thoại Sửa, hoặc --alt khi thêm bằng dòng lệnh). Ở nhà dùng LAN, ra ngoài tự chuyển sang VPN; mỗi ô hiện đường đang dùng (LAN / VPN / WAN). tCam Gateway cài cùng máy với Tailscale thì trang web cho điện thoại xem được từ xa qua địa chỉ 100.x mà không mở cổng.',
+      faq: [
+        ['Tailscale có miễn phí không?', 'Gói cá nhân miễn phí cho số thiết bị đủ dùng ở nhà / cửa hàng nhỏ. Doanh nghiệp nhiều người dùng xem bảng giá của Tailscale.'],
+        ['Có giải pháp tự host thay Tailscale?', 'Có: WireGuard tự dựng (cần mở một cổng UDP), hoặc Headscale. Tailscale dễ nhất cho người không chuyên.'],
+      ],
+    },
+    en: {
+      slug: 'remote-camera-viewing-tailscale', name: 'View cameras remotely with Tailscale: step by step, no port forwarding',
+      title: 'View cameras remotely with Tailscale (free VPN) step by step: no port forwarding, no static IP, safe | tCamKit',
+      desc: 'Step-by-step guide to viewing home or shop cameras remotely with Tailscale: install on an always-on machine, enable a subnet router, add a VPN address for cameras – no ports, no static IP.',
+      h1: 'View cameras remotely with Tailscale',
+      lead: 'Exposing camera ports to the Internet is the quickest way to get passwords brute-forced. Tailscale builds a private network between your phone / laptop and a machine at home, as if you were home – free for personal use, set up in minutes.',
+      secs: [
+        { h: 'How Tailscale works', ul: [
+          'Every device running Tailscale gets a 100.x.y.z address on your private network, end-to-end encrypted.',
+          'No static IP, no port forwarding; works even behind ISP CGNAT.',
+          'Cameras need nothing installed: one machine at home acts as a subnet router into the local network.'] },
+        { h: 'Step-by-step setup', ol: [
+          'Create a Tailscale account and install it on an always-on machine at home (PC, mini PC, Raspberry Pi, NAS or supported router).',
+          'On that machine, advertise the camera subnet, e.g. tailscale up --advertise-routes=192.168.1.0/24.',
+          'In the Tailscale admin console › Machines › approve the advertised route.',
+          'Install Tailscale on your phone / laptop and sign in with the same account.',
+          'From anywhere, open cameras by their local IP (192.168.1.64…) as if at home.'] },
+        { h: 'Notes', ul: [
+          'Enable two-factor authentication on the Tailscale account – whoever gets in reaches your home network.',
+          'If two sites use the same 192.168.1.x range, change one, or install Tailscale on a machine with its own address at each site.',
+          'Bandwidth depends on the home connection: use sub streams when viewing remotely.'] },
+      ],
+      app: 'tCamKit stores several addresses per device: the main (LAN) address and backups (a Tailscale 100.x IP or DDNS – in the Edit dialog, or --alt when adding from the command line). At home it uses the LAN, away it switches to the VPN automatically; each tile shows the path in use (LAN / VPN / WAN). Run tCam Gateway on the same machine as Tailscale and its phone web page is reachable remotely over the 100.x address without opening ports.',
+      faq: [
+        ['Is Tailscale free?', 'The personal plan is free for as many devices as a home / small shop needs. Businesses with many users should check Tailscale’s pricing.'],
+        ['A self-hosted alternative?', 'Yes: your own WireGuard (needs one UDP port open) or Headscale. Tailscale is the easiest for non-specialists.'],
+      ],
+    },
+  },
+  {
+    id: 'stream-settings', topic: 'ket-noi', icon: 'film', date: '2026-12-24', tools: ['tinh-o-cung-camera', 'tao-link-rtsp'], related: ['many-cams', 'storage', 'lag'],
+    vi: {
+      slug: 'luong-chinh-luong-phu-h265-bitrate', name: 'Luồng chính, luồng phụ, H.264 / H.265, bitrate: cài thế nào cho hợp lý?',
+      title: 'Cài đặt camera: luồng chính, luồng phụ, H.264 hay H.265, bitrate, FPS bao nhiêu là hợp lý | tCamKit',
+      desc: 'Giải thích luồng chính và luồng phụ của camera, chọn H.264 hay H.265, độ phân giải, số hình / giây và bitrate sao cho hình rõ, ổ cứng lưu lâu và xem nhiều camera không giật.',
+      h1: 'Luồng chính, luồng phụ, H.264 / H.265, bitrate',
+      lead: 'Trang cấu hình video của camera có cả chục ô số. Để mặc định thường không tối ưu: hình nét mà ổ đầy nhanh, hoặc xem từ xa giật. Vài thông số dưới đây quyết định gần hết chất lượng và dung lượng.',
+      secs: [
+        { h: 'Luồng chính và luồng phụ', ul: [
+          'Luồng chính (main stream): độ phân giải đầy đủ – dùng để ghi và xem phóng to.',
+          'Luồng phụ (sub stream): nhỏ (VGA – 720p), nhẹ – dùng cho lưới nhiều ô, xem trên điện thoại, xem từ xa.',
+          'Đặt luồng phụ khoảng 640×360 – 1280×720, 10–15 hình / giây, 256–1024 kbps là hợp lý.'] },
+        { h: 'H.264 hay H.265?', ul: [
+          'H.265 nén tốt hơn khoảng một nửa với cùng chất lượng – ổ lưu được gấp đôi ngày.',
+          'H.264 tương thích rộng hơn với phần mềm / trình duyệt cũ.',
+          'Các chế độ "+" (H.264+, H.265+, Smart Codec) giảm thêm dung lượng khi cảnh ít thay đổi; có thể làm mờ chi tiết khi có chuyển động nhanh.'] },
+        { h: 'Độ phân giải, FPS, bitrate', ul: [
+          'FPS: 15 hình / giây là đủ cho giám sát; 25 cho chỗ cần thấy chuyển động nhanh (biển số, quầy thu ngân).',
+          'Bitrate: chọn VBR (thay đổi) với mức trần; 2MP H.265 ~1–2 Mbps, 4MP ~2–4 Mbps, 8MP ~4–8 Mbps.',
+          'I-frame interval (GOP) bằng khoảng 1–2 lần FPS – tua và xuất đoạn chính xác hơn.',
+          'Tăng độ phân giải mà không tăng bitrate thì hình chỉ to hơn chứ không nét hơn.'] },
+      ],
+      app: 'tCamKit hiện thông tin luồng gốc ngay trên mỗi ô (chuẩn nén, độ phân giải, FPS, luồng chính / phụ, đường kết nối) và trong menu ô › Thông tin luồng. Lưới nhiều ô tự dùng luồng phụ, phóng to dùng luồng chính. Công cụ Tính ổ cứng camera ước tính bitrate theo độ phân giải / chuẩn nén / FPS và số ngày lưu; Tạo link RTSP cho ra đường dẫn luồng chính / phụ theo hãng.',
+      faq: [
+        ['Luồng phụ có được ghi không?', 'Thường không – đầu ghi và phần mềm ghi luồng chính. Một số đầu ghi cho ghi luồng phụ để tiết kiệm ổ (hình kém).'],
+        ['Đổi H.265 xong phần mềm không xem được?', 'Phần mềm / máy cũ có thể chưa giải mã H.265. Dùng phần mềm có ffmpeg đời mới, hoặc để luồng phụ ở H.264 cho thiết bị yếu.'],
+      ],
+    },
+    en: {
+      slug: 'main-sub-stream-h265-bitrate-settings', name: 'Main stream, sub stream, H.264 / H.265, bitrate: sensible settings',
+      title: 'Camera settings: main vs sub stream, H.264 or H.265, bitrate and FPS that make sense | tCamKit',
+      desc: 'Main and sub streams explained, choosing H.264 or H.265, resolution, frames per second and bitrate so images stay clear, drives last longer and many cameras play smoothly.',
+      h1: 'Main stream, sub stream, H.264 / H.265, bitrate',
+      lead: 'A camera’s video settings page has a dozen numbers. Defaults are rarely ideal: sharp video that fills drives fast, or choppy remote viewing. A few settings decide nearly all of quality and storage.',
+      secs: [
+        { h: 'Main and sub streams', ul: [
+          'Main stream: full resolution – for recording and enlarged viewing.',
+          'Sub stream: small (VGA – 720p) and light – for big grids, phones and remote viewing.',
+          'A sub stream around 640×360 – 1280×720, 10–15 fps, 256–1024 kbps is sensible.'] },
+        { h: 'H.264 or H.265?', ul: [
+          'H.265 compresses about twice as well at the same quality – twice the days on the same drive.',
+          'H.264 is more widely compatible with older software / browsers.',
+          '“+” modes (H.264+, H.265+, Smart Codec) save more when scenes are static; they can blur detail during fast motion.'] },
+        { h: 'Resolution, FPS, bitrate', ul: [
+          'FPS: 15 is enough for surveillance; 25 where fast motion matters (number plates, tills).',
+          'Bitrate: VBR with a ceiling; 2MP H.265 ~1–2 Mbps, 4MP ~2–4 Mbps, 8MP ~4–8 Mbps.',
+          'I-frame interval (GOP) about 1–2× the FPS – more precise seeking and clip export.',
+          'Raising resolution without raising bitrate makes images bigger, not sharper.'] },
+      ],
+      app: 'tCamKit shows the source stream info right on each tile (codec, resolution, FPS, main / sub, connection path) and in tile menu › Stream info. Big grids use sub streams automatically, enlarged tiles the main stream. The CCTV storage calculator estimates bitrate from resolution / codec / FPS and the days you keep; the RTSP URL generator gives main / sub stream URLs by brand.',
+      faq: [
+        ['Is the sub stream recorded?', 'Usually not – NVRs and recording software record the main stream. Some NVRs can record the sub stream to save space (lower quality).'],
+        ['After switching to H.265 the software shows nothing?', 'Older software / PCs may not decode H.265. Use software with a recent ffmpeg, or keep the sub stream on H.264 for weak devices.'],
+      ],
+    },
+  },
+  {
+    id: 'viewer-account', topic: 'an-toan', icon: 'lock-keyhole', date: '2026-12-24', tools: [], related: ['security', 'handover', 'remote'],
+    vi: {
+      slug: 'tao-tai-khoan-chi-xem-camera', name: 'Tạo tài khoản chỉ xem cho camera, đầu ghi',
+      title: 'Tạo tài khoản phụ chỉ xem trên camera, đầu ghi Hikvision, Dahua: không dùng chung mật khẩu admin | tCamKit',
+      desc: 'Đừng đưa mật khẩu admin cho mọi người và mọi phần mềm. Cách tạo tài khoản phụ chỉ có quyền xem trên đầu ghi, phân quyền theo kênh, và quyền nào cần thêm cho cảnh báo, xem lại.',
+      h1: 'Tạo tài khoản chỉ xem cho camera, đầu ghi',
+      lead: 'Cả nhà, nhân viên, thợ bảo trì và mọi phần mềm đều dùng chung tài khoản admin là chuyện rất hay gặp. Lộ một chỗ là mất quyền cả hệ thống – ai cũng đổi được mật khẩu, xoá bản ghi, tắt camera.',
+      secs: [
+        { h: 'Vì sao nên có tài khoản phụ?', ul: [
+          'Tài khoản admin có toàn quyền: đổi cấu hình, xoá ổ, nâng cấp firmware.',
+          'Người chỉ cần xem không nên có quyền đó – lỡ tay hoặc bị lộ cũng không phá được hệ thống.',
+          'Nhân viên nghỉ việc chỉ cần xoá tài khoản của họ, không phải đổi mật khẩu cho cả nhà.'] },
+        { h: 'Tạo tài khoản phụ', ol: [
+          'Trang quản trị đầu ghi › Cấu hình › Hệ thống › Quản lý người dùng (User Management) › Thêm.',
+          'Loại người dùng: Operator / User (không chọn Administrator).',
+          'Chỉ tích quyền cần thiết: Xem trực tiếp (Live View), có thể thêm Xem lại (Playback); bỏ Cấu hình, Định dạng ổ, Nâng cấp, Tắt máy.',
+          'Giới hạn theo kênh nếu cần (VD nhân viên chỉ xem quầy, không xem phòng riêng).',
+          'Đặt mật khẩu mạnh riêng cho tài khoản này.'] },
+        { h: 'Phần mềm cần quyền gì?', ul: [
+          'Xem trực tiếp qua RTSP: quyền Xem trực tiếp (Live View).',
+          'Xem lại / tải đoạn ghi từ đầu ghi: thêm quyền Xem lại (Playback).',
+          'Nhận cảnh báo và đọc thông tin ổ cứng, giờ: tuỳ hãng cần thêm quyền nhận thông báo / xem trạng thái – nếu phần mềm báo thiếu quyền thì thêm đúng quyền đó, không cần quyền admin.'] },
+      ],
+      app: 'tCamKit dùng được tài khoản phụ cho mọi việc chỉ đọc: xem trực tiếp, xem lại, nhận cảnh báo, kiểm tra sức khoẻ – không bao giờ đổi cấu hình thiết bị. Mật khẩu được mã hóa trên máy, không hiện lại ở bất cứ đâu; sai mật khẩu thì app thử lại thưa để không khoá tài khoản. Biên bản bàn giao (Sức khoẻ › Báo cáo bàn giao) không chứa tài khoản / mật khẩu.',
+      faq: [
+        ['Thợ lắp đặt có nên giữ tài khoản admin?', 'Admin nên thuộc về chủ nhà. Thợ dùng một tài khoản riêng (có thể tạm cấp quyền cao khi bảo trì rồi hạ lại).'],
+        ['App của hãng trên điện thoại có dùng được tài khoản phụ?', 'Được – thêm thiết bị trong app bằng tài khoản phụ; quyền trong app theo quyền của tài khoản đó.'],
+      ],
+    },
+    en: {
+      slug: 'create-view-only-camera-account', name: 'Create a view-only account on cameras and NVRs',
+      title: 'Create a view-only user on Hikvision and Dahua cameras / NVRs: stop sharing the admin password | tCamKit',
+      desc: 'Don’t hand the admin password to everyone and every app. How to create a secondary view-only user on an NVR, restrict it per channel, and which extra rights alerts and playback need.',
+      h1: 'Create a view-only account on cameras and NVRs',
+      lead: 'The whole family, staff, the installer and every app sharing the admin account is very common. One leak and the whole system is gone – anyone can change passwords, wipe recordings or turn cameras off.',
+      secs: [
+        { h: 'Why a secondary account?', ul: [
+          'Admin has full control: configuration, formatting drives, firmware upgrades.',
+          'People who only need to watch shouldn’t have that – mistakes or leaks then can’t break the system.',
+          'When someone leaves, delete their account instead of changing the password for everyone.'] },
+        { h: 'Create the secondary account', ol: [
+          'NVR web page › Configuration › System › User Management › Add.',
+          'User type: Operator / User (not Administrator).',
+          'Tick only what’s needed: Live View, maybe Playback; untick Configuration, Format, Upgrade, Shutdown.',
+          'Restrict channels if needed (e.g. staff see the till, not private rooms).',
+          'Give this account its own strong password.'] },
+        { h: 'What software needs', ul: [
+          'Live viewing over RTSP: the Live View right.',
+          'Playback / downloading NVR clips: add Playback.',
+          'Alerts and reading drive / clock status: depending on the brand, add the notification / status right – if the software reports missing permission, add exactly that, no admin needed.'] },
+      ],
+      app: 'tCamKit works with a secondary account for everything read-only: live view, playback, alerts, health checks – it never changes device settings. Passwords are encrypted on the PC and never shown again; wrong passwords are retried slowly so the account isn’t locked. The handover report (Health › Handover report) contains no usernames / passwords.',
+      faq: [
+        ['Should the installer keep the admin account?', 'Admin should belong to the owner. The installer uses a separate account (temporarily raised for maintenance, then lowered).'],
+        ['Does the vendor phone app work with a secondary account?', 'Yes – add the device in the app with the secondary account; the app follows that account’s rights.'],
+      ],
+    },
+  },
 ];
 
 /** đường dẫn trang tổng hợp (không có a) hoặc một bài – giống tFolderAudit: /bai-viet/<slug vi> · /en/guides/<slug en> */
