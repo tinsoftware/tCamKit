@@ -3,7 +3,7 @@
 const
   EMB_LANGS = 'en';
 
-  EMB_EN: array[0..1769] of string = (
+  EMB_EN: array[0..1771] of string = (
     '      máy chủ MCP chỉ đọc cho trợ lý AI (Claude, Cursor, VS Code…) – không bao giờ trả mật khẩu camera',
     '      read-only MCP server for AI assistants (Claude, Cursor, VS Code…) – never returns camera passwords',
     '  (portable – cạnh file exe)',
@@ -1345,6 +1345,8 @@ const
     'View all channels of this site',
     'Xem đồng bộ',
     'Synced playback',
+    'Xem, tìm, ghi hình camera mọi hãng trên một màn hình (ONVIF / RTSP), sức khoẻ camera & đầu ghi.',
+    'View, search and record cameras of any brand on one screen (ONVIF / RTSP), camera & NVR health.',
     'Xoá bố cục',
     'Delete layout',
     'Xuất CSV',
