@@ -126,6 +126,12 @@ function StreamUrl(const C: TCamera; Main: Boolean): string;
 function BuildUrl(const Brand, Host: string; Port: Integer; const User, Pass: string; Ch: Integer; Main: Boolean): string;
 { ẩn mật khẩu trong đường dẫn: rtsp://admin:***@… }
 function MaskUrl(const Url: string): string;
+{ che MỌI tài khoản / mật khẩu trong một đoạn chữ bất kỳ (đầu ra ffmpeg / ffprobe / curl): mỗi "scheme://user:pass@" và "password=…" }
+function ScrubSecrets(const S: string): string;
+{ bỏ tài khoản / mật khẩu gõ thẳng trong đường dẫn: trả đường dẫn sạch, User / Pass = phần đã tách ('' nếu không có) }
+function StripUrlAuth(const Url: string; out User, Pass: string): string;
+{ chuyển tài khoản trong Url / UrlSub sang trường User / Pass (mật khẩu chỉ lưu mã hóa, không nằm trong đường dẫn) }
+procedure MoveUrlAuth(var C: TCamera);
 { tách đường dẫn → host, cổng, tài khoản (dùng khi dán URL) }
 function SplitUrl(const Url: string; out Scheme, User, Pass, Host: string; out Port: Integer; out Path: string): Boolean;
 { ghép tài khoản vào đường dẫn chưa có (ONVIF trả về URL không kèm tài khoản) }
@@ -401,6 +407,127 @@ begin
   c := Pos(':', hp);
   if (c > 0) and (c < at) then
     Result := Copy(Result, 1, p + 2 + c) + '***' + Copy(Result, p + 2 + at, MaxInt);
+end;
+
+function PctDecode(const S: string): string;
+var
+  i: Integer;
+begin
+  Result := '';
+  i := 1;
+  while i <= Length(S) do
+    if (S[i] = '%') and (i + 2 <= Length(S)) and (StrToIntDef('$' + Copy(S, i + 1, 2), -1) >= 0) then
+    begin
+      Result := Result + Chr(StrToInt('$' + Copy(S, i + 1, 2)));
+      Inc(i, 3);
+    end
+    else
+    begin
+      Result := Result + S[i];
+      Inc(i);
+    end;
+end;
+
+function StripUrlAuth(const Url: string; out User, Pass: string): string;
+var
+  sch, h, path: string;
+  port: Integer;
+begin
+  User := '';
+  Pass := '';
+  Result := Url;
+  if (Pos('@', Url) = 0) or not SplitUrl(Url, sch, User, Pass, h, port, path) or (User = '') then
+  begin
+    User := '';
+    Pass := '';
+    Exit;
+  end;
+  Result := sch + '://' + h + IfThen(port > 0, ':' + IntToStr(port), '') + path;
+  // WithAuth mã hoá %xx khi ghép lại → lưu dạng gốc
+  User := PctDecode(User);
+  Pass := PctDecode(Pass);
+end;
+
+procedure MoveUrlAuth(var C: TCamera);
+var
+  u, p: string;
+begin
+  C.Url := StripUrlAuth(C.Url, u, p);
+  if u <> '' then
+  begin
+    C.User := u;
+    if p <> '' then
+      C.Pass := p;
+  end;
+  C.UrlSub := StripUrlAuth(C.UrlSub, u, p);
+  if u <> '' then
+  begin
+    if C.User = '' then
+      C.User := u;
+    if (p <> '') and (C.Pass = '') then
+      C.Pass := p;
+  end;
+end;
+
+function ScrubSecrets(const S: string): string;
+const
+  STOPS = [' ', #9, #10, #13, '"', '''', '<', '>', '/', '?', '#'];
+var
+  i, j, k, at, c: Integer;
+  low: string;
+begin
+  Result := S;
+  // "scheme://user:pass@host" ở bất kỳ đâu trong chữ
+  i := Pos('://', Result);
+  while i > 0 do
+  begin
+    j := i + 3;
+    at := 0;
+    c := 0;
+    k := j;
+    while (k <= Length(Result)) and not (Result[k] in STOPS) do
+    begin
+      if Result[k] = '@' then
+        at := k
+      else if (Result[k] = ':') and (c = 0) and (at = 0) then
+        c := k;
+      Inc(k);
+    end;
+    if (at > 0) and (c > 0) and (c < at) then
+    begin
+      Result := Copy(Result, 1, c) + '***' + Copy(Result, at, MaxInt);
+      j := c + 4;
+    end;
+    i := PosEx('://', Result, j);
+  end;
+  // password=… / pass=… (đường dẫn kiểu XMeye, tham số truy vấn)
+  low := LowerCase(Result);
+  for k in [0, 1] do
+  begin
+    if k = 0 then
+      i := Pos('password=', low)
+    else
+      i := Pos('pass=', low);
+    while i > 0 do
+    begin
+      if k = 0 then
+        j := i + 9
+      else
+        j := i + 5;
+      c := j;
+      while (c <= Length(Result)) and not (Result[c] in ['&', ' ', #9, #10, #13, '"', '''', '<', '>']) do
+        Inc(c);
+      if Copy(Result, j, c - j) <> '***' then
+      begin
+        Result := Copy(Result, 1, j - 1) + '***' + Copy(Result, c, MaxInt);
+        low := LowerCase(Result);
+      end;
+      if k = 0 then
+        i := PosEx('password=', low, j + 3)
+      else
+        i := PosEx('pass=', low, j + 3);
+    end;
+  end;
 end;
 
 function StreamUrl(const C: TCamera; Main: Boolean): string;
@@ -855,6 +982,7 @@ begin
     end;
   if Result.Name = '' then
     Result.Name := IfThen(Result.Host <> '', Result.Host, 'Camera');
+  MoveUrlAuth(Result);
 end;
 
 function CamToJson(const C: TCamera; WithPass: Boolean): TJSONObject;

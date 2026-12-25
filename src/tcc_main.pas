@@ -1010,6 +1010,8 @@ begin
   // TCC_DLG=settings:N mở Cài đặt ở trang N (0 Chung · 1 Công cụ · 2 Ứng dụng liên kết · 3 Trợ lý AI · 4 Bản quyền)
   if StartsStr('settings:', GetEnvironmentVariable('TCC_DLG')) then   {noi18n}
     ShowSettings(Self, StrToIntDef(Copy(GetEnvironmentVariable('TCC_DLG'), 10, 2), 0), @CheckClick, @RelaunchApp);
+  if GetEnvironmentVariable('TCC_DLG') = 'about' then
+    AboutClick(nil);
   if GetEnvironmentVariable('TCC_DLG') = 'map' then
   begin
     OpenMode(mdLive, '');

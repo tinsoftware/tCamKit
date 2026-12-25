@@ -123,6 +123,7 @@ footer{margin-top:48px;padding-top:14px;border-top:1px solid var(--line);color:v
 <li><strong>Detect channels</strong> reads the channel count and <strong>channel names</strong> straight from the NVR (Hikvision ISAPI, Dahua CGI, ONVIF); otherwise each channel is tried.</li>
 <li><strong>Password-protected backup</strong> (Export list › <em>.tccbak</em>): move the list (with camera passwords) to another computer – the file is encrypted with ChaCha20-Poly1305 using your password; on the new computer: Import list › pick the file › enter the password. A forgotten backup password cannot be recovered.</li>
 <li><strong>Power-loss-safe recording</strong>: fragmented MP4 – a sudden power cut loses only the last seconds, the file still plays.</li>
+<li><strong>Self-resuming recording</strong>: network drop / camera reboot → the tile shows an orange <strong>REC</strong> (hollow dot), the app resumes into a new file after 5 – 60 seconds and says so in the status line.</li>
 </ul>
 <p><strong>Overview (since 0.3):</strong> the <strong>Overview</strong> button – number of sites, devices and channels; <strong>devices online</strong> (the app tries to open a connection to each device, main address then backups – no login); channels recording; free space on the recording drive; recent errors of the tiles being viewed.</p>
 <ul>

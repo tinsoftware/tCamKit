@@ -444,14 +444,10 @@ begin
       sl.Add('url = "https://api.telegram.org/bot' + Token + '/sendPhoto"')
     else
       sl.Add('url = "https://api.telegram.org/bot' + Token + '/sendMessage"');
-    sl.WriteBOM := False;
-    sl.SaveToFile(cfg);
+    WritePrivateFile(cfg, sl.Text);   // quyền 600 ngay khi tạo, không có lúc người khác đọc được
   finally
     sl.Free;
   end;
-  {$IFDEF UNIX}
-  FpChmod(cfg, &600);
-  {$ENDIF}
   try
     if PhotoFile <> '' then
       args := ['-sS', '--max-time', '30', '-K', cfg, '--form-string', 'chat_id=' + Chat, '--form-string', 'caption=' + Text,

@@ -1076,6 +1076,10 @@ type
     procedure LinkClick(Sender: TObject);
     procedure MailClick(Sender: TObject);
     procedure ProClick(Sender: TObject);
+    procedure DonateClick(Sender: TObject);
+    procedure CliGuideClick(Sender: TObject);
+    procedure PolicyClick(Sender: TObject);
+    procedure TermsClick(Sender: TObject);
   public
     constructor CreateDlg(AOwner: TComponent);
   end;
@@ -1083,8 +1087,10 @@ type
 constructor TAboutForm.CreateDlg(AOwner: TComponent);
 var
   sb: TScrollBox;
-  x, y, tw: Integer;
+  x, y, tw, y0: Integer;
   b: TTccButton;
+  box, bar: TShape;
+  lbl: TLabel;
 
   function L(const Cap: string; Bold: Boolean; Clr: TColor; H: Integer): TLabel;
   begin
@@ -1138,6 +1144,22 @@ var
     Inc(y, S(10));
   end;
 
+  { biểu tượng Lucide 16px đầu dòng, chữ bắt đầu sau đó }
+  procedure Ico(const Name: string; C: Char);
+  var
+    im: TImage;
+    pg: TPortableNetworkGraphic;
+  begin
+    im := TImage.Create(Self);
+    im.Parent := sb;
+    im.SetBounds(x, y + S(3), S(16), S(16));
+    im.Stretch := True;
+    pg := LoadIcon(Name, C, S(16));
+    if pg <> nil then
+      im.Picture.Assign(pg);
+    Inc(x, S(24));
+  end;
+
 begin
   inherited CreateShell(AOwner, _('Giới thiệu ') + AppName, '', S(600));
   BorderStyle := bsDialog;
@@ -1159,20 +1181,61 @@ begin
   LblPro := L(ProStatusText, False, ClrPrimary, S(20));
   L(_('Một app xem camera mọi hãng: tLive xem trực tiếp, tScan tìm camera, tRec ghi hình & xem lại, tTool công cụ camera. Chuẩn RTSP / ONVIF, không cần app của từng hãng.'),
     False, ClrText, S(20));
-  x := S(24);
+  // khối tác giả + Ủng hộ (tGKIT mục 7, Chuẩn tKit 12/2026): nền nhạt, viền, vạch màu thương hiệu bên trái – TShape tạo trước để nằm dưới chữ
+  Inc(y, S(4));
+  box := TShape.Create(Self);
+  box.Parent := sb;
+  box.Shape := stRoundRect;
+  box.Brush.Color := ClrSoft;
+  box.Pen.Color := ClrLine;
+  bar := TShape.Create(Self);
+  bar.Parent := sb;
+  bar.Brush.Color := ClrPrimary;
+  bar.Pen.Style := psClear;
+  y0 := y;
+  Inc(y, S(8));
+  x := S(40);
+  Ico('code-xml', 'B');
   R(_('Phát triển bởi ') + Developer, True, ClrInk, nil);
   Sep;
   R(StringReplace(DeveloperUrl, 'https://', '', []), False, ClrPrimary, @LinkClick);
   Sep;
   R(DeveloperEmail, False, ClrPrimary, @MailClick);
+  Inc(y, S(26));
+  // Ủng hộ: đúng một dòng – không số tài khoản trong app, không nút / hộp nhắc, không liên quan Pro
+  x := S(40);
+  Ico('heart', 'R');
+  R(_('Thấy app hữu ích?'), False, ClrText, nil);
+  R(_('Ủng hộ tinsoftware'), True, ClrPrimary, @DonateClick);
+  lbl := R(_('(không bắt buộc – nhưng cà phê giúp code chạy nhanh hơn)'), False, ClrMuted, nil);
+  if lbl.Left + lbl.Width > S(24) + tw - S(8) then
+  begin
+    Inc(y, S(22));
+    lbl.SetBounds(S(40) + S(24), y, lbl.Width, lbl.Height);
+  end;
+  Inc(y, S(22) + S(8));
+  box.SetBounds(S(24), y0, tw, y - y0);
+  bar.SetBounds(S(24), y0 + S(6), S(3), y - y0 - S(12));
+  Inc(y, S(10));
+  // hướng dẫn: tiêu đề riêng, mỗi mục một dòng
+  L(_('Hướng dẫn'), True, ClrInk, S(20));
+  x := S(24);
+  Ico('book-open', 'D');
+  R(_('Hướng dẫn sử dụng (F1)'), False, ClrPrimary, @GuideClick);
   Inc(y, S(24));
   x := S(24);
-  R(_('Hướng dẫn sử dụng (F1)'), False, ClrPrimary, @GuideClick);
+  Ico('square-terminal', 'D');
+  R(_('Hướng dẫn dòng lệnh'), False, ClrPrimary, @CliGuideClick);
   Inc(y, S(24));
   Gap;
   L(_('Quyền riêng tư'), True, ClrInk, S(20));
   L(_(PrivacyNote), False, ClrText, S(20));
   L(_('Dữ liệu lưu tại: ') + DataDir + IfThen(IsPortable, _('  (portable – cạnh file exe)'), ''), False, ClrMuted, S(20));
+  x := S(24);
+  R(_('Chính sách quyền riêng tư'), False, ClrPrimary, @PolicyClick);
+  Sep;
+  R(_('Điều khoản sử dụng'), False, ClrPrimary, @TermsClick);
+  Inc(y, S(24));
   Gap;
   L(_('Bản quyền nội dung'), True, ClrInk, S(20));
   L(_(RightsNote), False, ClrWarn, S(20));
@@ -1199,6 +1262,30 @@ procedure TAboutForm.GuideClick(Sender: TObject);
 begin
   if Assigned(FOnGuide) then
     FOnGuide(Self);
+end;
+
+{ trang Liên hệ & Ủng hộ chung của tinsoftware – tài khoản soạn ở Quản trị › Giới thiệu, đổi không cần phát hành lại app }
+procedure TAboutForm.DonateClick(Sender: TObject);
+begin
+  OpenURL(IfThen(CurLang = 'en', 'https://tinsoftware.net/en/about#lien-he', 'https://tinsoftware.net/gioi-thieu#lien-he'));  {noi18n}
+end;
+
+{ hướng dẫn dòng lệnh: mục 7 của hướng dẫn sử dụng trên kho phát hành }
+procedure TAboutForm.CliGuideClick(Sender: TObject);
+begin
+  OpenURL(IfThen(CurLang = 'en', 'https://github.com/tinsoftware/tCamKit-releases/blob/main/docs/user-guide.md#7-command-line',   {noi18n}
+    'https://github.com/tinsoftware/tCamKit-releases/blob/main/docs/huong-dan-su-dung.md#7-d%C3%B2ng-l%E1%BB%87nh'));   {noi18n}
+end;
+
+{ chính sách & điều khoản: trang riêng dưới trang sản phẩm (song ngữ – bản tiếng Anh ở #en) }
+procedure TAboutForm.PolicyClick(Sender: TObject);
+begin
+  OpenURL(AppPageUrl + '/privacy' + IfThen(CurLang = 'en', '#en', ''));  {noi18n}
+end;
+
+procedure TAboutForm.TermsClick(Sender: TObject);
+begin
+  OpenURL(AppPageUrl + '/terms' + IfThen(CurLang = 'en', '#en', ''));  {noi18n}
 end;
 
 procedure TAboutForm.LinkClick(Sender: TObject);

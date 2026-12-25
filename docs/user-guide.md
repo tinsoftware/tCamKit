@@ -122,6 +122,7 @@ Rename channel · Hide channel from grid · Copy URL (without password) · Edit 
 - **Password-protected backup** (Export list › *.tccbak*): move the list (with camera passwords) to another computer – the file is encrypted
   with ChaCha20-Poly1305 using your password; on the new computer: Import list › pick the file › enter the password. A forgotten backup password cannot be recovered.
 - **Power-loss-safe recording**: fragmented MP4 – a sudden power cut loses only the last seconds, the file still plays.
+- **Self-resuming recording**: network drop / camera reboot → the tile shows an orange **REC** (hollow dot), the app resumes into a new file after 5 – 60 seconds and says so in the status line.
 
 **Overview (since 0.3):** the **Overview** button – number of sites, devices and channels; **devices online** (the app tries to open a connection
 to each device, main address then backups – no login); channels recording; free space on the recording drive; recent errors of the tiles being viewed.

@@ -70,11 +70,14 @@ type
     FMainOn: TStringList;      // "camId#ch" ô được bật luồng chính
     FPaused: Boolean;          // tLive bị ẩn / cửa sổ thu nhỏ → đã ngắt luồng xem (LivePauseHidden), ghi hình vẫn chạy
     FListeners: array of TEventListener;   // nghe cảnh báo của từng thiết bị (tcc_events)
+    FEvGrave: array of TEventListener;     // đã bảo dừng, chờ luồng tự kết thúc rồi mới giải phóng (không treo giao diện)
     FEvSig: string;            // dấu của danh sách thiết bị lúc tạo luồng nghe – đổi thì tạo lại
     FEvCheckAt: QWord;
     FAlertKeys: TStringList;   // "camId#kênh" = hạn nháy viền (tick) · Objects = loại sự kiện
     FEvCount: Integer;
     FRecs: TStringList;        // "camId#ch" → TCamRecorder
+    FRecCheckAt: QWord;
+    FRecWarned: TStringList;   // khoá đã báo "ghi bị gián đoạn" (báo một lần mỗi lần rớt)
     FTimer: TTimer;
     FGridMenu, FTileMenu, FTreeMenu: TTccPopup;
     FMenuSlot: Integer;
@@ -97,7 +100,8 @@ type
     procedure StopAll;
     procedure Tick(Sender: TObject);
     procedure SyncListeners;
-    procedure StopListeners;
+    procedure StopListeners(Final: Boolean = False);
+    procedure ReapListeners;
     procedure PumpEvents;
     procedure EventsClick(Sender: TObject);
     procedure HealthClick(Sender: TObject);
@@ -109,6 +113,7 @@ type
     function PerPage: Integer;
     function OutRoot: string;
     function SlotKey(const Sl: TSlot): string;
+    procedure PollRecorders;
     function SlotTitle(const Sl: TSlot; WithDevice: Boolean): string;
     function SlotDir(const Sl: TSlot): string;
     function SelSlot(out Sl: TSlot): Boolean;
@@ -430,7 +435,16 @@ begin
     Canvas.Brush.Style := bsClear;
     Canvas.TextRect(d, d.Left + S(7), d.Top + S(3), title);
     rec := FView.RecOf(sl);
-    if (rec <> nil) and rec.Running then
+    if (rec <> nil) and rec.Interrupted then
+    begin
+      // ghi bị gián đoạn (rớt mạng…) – đang chờ tự chạy lại: chấm rỗng + chữ cam
+      Canvas.Brush.Style := bsClear;
+      Canvas.Pen.Color := HexToColor('#F59E0B');
+      Canvas.Ellipse(r.Right - S(52), r.Top + S(8), r.Right - S(42), r.Top + S(18));
+      Canvas.Font.Color := HexToColor('#F59E0B');
+      Canvas.TextOut(r.Right - S(38), r.Top + S(4), 'REC');   {noi18n}
+    end
+    else if (rec <> nil) and rec.Running then
     begin
       Canvas.Brush.Style := bsSolid;
       Canvas.Brush.Color := HexToColor(HexLive);
@@ -531,6 +545,8 @@ begin
 
   FMainOn := TStringList.Create;
   FMainOn.Sorted := True;
+  FRecWarned := TStringList.Create;
+  FRecWarned.Sorted := True;
   FRecs := TStringList.Create;
   FRecs.Sorted := True;
   FRecs.OwnsObjects := True;
@@ -622,10 +638,11 @@ destructor TLiveView.Destroy;
 begin
   FTimer.Enabled := False;
   FDetCancel := True;
-  StopListeners;
+  StopListeners(True);
   FAlertKeys.Free;
   StopAll;
   FRecs.Free;   // TCamRecorder.Destroy dừng ghi, đóng tệp
+  FRecWarned.Free;
   FMainOn.Free;
   inherited Destroy;
 end;
@@ -697,6 +714,37 @@ begin
   if idx > High(urls) then
     idx := 0;
   Result := urls[idx];
+end;
+
+procedure TLiveView.PollRecorders;
+var
+  i, w: Integer;
+  r: TCamRecorder;
+  dirtyRec: Boolean;
+begin
+  dirtyRec := False;
+  for i := 0 to FRecs.Count - 1 do
+  begin
+    r := TCamRecorder(FRecs.Objects[i]);
+    if r = nil then
+      Continue;
+    w := FRecWarned.IndexOf(FRecs[i]);
+    if r.Poll then
+    begin
+      if w >= 0 then
+        FRecWarned.Delete(w);
+      SetStatus(Format(_('Đã ghi lại %s sau khi mất kết nối.'), [r.Dir]));
+      dirtyRec := True;
+    end
+    else if r.Interrupted and (w < 0) then
+    begin
+      FRecWarned.Add(FRecs[i]);
+      SetStatus(Format(_('Ghi hình bị gián đoạn (%s) – đang tự thử lại…'), [r.Dir]));
+      dirtyRec := True;
+    end;
+  end;
+  if dirtyRec then
+    FGrid.Invalidate;
 end;
 
 function TLiveView.RecOf(const Sl: TSlot): TCamRecorder;
@@ -1476,16 +1524,55 @@ end;
 
 { ───────── cảnh báo từ camera (tcc_events) ───────── }
 
-procedure TLiveView.StopListeners;
+{ Final (đóng app): chờ mọi luồng dừng hẳn. Không Final (danh sách đổi): bảo dừng rồi để ReapListeners giải phóng khi luồng
+  tự kết thúc – luồng ONVIF có thể đang chờ PullMessages / Unsubscribe vài giây, không bắt giao diện chờ }
+{ dấu của mật khẩu chỉ để biết "đã đổi" (chỉ trong bộ nhớ, không ghi ra đâu) – độ dài không đủ: sửa mật khẩu sai thành đúng
+  cùng độ dài thì luồng nghe vẫn dùng mật khẩu cũ }
+function PassTag(const P: string): string;
+var
+  i: Integer;
+  h: Cardinal;
+begin
+  h := 2166136261;
+  for i := 1 to Length(P) do
+    h := (h xor Ord(P[i])) * 16777619;
+  Result := IntToHex(h, 8);
+end;
+
+procedure TLiveView.StopListeners(Final: Boolean);
 var
   i: Integer;
 begin
   for i := 0 to High(FListeners) do
+  begin
     FListeners[i].Stop;
-  for i := 0 to High(FListeners) do
-    FListeners[i].Free;
+    SetLength(FEvGrave, Length(FEvGrave) + 1);
+    FEvGrave[High(FEvGrave)] := FListeners[i];
+  end;
   FListeners := nil;
   FEvSig := '';
+  if Final then
+  begin
+    for i := 0 to High(FEvGrave) do
+      FEvGrave[i].Free;
+    FEvGrave := nil;
+  end;
+end;
+
+procedure TLiveView.ReapListeners;
+var
+  i, n: Integer;
+begin
+  n := 0;
+  for i := 0 to High(FEvGrave) do
+    if FEvGrave[i].Finished then
+      FEvGrave[i].Free
+    else
+    begin
+      FEvGrave[n] := FEvGrave[i];
+      Inc(n);
+    end;
+  SetLength(FEvGrave, n);
 end;
 
 { một luồng nghe cho mỗi thiết bị có địa chỉ IP và mật khẩu; danh sách đổi (thêm / sửa / xoá) → tạo lại }
@@ -1499,7 +1586,7 @@ begin
     for i := 0 to High(FCams) do
       if (FCams[i].Host <> '') and ((FCams[i].User = '') or (FCams[i].Pass <> '')) then
         sig := sig + FCams[i].Id + '|' + FCams[i].Host + '|' + FCams[i].Brand + '|' + FCams[i].Onvif + '|' + FCams[i].User + '|' +
-          IntToStr(Length(FCams[i].Pass)) + '|' + IntToStr(FCams[i].Chans) + '|' + FCams[i].Name + ';';
+          PassTag(FCams[i].Pass) + '|' + IntToStr(FCams[i].Chans) + '|' + FCams[i].Name + ';';
   if sig = FEvSig then
     Exit;
   StopListeners;
@@ -1680,9 +1767,16 @@ begin
   if GetTickCount64 >= FEvCheckAt then
   begin
     FEvCheckAt := GetTickCount64 + 3000;
+    ReapListeners;
     SyncListeners;
   end;
   PumpEvents;
+  // ghi hình: ffmpeg thoát vì rớt mạng / camera khởi động lại → tự chạy lại (kể cả khi tLive đang ẩn)
+  if GetTickCount64 >= FRecCheckAt then
+  begin
+    FRecCheckAt := GetTickCount64 + 2000;
+    PollRecorders;
+  end;
   // tạm dừng xem khi tLive bị ẩn (chuyển chế độ) hoặc cửa sổ thu nhỏ – nhẹ CPU / mạng; ghi hình (FRecs) không bị ảnh hưởng
   hidden := LivePauseHidden and (not IsVisible or (Application.MainForm = nil) or (Application.MainForm.WindowState = wsMinimized));
   if hidden <> FPaused then

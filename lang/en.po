@@ -105,11 +105,11 @@ msgstr "Detect channels"
 msgid "Thử từng kênh của đầu ghi (tối đa 32) để biết kênh nào có hình"
 msgstr "Try each NVR channel (up to 32) to see which ones have video"
 
-#: src/tcc_camdlg.pas:257 src/tcc_live.pas:2552 src/tcc_scan.pas:195 src/tcc_ui.pas:173
+#: src/tcc_camdlg.pas:257 src/tcc_live.pas:2646 src/tcc_scan.pas:195 src/tcc_ui.pas:173
 msgid "Hủy"
 msgstr "Cancel"
 
-#: src/tcc_camdlg.pas:265 src/tcc_live.pas:2549
+#: src/tcc_camdlg.pas:265 src/tcc_live.pas:2643
 msgid "Lưu"
 msgstr "Save"
 
@@ -125,55 +125,55 @@ msgstr "P2P device (serial %s): enter its local IP address to view it over RTSP.
 msgid "Nhập mật khẩu của camera (danh sách nhập vào không mang mật khẩu)."
 msgstr "Enter the camera password (imported lists carry no passwords)."
 
-#: src/tcc_camdlg.pas:419
+#: src/tcc_camdlg.pas:421
 msgid "Chưa đủ thông tin để tạo đường dẫn luồng."
 msgstr "Not enough information to build the stream URL."
 
-#: src/tcc_camdlg.pas:426 src/tcc_tool.pas:284 src/tcc_tool.pas:328
+#: src/tcc_camdlg.pas:428 src/tcc_tool.pas:284 src/tcc_tool.pas:328
 msgid "Đang kết nối camera…"
 msgstr "Connecting to the camera…"
 
-#: src/tcc_camdlg.pas:444
+#: src/tcc_camdlg.pas:446
 msgid "Đang hỏi camera qua ONVIF…"
 msgstr "Asking the camera via ONVIF…"
 
-#: src/tcc_camdlg.pas:456
+#: src/tcc_camdlg.pas:458
 msgid "Dò kênh cần hãng có mẫu đường dẫn (Hikvision, Dahua, KBVision, Uniview…) và địa chỉ IP."
 msgstr "Channel detection needs a brand with a URL template (Hikvision, Dahua, Uniview…) and an IP address."
 
-#: src/tcc_camdlg.pas:466
+#: src/tcc_camdlg.pas:468
 msgid "Đang dò %d kênh…"
 msgstr "Detecting %d channels…"
 
-#: src/tcc_camdlg.pas:481
+#: src/tcc_camdlg.pas:483
 msgid "Đang dò %d kênh… %d%%"
 msgstr "Detecting %d channels… %d%%"
 
-#: src/tcc_camdlg.pas:493 src/tcc_cams.pas:449 src/tcc_cli.pas:479 src/tcc_cli.pas:488
+#: src/tcc_camdlg.pas:495 src/tcc_cams.pas:576 src/tcc_cli.pas:479 src/tcc_cli.pas:488
 msgid "Kênh %d"
 msgstr "Channel %d"
 
-#: src/tcc_camdlg.pas:496 src/tcc_live.pas:2617
+#: src/tcc_camdlg.pas:498 src/tcc_live.pas:2711
 msgid "Đầu ghi có %d kênh (đọc qua %s), đã lấy tên kênh."
 msgstr "The NVR has %d channels (read via %s); channel names imported."
 
-#: src/tcc_camdlg.pas:512 src/tcc_cli.pas:518 src/tcc_live.pas:2630
+#: src/tcc_camdlg.pas:514 src/tcc_cli.pas:518 src/tcc_live.pas:2724
 msgid "Không kênh nào trả về hình (kiểm tra tài khoản, mật khẩu, RTSP)."
 msgstr "No channel returned video (check username, password, RTSP)."
 
-#: src/tcc_camdlg.pas:522 src/tcc_live.pas:2649
+#: src/tcc_camdlg.pas:524 src/tcc_live.pas:2743
 msgid "Tìm thấy %d kênh có hình (kênh cao nhất: %d). Kênh không có hình được ẩn khỏi lưới."
 msgstr "Found %d channels with video (highest: %d). Channels without video are hidden from the grid."
 
-#: src/tcc_camdlg.pas:545
+#: src/tcc_camdlg.pas:547
 msgid "Đã lấy %d luồng từ ONVIF."
 msgstr "Got %d streams from ONVIF."
 
-#: src/tcc_camdlg.pas:551
+#: src/tcc_camdlg.pas:553
 msgid "Kết nối được: %s %d×%d, %s khung hình/giây."
 msgstr "Connected: %s %d×%d, %s fps."
 
-#: src/tcc_camdlg.pas:569
+#: src/tcc_camdlg.pas:571
 msgid "Nhập địa chỉ IP hoặc đường dẫn luồng của camera."
 msgstr "Enter the camera IP address or stream URL."
 
@@ -185,71 +185,71 @@ msgstr "Phone (IP Webcam)"
 msgid "Tự nhập đường dẫn"
 msgstr "Custom URL"
 
-#: src/tcc_cams.pas:222
+#: src/tcc_cams.pas:228
 msgid "Tài khoản đăng nhập đầu ghi / camera (thường là admin). Kênh 1 = camera 1 của đầu ghi."
 msgstr "NVR / camera login (usually admin). Channel 1 = camera 1 of the NVR."
 
-#: src/tcc_cams.pas:223
+#: src/tcc_cams.pas:229
 msgid "Tài khoản admin, mật khẩu là mã xác minh 6 chữ in trên tem camera. Một số dòng cần bật Dịch vụ cục bộ (RTSP) trong app Ezviz."
 msgstr "User admin, password is the 6-letter verification code on the camera label. Some models need Local Service (RTSP) enabled in the Ezviz app."
 
-#: src/tcc_cams.pas:224
+#: src/tcc_cams.pas:230
 msgid "Tài khoản đăng nhập đầu ghi / camera (thường là admin). KBVision, Amcrest dùng cùng đường dẫn với Dahua."
 msgstr "NVR / camera login (usually admin). KBVision and Amcrest use the same URL as Dahua."
 
-#: src/tcc_cams.pas:225
+#: src/tcc_cams.pas:231
 msgid "Tài khoản admin, mật khẩu là mã an toàn (Safety Code) in trên tem camera."
 msgstr "User admin, password is the Safety Code printed on the camera label."
 
-#: src/tcc_cams.pas:226
+#: src/tcc_cams.pas:232
 msgid "Tạo Tài khoản camera trong app Tapo › Camera › Cài đặt nâng cao › Tài khoản camera, rồi dùng tài khoản đó (không phải tài khoản TP-Link)."
 msgstr "Create a Camera Account in the Tapo app › Camera › Advanced Settings › Camera Account and use it (not your TP-Link ID)."
 
-#: src/tcc_cams.pas:227
+#: src/tcc_cams.pas:233
 msgid "Tài khoản đăng nhập camera VIGI (đặt lúc kích hoạt)."
 msgstr "VIGI camera login (set at activation)."
 
-#: src/tcc_cams.pas:228
+#: src/tcc_cams.pas:234
 msgid "Tài khoản đăng nhập đầu ghi / camera (thường là admin)."
 msgstr "NVR / camera login (usually admin)."
 
-#: src/tcc_cams.pas:229
+#: src/tcc_cams.pas:235
 msgid "Bật RTSP trong Cài đặt › Mạng › Dịch vụ của camera. Camera H.265 đời mới dùng thêm đường dẫn Preview_01_main."
 msgstr "Enable RTSP in the camera's Settings › Network › Services. Newer H.265 models also accept Preview_01_main."
 
-#: src/tcc_cams.pas:230
+#: src/tcc_cams.pas:236
 msgid "Đầu ghi / camera dùng app XMeye, iCSee (một số dòng Vantech, Questek…). Tài khoản nằm trong đường dẫn."
 msgstr "Recorders / cameras using the XMeye or iCSee app. The login is part of the URL."
 
-#: src/tcc_cams.pas:231
+#: src/tcc_cams.pas:237
 msgid "Mật khẩu là mật khẩu thiết bị đặt trong app Yoosee. Camera phải cùng mạng với máy tính."
 msgstr "The password is the device password set in the Yoosee app. The camera must be on the same network as the computer."
 
-#: src/tcc_cams.pas:232
+#: src/tcc_cams.pas:238
 msgid "Tài khoản mặc định admin / admin nếu chưa đổi trong app CamHi."
 msgstr "Default login admin / admin unless changed in the CamHi app."
 
-#: src/tcc_cams.pas:233
+#: src/tcc_cams.pas:239
 msgid "Cài app IP Webcam trên điện thoại Android, bấm Start server rồi nhập địa chỉ IP hiện trên màn hình."
 msgstr "Install IP Webcam on an Android phone, tap Start server and enter the IP address shown on screen."
 
-#: src/tcc_cams.pas:234
+#: src/tcc_cams.pas:240
 msgid "Dùng thẻ tScan để dò camera ONVIF và lấy đường dẫn luồng tự động."
 msgstr "Use tScan to discover ONVIF cameras and get their stream URLs automatically."
 
-#: src/tcc_cams.pas:235
+#: src/tcc_cams.pas:241
 msgid "Dán đường dẫn RTSP / HTTP đầy đủ của camera (hỏi nhà cung cấp hoặc xem tài liệu của camera)."
 msgstr "Paste the camera's full RTSP / HTTP URL (ask the installer or see the camera manual)."
 
-#: src/tcc_cams.pas:1316
+#: src/tcc_cams.pas:1444
 msgid "Mật khẩu sao lưu cần ít nhất 8 ký tự."
 msgstr "The backup password needs at least 8 characters."
 
-#: src/tcc_cams.pas:1371 src/tcc_cams.pas:1377
+#: src/tcc_cams.pas:1499 src/tcc_cams.pas:1505
 msgid "Không phải tệp sao lưu tCamKit."
 msgstr "Not a tCamKit backup file."
 
-#: src/tcc_cams.pas:1384
+#: src/tcc_cams.pas:1512
 msgid "Sai mật khẩu sao lưu (hoặc tệp đã bị sửa)."
 msgstr "Wrong backup password (or the file was modified)."
 
@@ -305,11 +305,11 @@ msgstr "No such camera."
 msgid "Không có tệp: "
 msgstr "File not found: "
 
-#: src/tcc_cli.pas:300 src/tcc_live.pas:1898
+#: src/tcc_cli.pas:300 src/tcc_live.pas:1992
 msgid "Không đọc được camera nào trong tệp."
 msgstr "No cameras could be read from the file."
 
-#: src/tcc_cli.pas:304 src/tcc_live.pas:1907
+#: src/tcc_cli.pas:304 src/tcc_live.pas:2001
 msgid "Đã thêm %d camera."
 msgstr "Added %d cameras."
 
@@ -441,7 +441,7 @@ msgstr "tCamKit Gateway: test alert"
 msgid "Đã gửi."
 msgstr "Sent."
 
-#: src/tcc_cli.pas:994 src/tcc_gateway.pas:1501
+#: src/tcc_cli.pas:994 src/tcc_gateway.pas:1497
 msgid "Đã xoá %d đoạn ghi cũ (%s)"
 msgstr "Deleted %d old recordings (%s)"
 
@@ -485,11 +485,11 @@ msgstr "Listening for events: %s (%s)"
 msgid "Không thấy thiết bị."
 msgstr "Device not found."
 
-#: src/tcc_cli.pas:1233 src/tcc_cli.pas:1368 src/tcc_evdlg.pas:199
+#: src/tcc_cli.pas:1233 src/tcc_cli.pas:1368 src/tcc_evdlg.pas:198
 msgid "bắt đầu"
 msgstr "start"
 
-#: src/tcc_cli.pas:1233 src/tcc_cli.pas:1368 src/tcc_evdlg.pas:201
+#: src/tcc_cli.pas:1233 src/tcc_cli.pas:1368 src/tcc_evdlg.pas:200
 msgid "kết thúc"
 msgstr "end"
 
@@ -561,7 +561,7 @@ msgstr "Missing file path after --detect."
 msgid "Tham số không hợp lệ – xem --help."
 msgstr "Invalid arguments – see --help."
 
-#: src/tcc_evdlg.pas:55 src/tcc_evdlg.pas:211 src/tcc_evdlg.pas:213
+#: src/tcc_evdlg.pas:55 src/tcc_evdlg.pas:210 src/tcc_evdlg.pas:212
 msgid "Sự kiện từ camera"
 msgstr "Camera events"
 
@@ -597,7 +597,7 @@ msgstr "Open log folder"
 msgid "Thời gian"
 msgstr "Time"
 
-#: src/tcc_evdlg.pas:158 src/tcc_health.pas:522 src/tcc_healthdlg.pas:237 src/tcc_live.pas:554
+#: src/tcc_evdlg.pas:158 src/tcc_health.pas:522 src/tcc_healthdlg.pas:237 src/tcc_live.pas:570
 msgid "Thiết bị"
 msgstr "Devices"
 
@@ -613,67 +613,67 @@ msgstr "Status"
 msgid "Nguồn"
 msgstr "Source"
 
-#: src/tcc_events.pas:113 src/tcc_gateway.pas:1017
+#: src/tcc_events.pas:118 src/tcc_gateway.pas:1013
 msgid "Chuyển động"
 msgstr "Motion"
 
-#: src/tcc_events.pas:114
+#: src/tcc_events.pas:119
 msgid "Vượt hàng rào ảo"
 msgstr "Line crossing"
 
-#: src/tcc_events.pas:115
+#: src/tcc_events.pas:120
 msgid "Xâm nhập vùng"
 msgstr "Intrusion"
 
-#: src/tcc_events.pas:116
+#: src/tcc_events.pas:121
 msgid "Phát hiện người"
 msgstr "Person detected"
 
-#: src/tcc_events.pas:117
+#: src/tcc_events.pas:122
 msgid "Phát hiện xe"
 msgstr "Vehicle detected"
 
-#: src/tcc_events.pas:118
+#: src/tcc_events.pas:123
 msgid "Che / phá camera"
 msgstr "Tamper"
 
-#: src/tcc_events.pas:119
+#: src/tcc_events.pas:124
 msgid "Mất tín hiệu"
 msgstr "Video loss"
 
-#: src/tcc_events.pas:120
+#: src/tcc_events.pas:125
 msgid "Ngõ vào báo động"
 msgstr "Alarm input"
 
-#: src/tcc_events.pas:122
+#: src/tcc_events.pas:127
 msgid "Sự kiện khác"
 msgstr "Other event"
 
-#: src/tcc_events.pas:745 src/tcc_health.pas:150 src/tcc_health.pas:248 src/tcc_health.pas:369
+#: src/tcc_events.pas:773 src/tcc_health.pas:150 src/tcc_health.pas:248 src/tcc_health.pas:369
 msgid "Sai tài khoản hoặc mật khẩu."
 msgstr "Wrong username or password."
 
-#: src/tcc_events.pas:747
+#: src/tcc_events.pas:775
 msgid "Thiết bị không cung cấp luồng sự kiện (HTTP %d)."
 msgstr "The device does not provide an event stream (HTTP %d)."
 
-#: src/tcc_events.pas:749
+#: src/tcc_events.pas:777
 msgid "Mất kết nối luồng sự kiện."
 msgstr "Event stream disconnected."
 
-#: src/tcc_events.pas:749 src/tcc_health.pas:152 src/tcc_health.pas:250
+#: src/tcc_events.pas:777 src/tcc_health.pas:152 src/tcc_health.pas:250
 msgid "Không kết nối được trang quản trị của thiết bị."
 msgstr "Cannot reach the device web interface."
 
-#: src/tcc_events.pas:776 src/tcc_onvif.pas:1020
+#: src/tcc_events.pas:804 src/tcc_onvif.pas:1020
 msgid "Sai tài khoản hoặc mật khẩu (hoặc giờ trên camera lệch quá nhiều)."
 msgstr "Wrong username or password (or the camera clock is too far off)."
 
-#: src/tcc_events.pas:793
+#: src/tcc_events.pas:821
 msgid "Thiết bị ONVIF không có dịch vụ sự kiện."
 msgstr "The ONVIF device has no event service."
 
-#: src/tcc_events.pas:848 src/tcc_health.pas:358
+#: src/tcc_events.pas:876 src/tcc_health.pas:358
 msgid "Thiết bị chưa có địa chỉ IP."
 msgstr "The device has no IP address yet."
 
@@ -681,95 +681,95 @@ msgstr "The device has no IP address yet."
 msgid "Chưa cài đặt Telegram (token bot và mã cuộc trò chuyện)."
 msgstr "Telegram is not configured (bot token and chat id)."
 
-#: src/tcc_gateway.pas:784
+#: src/tcc_gateway.pas:780
 msgid "Bỏ qua kênh: không còn thiết bị %s trong danh sách."
 msgstr "Skipping channel: device %s is no longer in the list."
 
-#: src/tcc_gateway.pas:893
+#: src/tcc_gateway.pas:889
 msgid "Sức khoẻ %s: %s"
 msgstr "Health %s: %s"
 
-#: src/tcc_gateway.pas:896
+#: src/tcc_gateway.pas:892
 msgid "Sức khoẻ thiết bị – %s: %s"
 msgstr "Device health – %s: %s"
 
-#: src/tcc_gateway.pas:940
+#: src/tcc_gateway.pas:936
 msgid "Nghe cảnh báo của camera: %s (%s)"
 msgstr "Listening for camera alerts: %s (%s)"
 
-#: src/tcc_gateway.pas:1019
+#: src/tcc_gateway.pas:1015
 msgid "%s: %s"
 msgstr "%s: %s"
 
-#: src/tcc_gateway.pas:1022
+#: src/tcc_gateway.pas:1018
 msgid "%s: %s – %s"
 msgstr "%s: %s – %s"
 
-#: src/tcc_gateway.pas:1044
+#: src/tcc_gateway.pas:1040
 msgid "Mất kết nối khi ghi: %s – thử lại sau 20 giây"
 msgstr "Recording lost connection: %s – retrying in 20 seconds"
 
-#: src/tcc_gateway.pas:1054
+#: src/tcc_gateway.pas:1050
 msgid "Thiếu địa chỉ"
 msgstr "No address"
 
-#: src/tcc_gateway.pas:1057
+#: src/tcc_gateway.pas:1053
 msgid "Bắt đầu ghi: %s"
 msgstr "Recording started: %s"
 
-#: src/tcc_gateway.pas:1065
+#: src/tcc_gateway.pas:1061
 msgid "Không ghi được %s: %s"
 msgstr "Cannot record %s: %s"
 
-#: src/tcc_gateway.pas:1073
+#: src/tcc_gateway.pas:1069
 msgid "Dừng ghi: %s"
 msgstr "Recording stopped: %s"
 
-#: src/tcc_gateway.pas:1253
+#: src/tcc_gateway.pas:1249
 msgid "Ổ ghi còn trống %.0f GB / %.0f GB · chạy từ %s"
 msgstr "Recording drive free %.0f GB / %.0f GB · running since %s"
 
-#: src/tcc_gateway.pas:1265
+#: src/tcc_gateway.pas:1261
 msgid "chuyển động hôm nay: %d"
 msgstr "motion today: %d"
 
-#: src/tcc_gateway.pas:1269
+#: src/tcc_gateway.pas:1265
 msgid "Sự kiện gần đây"
 msgstr "Recent events"
 
-#: src/tcc_gateway.pas:1296
+#: src/tcc_gateway.pas:1292
 msgid "Xem trực tiếp (luồng phụ). Bấm một đoạn ghi bên dưới để xem lại."
 msgstr "Live view (sub stream). Tap a recording below to play it back."
 
-#: src/tcc_gateway.pas:1313 src/tcc_mapdlg.pas:549 src/tcc_rec.pas:554
+#: src/tcc_gateway.pas:1309 src/tcc_mapdlg.pas:549 src/tcc_rec.pas:554
 msgid "Ảnh"
 msgstr "Images"
 
-#: src/tcc_gateway.pas:1317 src/tcc_rec.pas:394 src/tcc_tool.pas:94
+#: src/tcc_gateway.pas:1313 src/tcc_rec.pas:394 src/tcc_tool.pas:94
 msgid "Xem"
 msgstr "View"
 
-#: src/tcc_gateway.pas:1318
+#: src/tcc_gateway.pas:1314
 msgid "Tải"
 msgstr "Download"
 
-#: src/tcc_gateway.pas:1457
+#: src/tcc_gateway.pas:1453
 msgid "tCamKit Gateway %s – %d kênh, thư mục ghi %s"
 msgstr "tCamKit Gateway %s – %d channels, recordings folder %s"
 
-#: src/tcc_gateway.pas:1459
+#: src/tcc_gateway.pas:1455
 msgid "Chưa có ffmpeg – cài gói ffmpeg (Linux) hoặc chạy tCamKit một lần để tải."
 msgstr "ffmpeg not found – install the ffmpeg package (Linux) or run tCamKit once to download it."
 
-#: src/tcc_gateway.pas:1469
+#: src/tcc_gateway.pas:1465
 msgid "Web cho điện thoại: http://<địa chỉ máy này>:%d (tài khoản %s) – xem từ xa qua VPN (Tailscale / WireGuard)"
 msgstr "Phone web: http://<this computer's address>:%d (user %s) – for remote access use a VPN (Tailscale / WireGuard)"
 
-#: src/tcc_gateway.pas:1473
+#: src/tcc_gateway.pas:1469
 msgid "Web tắt: chưa đặt mật khẩu web (tCamKit-cli --gateway web-pass)."
 msgstr "Web off: no web password set (tCamKit-cli --gateway web-pass)."
 
-#: src/tcc_gateway.pas:1510
+#: src/tcc_gateway.pas:1506
 msgid "Đang dừng Gateway…"
 msgstr "Stopping the Gateway…"
 
@@ -913,7 +913,7 @@ msgstr "Serial number"
 msgid "Firmware"
 msgstr "Firmware"
 
-#: src/tcc_health.pas:544 src/tcc_live.pas:527
+#: src/tcc_health.pas:544 src/tcc_live.pas:541
 msgid "Sức khoẻ"
 msgstr "Health"
 
@@ -1045,7 +1045,7 @@ msgstr "HTML page"
 msgid "Không biết app \"%s\" – dùng một trong: %s."
 msgstr "Unknown app \"%s\" – use one of: %s."
 
-#: src/tcc_kitlink.pas:96 src/tcc_kitlink.pas:252 src/tkit_link.pas:659 src/tkit_link.pas:1071
+#: src/tcc_kitlink.pas:96 src/tcc_kitlink.pas:252 src/tkit_link.pas:661 src/tkit_link.pas:1082
 msgid "%s chưa có trên máy này."
 msgstr "%s is not on this machine."
 
@@ -1217,471 +1217,479 @@ msgstr "Perpetual Pro key includes updates until %s – this build was released 
 msgid "Kích hoạt: Cài đặt › Bản quyền & cập nhật › Kích hoạt Pro."
 msgstr "Activate: Settings › License & updates › Activate Pro."
 
-#: src/tcc_live.pas:342
+#: src/tcc_live.pas:347
 msgid "Chưa có camera nào"
 msgstr "No cameras yet"
 
-#: src/tcc_live.pas:344
+#: src/tcc_live.pas:349
 msgid "Không có kênh nào để hiện"
 msgstr "No channels to show"
 
-#: src/tcc_live.pas:352
+#: src/tcc_live.pas:357
 msgid "Bấm Thêm camera, kéo thả danh sách camera (.tcc, .m3u, .csv, tệp xuất thiết bị Dahua .xml) vào đây, hoặc sang tScan để dò camera trong mạng."
 msgstr "Click Add camera, drop a camera list (.tcc, .m3u, .csv, Dahua device export .xml) here, or go to tScan to discover cameras on your network."
 
-#: src/tcc_live.pas:354
+#: src/tcc_live.pas:359
 msgid "Mọi kênh của thiết bị này đang ẩn – chuột phải thiết bị bên trái › Chọn kênh hiển thị."
 msgstr "All channels of this device are hidden – right-click the device on the left › Choose visible channels."
 
-#: src/tcc_live.pas:389
+#: src/tcc_live.pas:394
 msgid "Thiết bị P2P – cần địa chỉ IP trong mạng nội bộ để xem bằng RTSP. Bấm Sửa để nhập."
 msgstr "P2P device – needs its local IP address to view over RTSP. Click Edit to enter it."
 
-#: src/tcc_live.pas:391
+#: src/tcc_live.pas:396
 msgid "Cần nhập mật khẩu – bấm Sửa."
 msgstr "Password needed – click Edit."
 
-#: src/tcc_live.pas:393
+#: src/tcc_live.pas:398
 msgid "Chưa có đường dẫn luồng – bấm Sửa."
 msgstr "No stream URL yet – click Edit."
 
-#: src/tcc_live.pas:399
+#: src/tcc_live.pas:404
 msgid "Đang kết nối…"
 msgstr "Connecting…"
 
-#: src/tcc_live.pas:400
+#: src/tcc_live.pas:405
 msgid "Đang thử lại…"
 msgstr "Retrying…"
 
-#: src/tcc_live.pas:448
+#: src/tcc_live.pas:462
 msgid "Chính"
 msgstr "Main"
 
-#: src/tcc_live.pas:450
+#: src/tcc_live.pas:464
 msgid "Phụ"
 msgstr "Sub"
 
-#: src/tcc_live.pas:512
+#: src/tcc_live.pas:526
 msgid "Lưới"
 msgstr "Grid"
 
-#: src/tcc_live.pas:513
+#: src/tcc_live.pas:527
 msgid "Bố cục lưới: tự động, 1, 4, 6, 8, 9, 13, 16, 25, 36 ô (phím 1–9) · tự xoay trang"
 msgstr "Grid layout: auto, 1, 4, 6, 8, 9, 13, 16, 25, 36 tiles (keys 1–9) · auto page tour"
 
-#: src/tcc_live.pas:514
+#: src/tcc_live.pas:528
 msgid "Trang trước"
 msgstr "Previous page"
 
-#: src/tcc_live.pas:515
+#: src/tcc_live.pas:529
 msgid "Trang sau"
 msgstr "Next page"
 
-#: src/tcc_live.pas:517 src/tcc_live.pas:2330
+#: src/tcc_live.pas:531 src/tcc_live.pas:2424
 msgid "Chụp ảnh"
 msgstr "Snapshot"
 
-#: src/tcc_live.pas:518 src/tcc_live.pas:1469 src/tcc_live.pas:2331
+#: src/tcc_live.pas:532 src/tcc_live.pas:1517 src/tcc_live.pas:2425
 msgid "Ghi hình"
 msgstr "Record"
 
-#: src/tcc_live.pas:519
+#: src/tcc_live.pas:533
 msgid "Xem lại"
 msgstr "Playback"
 
-#: src/tcc_live.pas:520
+#: src/tcc_live.pas:534
 msgid "Toàn màn hình"
 msgstr "Full screen"
 
-#: src/tcc_live.pas:522
+#: src/tcc_live.pas:536
 msgid "Thư mục ghi"
 msgstr "Recordings folder"
 
-#: src/tcc_live.pas:523 src/tcc_overview.pas:101
+#: src/tcc_live.pas:537 src/tcc_overview.pas:101
 msgid "Tổng quan"
 msgstr "Overview"
 
-#: src/tcc_live.pas:524
+#: src/tcc_live.pas:538
 msgid "Sự kiện"
 msgstr "Events"
 
-#: src/tcc_live.pas:525
+#: src/tcc_live.pas:539
 msgid "Sơ đồ"
 msgstr "Map"
 
-#: src/tcc_live.pas:526
+#: src/tcc_live.pas:540
 msgid "Sơ đồ mặt bằng: đặt camera lên ảnh bản vẽ của từng địa điểm, bấm điểm để xem kênh – điểm nháy cam khi có cảnh báo"
 msgstr "Floor plan: place cameras on a drawing of each site, click a point to view the channel – points flash orange on alerts"
 
-#: src/tcc_live.pas:528
+#: src/tcc_live.pas:542
 msgid "Sức khoẻ camera / đầu ghi (ổ cứng, giờ, kênh, firmware) và báo cáo bàn giao lắp đặt – chỉ đọc"
 msgstr "Camera / NVR health (drives, clock, channels, firmware) and installation handover report – read-only"
 
-#: src/tcc_live.pas:529
+#: src/tcc_live.pas:543
 msgid "Cảnh báo do camera / đầu ghi phát hiện: chuyển động, vượt hàng rào, xâm nhập, người / xe, che camera, mất tín hiệu"
 msgstr "Alerts detected by cameras / NVRs: motion, line crossing, intrusion, person / vehicle, tamper, video loss"
 
-#: src/tcc_live.pas:561
+#: src/tcc_live.pas:577
 msgid "Thêm camera / đầu ghi"
 msgstr "Add camera / NVR"
 
-#: src/tcc_live.pas:562
+#: src/tcc_live.pas:578
 msgid "Sửa"
 msgstr "Edit"
 
-#: src/tcc_live.pas:563 src/tcc_rec.pas:402
+#: src/tcc_live.pas:579 src/tcc_rec.pas:402
 msgid "Xóa"
 msgstr "Delete"
 
-#: src/tcc_live.pas:564
+#: src/tcc_live.pas:580
 msgid "Nhập danh sách"
 msgstr "Import list"
 
-#: src/tcc_live.pas:565
+#: src/tcc_live.pas:581
 msgid "Xuất danh sách"
 msgstr "Export list"
 
-#: src/tcc_live.pas:738
+#: src/tcc_live.pas:736
+msgid "Đã ghi lại %s sau khi mất kết nối."
+msgstr "Recording %s resumed after the connection dropped."
+
+#: src/tcc_live.pas:742
+msgid "Ghi hình bị gián đoạn (%s) – đang tự thử lại…"
+msgstr "Recording interrupted (%s) – retrying automatically…"
+
+#: src/tcc_live.pas:786
 msgid "Không mở được danh sách camera đã lưu: tệp được mã hóa trên máy khác hoặc khoá mã hóa (cam.key) đã mất. Tệp cũ được giữ lại; thêm lại camera để dùng tiếp."
 msgstr "Cannot open the saved camera list: it was encrypted on another computer or the encryption key (cam.key) is missing. The old file is kept; add the cameras again to continue."
 
-#: src/tcc_live.pas:829
+#: src/tcc_live.pas:877
 msgid "Tất cả thiết bị (%d)"
 msgstr "All devices (%d)"
 
-#: src/tcc_live.pas:859
+#: src/tcc_live.pas:907
 msgid "Chưa xếp địa điểm (%d)"
 msgstr "No site (%d)"
 
-#: src/tcc_live.pas:898
+#: src/tcc_live.pas:946
 msgid "Tên địa điểm (cửa hàng, chi nhánh, nhà…):"
 msgstr "Site name (shop, branch, home…):"
 
-#: src/tcc_live.pas:1134
+#: src/tcc_live.pas:1182
 msgid "Xem tất cả kênh của địa điểm"
 msgstr "View all channels of this site"
 
-#: src/tcc_live.pas:1135
+#: src/tcc_live.pas:1183
 msgid "Đổi tên địa điểm…"
 msgstr "Rename site…"
 
-#: src/tcc_live.pas:1151
+#: src/tcc_live.pas:1199
 msgid "Xem kênh này"
 msgstr "View this channel"
 
-#: src/tcc_live.pas:1152 src/tcc_live.pas:2338
+#: src/tcc_live.pas:1200 src/tcc_live.pas:2432
 msgid "Đổi tên kênh…"
 msgstr "Rename channel…"
 
-#: src/tcc_live.pas:1153
+#: src/tcc_live.pas:1201
 msgid "Hiện kênh trên lưới"
 msgstr "Show channel on grid"
 
-#: src/tcc_live.pas:1153 src/tcc_live.pas:2339
+#: src/tcc_live.pas:1201 src/tcc_live.pas:2433
 msgid "Ẩn kênh khỏi lưới"
 msgstr "Hide channel from grid"
 
-#: src/tcc_live.pas:1158
+#: src/tcc_live.pas:1206
 msgid "Xem tất cả kênh"
 msgstr "View all channels"
 
-#: src/tcc_live.pas:1159
+#: src/tcc_live.pas:1207
 msgid "Chọn kênh hiển thị…"
 msgstr "Choose visible channels…"
 
-#: src/tcc_live.pas:1160
+#: src/tcc_live.pas:1208
 msgid "Dò kênh…"
 msgstr "Detect channels…"
 
-#: src/tcc_live.pas:1162
+#: src/tcc_live.pas:1210
 msgid "Ghi hình tất cả kênh"
 msgstr "Record all channels"
 
-#: src/tcc_live.pas:1163
+#: src/tcc_live.pas:1211
 msgid "Dừng ghi tất cả kênh"
 msgstr "Stop recording all channels"
 
-#: src/tcc_live.pas:1164 src/tcc_live.pas:2337
+#: src/tcc_live.pas:1212 src/tcc_live.pas:2431
 msgid "Kết nối lại"
 msgstr "Reconnect"
 
-#: src/tcc_live.pas:1166
+#: src/tcc_live.pas:1214
 msgid "Sửa…"
 msgstr "Edit…"
 
-#: src/tcc_live.pas:1167 src/tcc_live.pas:2343 src/tcc_scan.pas:235
+#: src/tcc_live.pas:1215 src/tcc_live.pas:2437 src/tcc_scan.pas:235
 msgid "Mở trang quản trị"
 msgstr "Open web admin"
 
-#: src/tcc_live.pas:1168
+#: src/tcc_live.pas:1216
 msgid "Kiểm tra sức khoẻ…"
 msgstr "Check health…"
 
-#: src/tcc_live.pas:1169
+#: src/tcc_live.pas:1217
 msgid "Lên trên"
 msgstr "Move up"
 
-#: src/tcc_live.pas:1170
+#: src/tcc_live.pas:1218
 msgid "Xuống dưới"
 msgstr "Move down"
 
-#: src/tcc_live.pas:1172
+#: src/tcc_live.pas:1220
 msgid "Xóa…"
 msgstr "Delete…"
 
-#: src/tcc_live.pas:1443 src/tcc_live.pas:1445
+#: src/tcc_live.pas:1491 src/tcc_live.pas:1493
 msgid "%s · %d kênh · trang %d/%d · lưới %d ô"
 msgstr "%s · %d channels · page %d/%d · %d-tile grid"
 
-#: src/tcc_live.pas:1445 src/tcc_mapdlg.pas:146
+#: src/tcc_live.pas:1493 src/tcc_mapdlg.pas:146
 msgid "Chưa xếp địa điểm"
 msgstr "No site"
 
-#: src/tcc_live.pas:1448
+#: src/tcc_live.pas:1496
 msgid "%d thiết bị · %d kênh · trang %d/%d · lưới %d ô"
 msgstr "%d devices · %d channels · page %d/%d · %d-tile grid"
 
-#: src/tcc_live.pas:1463 src/tcc_live.pas:2331
+#: src/tcc_live.pas:1511 src/tcc_live.pas:2425
 msgid "Dừng ghi"
 msgstr "Stop recording"
 
-#: src/tcc_live.pas:1540
+#: src/tcc_live.pas:1627
 msgid "%s – %s · %s lúc %s"
 msgstr "%s – %s · %s at %s"
 
-#: src/tcc_live.pas:1591
+#: src/tcc_live.pas:1678
 msgid "Chưa có camera nào – thêm camera trước khi đặt lên sơ đồ."
 msgstr "No cameras yet – add cameras before placing them on the map."
 
-#: src/tcc_live.pas:1612
+#: src/tcc_live.pas:1699
 msgid "Chưa có thiết bị nào có địa chỉ IP để kiểm tra."
 msgstr "No device with an IP address to check yet."
 
-#: src/tcc_live.pas:1647
+#: src/tcc_live.pas:1734
 msgid "Đang nghe %d / %d thiết bị"
 msgstr "Listening to %d / %d devices"
 
-#: src/tcc_live.pas:1648
+#: src/tcc_live.pas:1735
 msgid "%d sai mật khẩu"
 msgstr "%d wrong password"
 
-#: src/tcc_live.pas:1649
+#: src/tcc_live.pas:1736
 msgid "%d không có luồng sự kiện"
 msgstr "%d without event stream"
 
-#: src/tcc_live.pas:1650
+#: src/tcc_live.pas:1737
 msgid "%d mất kết nối"
 msgstr "%d disconnected"
 
-#: src/tcc_live.pas:1846
+#: src/tcc_live.pas:1940
 msgid "Chọn một thiết bị bên trái (hoặc một ô camera) trước."
 msgstr "Select a device on the left (or a camera tile) first."
 
-#: src/tcc_live.pas:1869
+#: src/tcc_live.pas:1963
 msgid "Xóa \"%s\" khỏi danh sách? (Video đã ghi vẫn giữ.)"
 msgstr "Remove \"%s\" from the list? (Recordings are kept.)"
 
-#: src/tcc_live.pas:1905
+#: src/tcc_live.pas:1999
 msgid "Đã thêm %d camera. %d camera cần nhập lại mật khẩu: chọn ô rồi bấm Sửa. Mật khẩu chỉ lưu trên máy này, đã mã hóa."
 msgstr "Added %d cameras. %d need their password re-entered: select the tile and click Edit. Passwords are encrypted and stay on this computer."
 
-#: src/tcc_live.pas:1914
+#: src/tcc_live.pas:2008
 msgid "Danh sách camera"
 msgstr "Camera list"
 
-#: src/tcc_live.pas:1915 src/tcc_rec.pas:1044
+#: src/tcc_live.pas:2009 src/tcc_rec.pas:1044
 msgid "Mọi tệp"
 msgstr "All files"
 
-#: src/tcc_live.pas:1927
+#: src/tcc_live.pas:2021
 msgid "Mật khẩu của bản sao lưu:"
 msgstr "Backup password:"
 
-#: src/tcc_live.pas:1945
+#: src/tcc_live.pas:2039
 msgid "Đã khôi phục %d thiết bị (kèm mật khẩu, đã mã hóa lại cho máy này)."
 msgstr "Restored %d devices (with passwords, re-encrypted for this computer)."
 
-#: src/tcc_live.pas:1954
+#: src/tcc_live.pas:2048
 msgid "Sao lưu có mật khẩu (chuyển sang máy khác)"
 msgstr "Password-protected backup (move to another computer)"
 
-#: src/tcc_live.pas:1955
+#: src/tcc_live.pas:2049
 msgid "Danh sách không kèm mật khẩu"
 msgstr "List without passwords"
 
-#: src/tcc_live.pas:1960
+#: src/tcc_live.pas:2054
 msgid "Đặt mật khẩu cho bản sao lưu (ít nhất 8 ký tự) – cần khi khôi phục, không lấy lại được nếu quên:"
 msgstr "Set a backup password (at least 8 characters) – needed to restore, cannot be recovered if forgotten:"
 
-#: src/tcc_live.pas:1963
+#: src/tcc_live.pas:2057
 msgid "Nhập lại mật khẩu sao lưu:"
 msgstr "Repeat the backup password:"
 
-#: src/tcc_live.pas:1967
+#: src/tcc_live.pas:2061
 msgid "Hai lần nhập mật khẩu không khớp."
 msgstr "The two passwords do not match."
 
-#: src/tcc_live.pas:1979
+#: src/tcc_live.pas:2073
 msgid "Đã tạo bản sao lưu (mã hóa bằng mật khẩu bạn đặt). Mở bằng Nhập danh sách trên máy khác."
 msgstr "Backup created (encrypted with your password). Open it with Import list on the other computer."
 
-#: src/tcc_live.pas:1984
+#: src/tcc_live.pas:2078
 msgid "Đã xuất danh sách (không kèm mật khẩu)."
 msgstr "List exported (without passwords)."
 
-#: src/tcc_live.pas:2003
+#: src/tcc_live.pas:2097
 msgid "Tự động"
 msgstr "Auto"
 
-#: src/tcc_live.pas:2005
+#: src/tcc_live.pas:2099
 msgid "%d ô"
 msgstr "%d tiles"
 
-#: src/tcc_live.pas:2018 src/tcc_live.pas:2039
+#: src/tcc_live.pas:2112 src/tcc_live.pas:2133
 msgid "Tự xoay trang: tắt"
 msgstr "Page tour: off"
 
-#: src/tcc_live.pas:2020 src/tcc_live.pas:2039
+#: src/tcc_live.pas:2114 src/tcc_live.pas:2133
 msgid "Tự xoay trang mỗi %d giây"
 msgstr "Page tour every %d seconds"
 
-#: src/tcc_live.pas:2086
+#: src/tcc_live.pas:2180
 msgid "Đã chụp: "
 msgstr "Saved: "
 
-#: src/tcc_live.pas:2099 src/tcc_live.pas:2142
+#: src/tcc_live.pas:2193 src/tcc_live.pas:2236
 msgid "Chọn một ô camera đang xem được trước."
 msgstr "Select a camera tile that is playing first."
 
-#: src/tcc_live.pas:2104
+#: src/tcc_live.pas:2198
 msgid "Đang chụp ảnh %s"
 msgstr "Taking a snapshot of %s"
 
-#: src/tcc_live.pas:2116
+#: src/tcc_live.pas:2210
 msgid "Đã dừng ghi %s"
 msgstr "Stopped recording %s"
 
-#: src/tcc_live.pas:2130
+#: src/tcc_live.pas:2224
 msgid "Đang ghi %s → %s"
 msgstr "Recording %s → %s"
 
-#: src/tcc_live.pas:2171
+#: src/tcc_live.pas:2265
 msgid "Xem lại từ thời điểm (năm-tháng-ngày giờ:phút, theo giờ của đầu ghi):"
 msgstr "Play back from (year-month-day hour:minute, recorder time):"
 
-#: src/tcc_live.pas:2179 src/tcc_rec.pas:639
+#: src/tcc_live.pas:2273 src/tcc_rec.pas:639
 msgid "Thời gian không hợp lệ."
 msgstr "Invalid time."
 
-#: src/tcc_live.pas:2183
+#: src/tcc_live.pas:2277
 msgid "Độ dài (phút):"
 msgstr "Length (minutes):"
 
-#: src/tcc_live.pas:2203
+#: src/tcc_live.pas:2297
 msgid "Đã tải đoạn ghi: "
 msgstr "Clip saved: "
 
-#: src/tcc_live.pas:2220
+#: src/tcc_live.pas:2314
 msgid "Xem lại qua RTSP hiện hỗ trợ đầu ghi / camera Hikvision, Ezviz, Dahua, Imou, KBVision, Uniview có địa chỉ IP. Hãng khác: dùng phần mềm của hãng hoặc thẻ nhớ."
 msgstr "RTSP playback currently supports Hikvision, Ezviz, Dahua, Imou, Uniview recorders / cameras with an IP address. Other brands: use the vendor software or memory card."
 
-#: src/tcc_live.pas:2232 src/tcc_rec.pas:646 src/tcc_rec.pas:950 src/tcc_rec.pas:989
+#: src/tcc_live.pas:2326 src/tcc_rec.pas:646 src/tcc_rec.pas:950 src/tcc_rec.pas:989
 msgid "Chưa có ffmpeg – mở tLive để tải tự động, hoặc cài ffmpeg."
 msgstr "ffmpeg is missing – open tLive to download it automatically, or install ffmpeg."
 
-#: src/tcc_live.pas:2239
+#: src/tcc_live.pas:2333
 msgid "Đang tải đoạn ghi %s"
 msgstr "Downloading clip %s"
 
-#: src/tcc_live.pas:2251
+#: src/tcc_live.pas:2345
 msgid "Chọn một ô camera trước."
 msgstr "Select a camera tile first."
 
-#: src/tcc_live.pas:2325
+#: src/tcc_live.pas:2419
 msgid "Toàn màn hình (cửa sổ riêng)"
 msgstr "Full screen (separate window)"
 
-#: src/tcc_live.pas:2326
+#: src/tcc_live.pas:2420
 msgid "Thu về lưới"
 msgstr "Back to grid"
 
-#: src/tcc_live.pas:2326
+#: src/tcc_live.pas:2420
 msgid "Phóng to trong lưới"
 msgstr "Enlarge in grid"
 
-#: src/tcc_live.pas:2327
+#: src/tcc_live.pas:2421
 msgid "Điều khiển PTZ…"
 msgstr "PTZ control…"
 
-#: src/tcc_live.pas:2328
+#: src/tcc_live.pas:2422
 msgid "Luồng chính (nét)"
 msgstr "Main stream (sharp)"
 
-#: src/tcc_live.pas:2332
+#: src/tcc_live.pas:2426
 msgid "Xem lại trên đầu ghi…"
 msgstr "Play back from recorder…"
 
-#: src/tcc_live.pas:2333
+#: src/tcc_live.pas:2427
 msgid "Tải đoạn ghi về máy…"
 msgstr "Download clip from recorder…"
 
-#: src/tcc_live.pas:2334
+#: src/tcc_live.pas:2428
 msgid "Mở thư mục ghi"
 msgstr "Open recordings folder"
 
-#: src/tcc_live.pas:2336
+#: src/tcc_live.pas:2430
 msgid "Thông tin luồng"
 msgstr "Stream info"
 
-#: src/tcc_live.pas:2340
+#: src/tcc_live.pas:2434
 msgid "Sao chép đường dẫn (không mật khẩu)"
 msgstr "Copy URL (without password)"
 
-#: src/tcc_live.pas:2342
+#: src/tcc_live.pas:2436
 msgid "Sửa thiết bị…"
 msgstr "Edit device…"
 
-#: src/tcc_live.pas:2360
+#: src/tcc_live.pas:2454
 msgid "Mã hóa: %s · %d×%d · %s khung hình/giây"
 msgstr "Codec: %s · %d×%d · %s fps"
 
-#: src/tcc_live.pas:2362 src/tcc_tool.pas:264
+#: src/tcc_live.pas:2456 src/tcc_tool.pas:264
 msgid "có tiếng"
 msgstr "with audio"
 
-#: src/tcc_live.pas:2407 src/tcc_tool.pas:285 src/tcc_tool.pas:330
+#: src/tcc_live.pas:2501 src/tcc_tool.pas:285 src/tcc_tool.pas:330
 msgid "Đang kiểm tra luồng"
 msgstr "Checking stream"
 
-#: src/tcc_live.pas:2430
+#: src/tcc_live.pas:2524
 msgid "Đã sao chép đường dẫn (mật khẩu đã ẩn)."
 msgstr "URL copied (password hidden)."
 
-#: src/tcc_live.pas:2449
+#: src/tcc_live.pas:2543
 msgid "Tên kênh %d (VD: Cổng trước, Kho, Quầy thu ngân):"
 msgstr "Name of channel %d (e.g. Front gate, Warehouse, Checkout):"
 
-#: src/tcc_live.pas:2518
+#: src/tcc_live.pas:2612
 msgid "Chọn kênh hiển thị"
 msgstr "Choose visible channels"
 
-#: src/tcc_live.pas:2545
+#: src/tcc_live.pas:2639
 msgid "Chọn hết"
 msgstr "Select all"
 
-#: src/tcc_live.pas:2547
+#: src/tcc_live.pas:2641
 msgid "Bỏ hết"
 msgstr "Clear all"
 
-#: src/tcc_live.pas:2659
+#: src/tcc_live.pas:2753
 msgid "Dò tối đa bao nhiêu kênh? (đầu ghi 4 / 8 / 16 / 32 kênh)"
 msgstr "Detect up to how many channels? (4 / 8 / 16 / 32-channel NVR)"
 
-#: src/tcc_live.pas:2666
+#: src/tcc_live.pas:2760
 msgid "Đang dò kênh %s"
 msgstr "Detecting channels of %s"
 
-#: src/tcc_live.pas:2719
+#: src/tcc_live.pas:2813
 msgid "Đang ghi hình %d camera – vẫn ghi tiếp khi rời màn hình này. Tiếp tục?"
 msgstr "Recording %d cameras – recording continues after leaving this screen. Continue?"
 
@@ -1689,7 +1697,7 @@ msgstr "Recording %d cameras – recording continues after leaving this screen. 
 msgid "Cỡ chữ & giao diện"
 msgstr "Text & UI size"
 
-#: src/tcc_main.pas:641 src/tcc_settings.pas:1170
+#: src/tcc_main.pas:641 src/tcc_settings.pas:1224
 msgid "Hướng dẫn sử dụng (F1)"
 msgstr "User guide (F1)"
 
@@ -1757,95 +1765,95 @@ msgstr "Unrecognized file type: %s"
 msgid "Đã mở bằng %s. Các file không hợp chế độ này được bỏ qua:"
 msgstr "Opened in %s. Files that do not fit this mode were skipped:"
 
-#: src/tcc_main.pas:1280
+#: src/tcc_main.pas:1282
 msgid "Đã chuyển %s từ %s tới %s."
 msgstr "Moved %s from %s to %s."
 
-#: src/tcc_main.pas:1282
+#: src/tcc_main.pas:1284
 msgid "Đã sửa lối tắt Desktop / Start menu. Dịch vụ tCam Gateway (nếu đã cài) trỏ sang chỗ mới – trên Linux chạy: systemctl --user daemon-reload && systemctl --user restart tcamkit-gateway"
 msgstr "Desktop / Start menu shortcuts updated. The tCam Gateway service (if installed) now points to the new place – on Linux run: systemctl --user daemon-reload && systemctl --user restart tcamkit-gateway"
 
-#: src/tcc_main.pas:1301
+#: src/tcc_main.pas:1303
 msgid "Khởi động lại để cập nhật"
 msgstr "Restart to update"
 
-#: src/tcc_main.pas:1302
+#: src/tcc_main.pas:1304
 msgid "Đã tải bản %s – bấm để cài và mở lại app (đang dùng %s)."
 msgstr "Version %s downloaded – click to install and restart the app (using %s)."
 
-#: src/tcc_main.pas:1308
+#: src/tcc_main.pas:1310
 msgid "Đang tải %s…"
 msgstr "Downloading %s…"
 
-#: src/tcc_main.pas:1309
+#: src/tcc_main.pas:1311
 msgid "Đang tải bản %s ở nền (đang dùng %s)."
 msgstr "Downloading version %s in the background (running %s)."
 
-#: src/tcc_main.pas:1318
+#: src/tcc_main.pas:1320
 msgid "Đang dùng bản mới nhất (%s) · kiểm tra lúc %s – bấm để xem Giới thiệu."
 msgstr "You have the latest version (%s) · checked %s – click for About."
 
-#: src/tcc_main.pas:1324
+#: src/tcc_main.pas:1326
 msgid "Có bản %s"
 msgstr "Version %s available"
 
-#: src/tcc_main.pas:1326
+#: src/tcc_main.pas:1328
 msgid "Có bản mới %s (đang dùng %s) – bấm để xem có gì mới và cập nhật."
 msgstr "Version %s is available (running %s) – click to see what's new and update."
 
-#: src/tcc_main.pas:1332
+#: src/tcc_main.pas:1334
 msgid "%s · đã cũ"
 msgstr "%s · outdated"
 
-#: src/tcc_main.pas:1333
+#: src/tcc_main.pas:1335
 msgid "Bấm để cập nhật."
 msgstr "Click to update."
 
-#: src/tcc_main.pas:1340
+#: src/tcc_main.pas:1342
 msgid "Phiên bản %s · chưa kiểm tra bản mới – bấm để kiểm tra ngay."
 msgstr "Version %s · not checked for updates yet – click to check now."
 
-#: src/tcc_main.pas:1417 src/tcc_settings.pas:734
+#: src/tcc_main.pas:1419 src/tcc_settings.pas:734
 msgid "Mở lại tCamKit ngay để áp dụng?"
 msgstr "Restart tCamKit now to apply?"
 
-#: src/tcc_main.pas:1476
+#: src/tcc_main.pas:1478
 msgid "Có lỗi xảy ra: "
 msgstr "An error occurred: "
 
-#: src/tcc_main.pas:1477
+#: src/tcc_main.pas:1479
 msgid "Chi tiết đã ghi vào: "
 msgstr "Details were saved to: "
 
-#: src/tcc_main.pas:1477
+#: src/tcc_main.pas:1479
 msgid "Gửi file này cho tinsoftware để sửa nhanh."
 msgstr "Send this file to tinsoftware for a quick fix."
 
-#: src/tcc_main.pas:1528
+#: src/tcc_main.pas:1530
 msgid "Đang tải bản mới %s ở nền…"
 msgstr "Downloading new version %s in the background…"
 
-#: src/tcc_main.pas:1571
+#: src/tcc_main.pas:1573
 msgid "Không kiểm tra được bản mới: "
 msgstr "Could not check for updates: "
 
-#: src/tcc_main.pas:1577
+#: src/tcc_main.pas:1579
 msgid "Bạn đang dùng bản mới nhất (%s)."
 msgstr "You are using the latest version (%s)."
 
-#: src/tcc_main.pas:1593
+#: src/tcc_main.pas:1595
 msgid "Không tải được bản cập nhật: "
 msgstr "Could not download the update: "
 
-#: src/tcc_main.pas:1638
+#: src/tcc_main.pas:1640
 msgid "Đang tải bản mới…"
 msgstr "Downloading the new version…"
 
-#: src/tcc_main.pas:1650
+#: src/tcc_main.pas:1652
 msgid "Đã tải bản mới – bấm nút Khởi động lại để cập nhật trên thanh đầu khi xong việc đang làm."
 msgstr "Update downloaded – click Restart to update in the header when you are done."
 
-#: src/tcc_main.pas:1656
+#: src/tcc_main.pas:1658
 msgid "Không cài được bản cập nhật: "
 msgstr "Could not install the update: "
 
@@ -1949,27 +1957,27 @@ msgstr "Build RTSP URLs by brand, check streams (resolution, codec, FPS), calcul
 msgid "Không kết nối được dịch vụ ONVIF"
 msgstr "Cannot reach the ONVIF service"
 
-#: src/tcc_onvif.pas:1096
+#: src/tcc_onvif.pas:1092
 msgid "Chưa có địa chỉ IP."
 msgstr "No IP address yet."
 
-#: src/tcc_onvif.pas:1214
+#: src/tcc_onvif.pas:1210
 msgid "Thiết bị không trả lời API (ISAPI / CGI / ONVIF) – dùng cách thử từng kênh."
 msgstr "The device did not answer the API (ISAPI / CGI / ONVIF) – trying each channel instead."
 
-#: src/tcc_onvif.pas:1254
+#: src/tcc_onvif.pas:1250
 msgid "Thiết bị không có PTZ qua ONVIF (camera cố định, hoặc chưa bật ONVIF)."
 msgstr "The device has no PTZ over ONVIF (fixed camera, or ONVIF not enabled)."
 
-#: src/tcc_onvif.pas:1289
+#: src/tcc_onvif.pas:1285
 msgid "Camera không trả về profile ONVIF."
 msgstr "The camera returned no ONVIF profile."
 
-#: src/tcc_onvif.pas:1384
+#: src/tcc_onvif.pas:1380
 msgid "Sai tài khoản"
 msgstr "Wrong username"
 
-#: src/tcc_onvif.pas:1433
+#: src/tcc_onvif.pas:1429
 msgid "Camera không trả về đường dẫn luồng."
 msgstr "The camera returned no stream URL."
 
@@ -2021,7 +2029,7 @@ msgstr "Scheduled recording (coming soon)"
 msgid "Máy chủ MCP cho trợ lý AI (sắp có)"
 msgstr "MCP server for AI assistants (coming soon)"
 
-#: src/tcc_proform.pas:98 src/tcc_proform.pas:110 src/tcc_settings.pas:1146
+#: src/tcc_proform.pas:98 src/tcc_proform.pas:110 src/tcc_settings.pas:1168
 msgid "Kích hoạt Pro"
 msgstr "Activate Pro"
 
@@ -2589,11 +2597,11 @@ msgstr "Large grids use sub streams and fewer frames per second; a single enlarg
 msgid "Dữ liệu"
 msgstr "Data"
 
-#: src/tcc_settings.pas:450 src/tcc_settings.pas:1175
+#: src/tcc_settings.pas:450 src/tcc_settings.pas:1233
 msgid "Dữ liệu lưu tại: "
 msgstr "Data stored in: "
 
-#: src/tcc_settings.pas:450 src/tcc_settings.pas:1175
+#: src/tcc_settings.pas:450 src/tcc_settings.pas:1233
 msgid "  (portable – cạnh file exe)"
 msgstr "  (portable – next to the exe)"
 
@@ -2693,7 +2701,7 @@ msgstr "Check for updates on startup (at most once a day)"
 msgid "Đang dùng bản %s. Bản mới lấy từ trang phát hành chính thức (GitHub Releases), có kiểm tra mã SHA-256 trước khi cài."
 msgstr "Current version %s. Updates come from the official release page (GitHub Releases) and are SHA-256 verified before installing."
 
-#: src/tcc_settings.pas:559 src/tcc_settings.pas:1145
+#: src/tcc_settings.pas:559 src/tcc_settings.pas:1167
 msgid "Kiểm tra bản mới"
 msgstr "Check for updates"
 
@@ -2705,7 +2713,7 @@ msgstr "Clean up old versions"
 msgid "Thư mục cài"
 msgstr "Install folder"
 
-#: src/tcc_settings.pas:575 src/tkit_link.pas:624
+#: src/tcc_settings.pas:575 src/tkit_link.pas:626
 msgid "Di chuyển…"
 msgstr "Move…"
 
@@ -2765,75 +2773,103 @@ msgstr "The app will copy its whole install folder to the new place, reopen ther
 msgid "Đã chép sang %s nhưng không mở được app ở đó: %s"
 msgstr "Copied to %s but could not start the app there: %s"
 
-#: src/tcc_settings.pas:1142
+#: src/tcc_settings.pas:1164
 msgid "Giới thiệu "
 msgstr "About "
 
-#: src/tcc_settings.pas:1158
+#: src/tcc_settings.pas:1180
 msgid "Phiên bản "
 msgstr "Version "
 
-#: src/tcc_settings.pas:1160
+#: src/tcc_settings.pas:1182
 msgid "Một app xem camera mọi hãng: tLive xem trực tiếp, tScan tìm camera, tRec ghi hình & xem lại, tTool công cụ camera. Chuẩn RTSP / ONVIF, không cần app của từng hãng."
 msgstr "One app for every camera brand: tLive live view, tScan camera discovery, tRec recordings, tTool camera tools. Standard RTSP / ONVIF, no vendor apps needed."
 
-#: src/tcc_settings.pas:1163
+#: src/tcc_settings.pas:1199
 msgid "Phát triển bởi "
 msgstr "Developed by "
 
-#: src/tcc_settings.pas:1173
+#: src/tcc_settings.pas:1208
+msgid "Thấy app hữu ích?"
+msgstr "Find it useful?"
+
+#: src/tcc_settings.pas:1209
+msgid "Ủng hộ tinsoftware"
+msgstr "Support tinsoftware"
+
+#: src/tcc_settings.pas:1210
+msgid "(không bắt buộc – nhưng cà phê giúp code chạy nhanh hơn)"
+msgstr "(optional – but coffee makes the code run faster)"
+
+#: src/tcc_settings.pas:1221
+msgid "Hướng dẫn"
+msgstr "Guides"
+
+#: src/tcc_settings.pas:1228
+msgid "Hướng dẫn dòng lệnh"
+msgstr "Command-line guide"
+
+#: src/tcc_settings.pas:1231
 msgid "Quyền riêng tư"
 msgstr "Privacy"
 
-#: src/tcc_settings.pas:1177
+#: src/tcc_settings.pas:1235
+msgid "Chính sách quyền riêng tư"
+msgstr "Privacy policy"
+
+#: src/tcc_settings.pas:1237
+msgid "Điều khoản sử dụng"
+msgstr "Terms of use"
+
+#: src/tcc_settings.pas:1240
 msgid "Bản quyền nội dung"
 msgstr "Content rights"
 
-#: src/tcc_settings.pas:1180
+#: src/tcc_settings.pas:1243
 msgid "Phím tắt"
 msgstr "Keyboard shortcuts"
 
-#: src/tcc_settings.pas:1181
+#: src/tcc_settings.pas:1244
 msgid "F1 hướng dẫn · Ctrl+, cài đặt · Esc về màn hình chính · Ctrl+1…4 chuyển chế độ · Enter xem toàn màn hình · F5 làm mới"
 msgstr "F1 guide · Ctrl+, settings · Esc home screen · Ctrl+1…4 switch mode · Enter full screen · F5 refresh"
 
-#: src/tcc_settings.pas:1184
+#: src/tcc_settings.pas:1247
 msgid "Dòng lệnh: tCamKit-cli --help · Công cụ: ffmpeg, ffprobe, ffplay (tự tải khi cần)."
 msgstr "Command line: tCamKit-cli --help · Tools: ffmpeg, ffprobe, ffplay (downloaded when needed)."
 
-#: src/tcc_settings.pas:1186
+#: src/tcc_settings.pas:1249
 msgid "Phông Chakra Petch, Exo 2 (SIL OFL) · biểu tượng Lucide (ISC) · FFmpeg (LGPL / GPL, chạy như chương trình riêng)."
 msgstr "Chakra Petch, Exo 2 fonts (SIL OFL) · Lucide icons (ISC) · FFmpeg (LGPL / GPL, run as a separate program)."
 
-#: src/tcc_stream.pas:139
+#: src/tcc_stream.pas:153
 msgid "Sai đường dẫn luồng (kênh / luồng không có)."
 msgstr "Wrong stream URL (channel / stream does not exist)."
 
-#: src/tcc_stream.pas:141
+#: src/tcc_stream.pas:155
 msgid "Camera từ chối kết nối – kiểm tra cổng RTSP và đã bật RTSP chưa."
 msgstr "The camera refused the connection – check the RTSP port and that RTSP is enabled."
 
-#: src/tcc_stream.pas:143 src/tcc_stream.pas:427
+#: src/tcc_stream.pas:157 src/tcc_stream.pas:442
 msgid "Không kết nối được – camera tắt, sai địa chỉ IP hoặc khác mạng."
 msgstr "Cannot connect – the camera is off, the IP is wrong or it is on another network."
 
-#: src/tcc_stream.pas:145
+#: src/tcc_stream.pas:159
 msgid "Camera không nhận RTSP qua TCP."
 msgstr "The camera does not accept RTSP over TCP."
 
-#: src/tcc_stream.pas:147
+#: src/tcc_stream.pas:161
 msgid "Mất kết nối."
 msgstr "Connection lost."
 
-#: src/tcc_stream.pas:418
+#: src/tcc_stream.pas:433
 msgid "Chưa có ffmpeg – mở Cài đặt › Công cụ hoặc bấm Xem để tải."
 msgstr "ffmpeg is missing – open Settings › Tools or click View to download it."
 
-#: src/tcc_stream.pas:829
+#: src/tcc_stream.pas:919
 msgid "Chưa có ffplay (đi kèm ffmpeg)."
 msgstr "ffplay is missing (comes with ffmpeg)."
 
-#: src/tcc_stream.pas:865
+#: src/tcc_stream.pas:955
 msgid "Chưa có ffprobe (đi kèm ffmpeg)."
 msgstr "ffprobe is missing (comes with ffmpeg)."
 
@@ -3125,179 +3161,183 @@ msgstr "This key is not for %s (or needs a newer %s)."
 msgid "mọi app tKit (tFolderAudit, tNetKit, tCleanKit, tVideoAuto, tMediaKit…), cả app ra sau"
 msgstr "every tKit app (tFolderAudit, tNetKit, tCleanKit, tVideoAuto, tMediaKit…), including future apps"
 
-#: src/tkit_link.pas:571
+#: src/tkit_link.pas:573
 msgid "Ứng dụng liên kết"
 msgstr "Linked apps"
 
-#: src/tkit_link.pas:577
+#: src/tkit_link.pas:579
 msgid "Các app máy tính của tinsoftware tự tìm thấy nhau trên máy này (mỗi app tự ghi danh khi mở – không cần cài đặt, không cần quyền quản trị) để gửi việc qua lại."
 msgstr "tinsoftware desktop apps find each other on this machine (each app registers itself when opened – no installer, no admin rights) to hand work to one another."
 
-#: src/tkit_link.pas:578
+#: src/tkit_link.pas:580
 msgid "App chưa có thì cài tự động từ trang phát hành chính thức (kiểm tra SHA-256)."
 msgstr "Missing apps can be installed automatically from the official release page (SHA-256 checked)."
 
-#: src/tkit_link.pas:584
+#: src/tkit_link.pas:586
 msgid "Kiểm kê dung lượng & phân quyền thư mục, file trùng lặp, báo cáo cho IT."
 msgstr "Audits folder size & permissions, duplicate files, reports for IT."
 
-#: src/tkit_link.pas:586
+#: src/tkit_link.pas:588
 msgid "Quét mạng nội bộ, kho thiết bị, giám sát – tìm thư mục chia sẻ rồi gửi sang tFolderAudit kiểm kê."
 msgstr "Local network scan, device inventory, monitoring – finds shared folders and sends them to tFolderAudit for auditing."
 
-#: src/tkit_link.pas:588
+#: src/tkit_link.pas:590
 msgid "Tải video / playlist theo quy tắc, quản lý thư viện video và xử lý hàng loạt (cắt, đổi khung, tốc độ…)."
 msgstr "Downloads videos / playlists by rules, manages a video library and batch-processes videos (trim, reframe, speed…)."
 
-#: src/tkit_link.pas:590
+#: src/tkit_link.pas:592
 msgid "Dọn rác hệ thống, trình duyệt, Zalo, cache AI & lập trình an toàn – xem trước, cách ly, hoàn tác."
 msgstr "Safely cleans system, browser, Zalo, AI & developer caches – preview, quarantine, undo."
 
-#: src/tkit_link.pas:592
+#: src/tkit_link.pas:594
 msgid "Dựng video, làm karaoke, sửa audio và ảnh trong một app – xử lý hết trên máy."
 msgstr "Video editing, karaoke making, audio and image editing in one app – everything processed on your computer."
 
-#: src/tkit_link.pas:594
+#: src/tkit_link.pas:596
 msgid "Điều khiển máy tính từ xa trong mạng nội bộ / VPN (mã hóa đầu cuối, không tài khoản), truyền tệp, trình chiếu và quay màn hình."
 msgstr "Remote desktop over your local network / VPN (end-to-end encrypted, no account), file transfer, presenting and screen recording."
 
-#: src/tkit_link.pas:606
+#: src/tkit_link.pas:608
 msgid "Chưa có trên máy này."
 msgstr "Not on this machine."
 
-#: src/tkit_link.pas:611
+#: src/tkit_link.pas:613
 msgid "Đã có · phiên bản %s · %s"
 msgstr "Installed · version %s · %s"
 
-#: src/tkit_link.pas:613
+#: src/tkit_link.pas:615
 msgid "Đã có · %s"
 msgstr "Installed · %s"
 
-#: src/tkit_link.pas:615
+#: src/tkit_link.pas:617
 msgid "(đường dẫn tự chọn)"
 msgstr "(custom path)"
 
-#: src/tkit_link.pas:621
+#: src/tkit_link.pas:623
 msgid "Mở"
 msgstr "Open"
 
-#: src/tkit_link.pas:622
+#: src/tkit_link.pas:624
 msgid "Cài / cài lại…"
 msgstr "Install / reinstall…"
 
-#: src/tkit_link.pas:623 src/tkit_link.pas:674
+#: src/tkit_link.pas:625 src/tkit_link.pas:676
 msgid "Chọn đường dẫn…"
 msgstr "Choose path…"
 
-#: src/tkit_link.pas:626
+#: src/tkit_link.pas:628
 msgid "Giới thiệu"
 msgstr "About"
 
-#: src/tkit_link.pas:647
+#: src/tkit_link.pas:649
 msgid "%s đã có trên máy này (phiên bản %s)."
 msgstr "%s is already on this computer (version %s)."
 
-#: src/tkit_link.pas:649
+#: src/tkit_link.pas:651
 msgid "%s đã có trên máy này."
 msgstr "%s is already on this computer."
 
-#: src/tkit_link.pas:652
+#: src/tkit_link.pas:654
 msgid "Tải & cài lại: tải bản mới nhất từ trang phát hành chính thức (kiểm tra SHA-256) và cài đè vào %s – giữ nguyên cấu hình, không cần quyền quản trị. Đóng %s trước khi cài lại."
 msgstr "Download & reinstall: downloads the latest version from the official release page (SHA-256 checked) and installs it over %s – settings are kept, no administrator rights needed. Close %s before reinstalling."
 
-#: src/tkit_link.pas:655 src/tkit_link.pas:663
+#: src/tkit_link.pas:657 src/tkit_link.pas:665
 msgid "Linux: cài gói .deb hoặc .tar.gz ở trang tải, rồi mở lại."
 msgstr "Linux: install the .deb or .tar.gz package from the download page, then try again."
 
-#: src/tkit_link.pas:665
+#: src/tkit_link.pas:667
 msgid "Tải & cài tự động: tải bản mới nhất từ trang phát hành chính thức (kiểm tra SHA-256), giải nén vào %s – không cần quyền quản trị."
 msgstr "Download & install automatically: gets the latest version from the official release page (SHA-256 checked) and extracts it to %s – no admin rights needed."
 
-#: src/tkit_link.pas:666
+#: src/tkit_link.pas:668
 msgid "Bấm Tải & cài tự động để chọn thư mục khác."
 msgstr "Click Download & install to choose another folder."
 
-#: src/tkit_link.pas:673
+#: src/tkit_link.pas:675
 msgid "Tải & cài tự động"
 msgstr "Download & install"
 
-#: src/tkit_link.pas:675
+#: src/tkit_link.pas:677
 msgid "Mở trang tải"
 msgstr "Open download page"
 
-#: src/tkit_link.pas:927
+#: src/tkit_link.pas:678
+msgid "Tải & cài lại"
+msgstr "Download & reinstall"
+
+#: src/tkit_link.pas:938
 msgid "Không chép được %s: %s"
 msgstr "Could not copy %s: %s"
 
-#: src/tkit_link.pas:938 src/tkit_link.pas:1371
+#: src/tkit_link.pas:949 src/tkit_link.pas:1382
 msgid "Không tạo được thư mục %s (cần quyền quản trị?)"
 msgstr "Could not create folder %s (administrator rights needed?)"
 
-#: src/tkit_link.pas:1077 src/tkit_link.pas:1135
+#: src/tkit_link.pas:1088 src/tkit_link.pas:1146
 msgid "Thư mục mới trùng hoặc nằm trong thư mục đang cài."
 msgstr "The new folder is the same as, or inside, the current install folder."
 
-#: src/tkit_link.pas:1082 src/tkit_link.pas:1140
+#: src/tkit_link.pas:1093 src/tkit_link.pas:1151
 msgid "Thư mục %s không trống – chọn thư mục trống hoặc chưa có."
 msgstr "Folder %s is not empty – choose an empty or new folder."
 
-#: src/tkit_link.pas:1087
+#: src/tkit_link.pas:1098
 msgid "%s đang chạy – đóng app rồi thử lại."
 msgstr "%s is running – close it and try again."
 
-#: src/tkit_link.pas:1090 src/tkit_link.pas:1144
+#: src/tkit_link.pas:1101 src/tkit_link.pas:1155
 msgid "Đang chép %s → %s…"
 msgstr "Copying %s → %s…"
 
-#: src/tkit_link.pas:1101 src/tkit_link.pas:1152
+#: src/tkit_link.pas:1112 src/tkit_link.pas:1163
 msgid "Bản chép không đủ tệp – giữ nguyên chỗ cũ."
 msgstr "The copy is incomplete – the old location is kept."
 
-#: src/tkit_link.pas:1105
+#: src/tkit_link.pas:1116
 msgid "Đang xoá thư mục cũ…"
 msgstr "Deleting the old folder…"
 
-#: src/tkit_link.pas:1107
+#: src/tkit_link.pas:1118
 msgid "Đã chuyển nhưng còn sót tệp ở %s – xoá tay giúp."
 msgstr "Moved, but some files remain in %s – please delete them by hand."
 
-#: src/tkit_link.pas:1244
+#: src/tkit_link.pas:1255
 msgid "Linux: cài bằng gói .deb / .tar.gz ở trang tải (%s)"
 msgstr "Linux: install the .deb / .tar.gz package from the download page (%s)"
 
-#: src/tkit_link.pas:1248
+#: src/tkit_link.pas:1259
 msgid "Đang hỏi bản phát hành mới nhất…"
 msgstr "Checking the latest release…"
 
-#: src/tkit_link.pas:1294
+#: src/tkit_link.pas:1305
 msgid "Bản phát hành %s không có %s"
 msgstr "Release %s has no %s"
 
-#: src/tkit_link.pas:1317
+#: src/tkit_link.pas:1328
 msgid "Bản phát hành %s không có mã SHA-256 – không cài"
 msgstr "Release %s has no SHA-256 checksum – not installing"
 
-#: src/tkit_link.pas:1323
+#: src/tkit_link.pas:1334
 msgid "Đang tải %s %s…"
 msgstr "Downloading %s %s…"
 
-#: src/tkit_link.pas:1333
+#: src/tkit_link.pas:1344
 msgid "SHA-256 không khớp – gói tải về bị hỏng hoặc bị sửa, đã huỷ"
 msgstr "SHA-256 mismatch – the download is corrupted or tampered with, cancelled"
 
-#: src/tkit_link.pas:1338
+#: src/tkit_link.pas:1349
 msgid "Đang giải nén vào %s…"
 msgstr "Extracting to %s…"
 
-#: src/tkit_link.pas:1350
+#: src/tkit_link.pas:1361
 msgid "Giải nén: "
 msgstr "Unzip: "
 
-#: src/tkit_link.pas:1388
+#: src/tkit_link.pas:1399
 msgid "Gói %s không có %s"
 msgstr "Package %s does not contain %s"
 
-#: src/tkit_link.pas:1420
+#: src/tkit_link.pas:1431
 msgid "Ứng dụng khác của tinsoftware – đã có trên máy thì bấm để mở, chưa có thì mở trang giới thiệu"
 msgstr "Another tinsoftware app – click to open it if installed, otherwise its web page"
 

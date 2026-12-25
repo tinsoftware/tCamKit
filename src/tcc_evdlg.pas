@@ -174,13 +174,12 @@ var
   sig: string;
   want: Integer;
 begin
-  FEv := ReadEventLog(0, 500);
   want := FKind.ItemIndex - 1;   // -1 = mọi loại
-  sig := IntToStr(Length(FEv)) + '|' + IntToStr(want);
-  if Length(FEv) > 0 then
-    sig := sig + '|' + FloatToStr(FEv[0].T);
+  // nhật ký chưa đổi (kích thước, giờ sửa) và bộ lọc như cũ → khỏi đọc lại tệp (có thể tới 5 MB) mỗi 2 giây
+  sig := EventLogStamp + '|' + IntToStr(want);
   if sig = FSig then
     Exit;
+  FEv := ReadEventLog(0, 500);
   FSig := sig;
   sel := FList.ItemIndex;
   FList.Items.BeginUpdate;

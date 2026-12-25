@@ -70,16 +70,30 @@ type
   TCamRecorder = class
   private
     FProc: TProcess;
-    FDir: string;
+    FDir, FUrl, FLastErr: string;
     FStarted: TDateTime;
+    FWanted: Boolean;
+    FRetryAt: QWord;
+    FBackoff, FRestarts: Integer;
+    function Launch(out Err: string): Boolean;
+    procedure Drain;
   public
     destructor Destroy; override;
     { ghi Url vào Dir (tự tạo), tên tệp theo ngày giờ; False + Err nếu không chạy được ffmpeg }
     function Start(const Url, Dir: string; out Err: string): Boolean;
     procedure Stop;
+    { đang chạy ffmpeg (đồng thời đọc bỏ đầu ra để ffmpeg không nghẽn ống – ghi 24/7) }
     function Running: Boolean;
+    { gọi định kỳ: ffmpeg đã thoát (rớt mạng, camera khởi động lại) mà người dùng vẫn muốn ghi → chạy lại, chờ 5 → 60 giây;
+      True khi vừa chạy lại }
+    function Poll: Boolean;
+    { muốn ghi nhưng ffmpeg đang không chạy (đang chờ chạy lại) }
+    function Interrupted: Boolean;
     property Dir: string read FDir;
     property Started: TDateTime read FStarted;
+    property Restarts: Integer read FRestarts;
+    { dòng lỗi cuối của ffmpeg (đã che mật khẩu) }
+    property LastErr: string read FLastErr;
   end;
 
   TStreamInfo = record
@@ -146,7 +160,8 @@ begin
   else if Trim(E) = '' then
     Result := _('Mất kết nối.')
   else
-    Result := Trim(RightStr(Trim(E), 160));
+    // không khớp mẫu nào: trả chữ gốc nhưng LUÔN che tài khoản / mật khẩu (ffmpeg in "Error opening input file rtsp://user:pass@…")
+    Result := Trim(RightStr(Trim(ScrubSecrets(E)), 160));
 end;
 
 { chỉ giữ dòng báo lỗi trong đầu ra ffmpeg (mức info có nhiều dòng thông tin) }
@@ -166,7 +181,7 @@ begin
       if (Pos('error', l) > 0) or (Pos('failed', l) > 0) or (Pos('refused', l) > 0) or (Pos('401', l) > 0) or
         (Pos('404', l) > 0) or (Pos('timed out', l) > 0) or (Pos('timeout', l) > 0) or (Pos('not found', l) > 0) or
         (Pos('unauthorized', l) > 0) or (Pos('invalid', l) > 0) or (Pos('unreachable', l) > 0) or (Pos('461', l) > 0) then
-        Result := Result + sl[i] + LineEnding;
+        Result := Result + ScrubSecrets(sl[i]) + LineEnding;
     end;
   finally
     sl.Free;
@@ -224,7 +239,7 @@ begin
   FLock.Enter;
   try
     FState := S;
-    FErr := E;
+    FErr := ScrubSecrets(E);
   finally
     FLock.Leave;
   end;
@@ -620,36 +635,109 @@ begin
   inherited Destroy;
 end;
 
+procedure TCamRecorder.Drain;
+var
+  buf: array[0..4095] of Byte;
+  n: Integer;
+  t: string;
+begin
+  if (FProc = nil) or (FProc.Output = nil) then
+    Exit;
+  try
+    while FProc.Output.NumBytesAvailable > 0 do
+    begin
+      n := FProc.Output.Read(buf, SizeOf(buf));
+      if n <= 0 then
+        Break;
+      SetString(t, PAnsiChar(@buf[0]), n);
+      t := Trim(ErrLines(t));
+      if t <> '' then
+        FLastErr := RightStr(t, 300);
+    end;
+  except
+  end;
+end;
+
 function TCamRecorder.Running: Boolean;
 begin
+  Drain;
   Result := (FProc <> nil) and FProc.Running;
 end;
 
+function TCamRecorder.Interrupted: Boolean;
+begin
+  Result := FWanted and not Running;
+end;
+
+function TCamRecorder.Poll: Boolean;
+var
+  e: string;
+begin
+  Result := False;
+  if not FWanted or Running then
+  begin
+    if FWanted and (FProc <> nil) and (Now - FStarted > 2 / 1440) then
+      FBackoff := 0;   // chạy ổn hơn 2 phút → lần rớt sau chờ lại từ đầu
+    Exit;
+  end;
+  if FRetryAt = 0 then
+  begin
+    // vừa phát hiện thoát: hẹn giờ chạy lại
+    FBackoff := Min(60, Max(5, FBackoff * 2));
+    FRetryAt := GetTickCount64 + QWord(FBackoff) * 1000;
+    Exit;
+  end;
+  if GetTickCount64 < FRetryAt then
+    Exit;
+  FRetryAt := 0;
+  if FProc <> nil then
+    FreeAndNil(FProc);
+  if Launch(e) then
+  begin
+    Inc(FRestarts);
+    Result := True;
+  end
+  else
+    FLastErr := e;
+end;
+
 function TCamRecorder.Start(const Url, Dir: string; out Err: string): Boolean;
+begin
+  FUrl := Url;
+  FDir := Dir;
+  FBackoff := 0;
+  FRetryAt := 0;
+  Result := Launch(Err);
+  FWanted := Result;
+end;
+
+function TCamRecorder.Launch(out Err: string): Boolean;
 var
   a: TStringArray;
   i: Integer;
+  w: Boolean;
 begin
   Err := '';
+  w := FWanted;
   Stop;
+  FWanted := w;
   Result := False;
   if FFmpegExe = '' then
   begin
     Err := _('Chưa có ffmpeg.');
     Exit;
   end;
-  FDir := Dir;
-  ForceDirectories(Dir);
+  ForceDirectories(FDir);
   FProc := TProcess.Create(nil);
   FProc.Executable := FFmpegExe;
   FProc.Parameters.AddStrings(['-hide_banner', '-loglevel', 'error']);
-  a := InputArgs(Url);
+  a := InputArgs(FUrl);
   for i := 0 to High(a) do
     FProc.Parameters.Add(a[i]);
   FProc.Parameters.AddStrings(['-map', '0:v:0', '-map', '0:a:0?', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '64k',
     '-f', 'segment', '-segment_time', '900', '-reset_timestamps', '1', '-strftime', '1',
     '-segment_format', 'mp4', '-segment_format_options', 'movflags=+frag_keyframe+empty_moov+default_base_moof',
-    IncludeTrailingPathDelimiter(Dir) + '%Y-%m-%d_%H-%M-%S.mp4']);
+    IncludeTrailingPathDelimiter(FDir) + '%Y-%m-%d_%H-%M-%S.mp4']);
   FProc.Options := [poUsePipes, poNoConsole, poStderrToOutPut];
   try
     FProc.Execute;
@@ -671,6 +759,8 @@ var
   q: string;
   buf: array[0..4095] of Byte;
 begin
+  FWanted := False;
+  FRetryAt := 0;
   if FProc = nil then
     Exit;
   if FProc.Running then

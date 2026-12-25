@@ -53,6 +53,7 @@ LI	**Địa chỉ dự phòng**: thêm tên miền DDNS (kèm cổng RTSP đã m
 LI	**Dò kênh** đọc thẳng số kênh và **tên kênh** từ đầu ghi (Hikvision ISAPI, Dahua / KBVision CGI, ONVIF); thiết bị không trả lời thì thử luồng từng kênh.
 LI	**Sao lưu có mật khẩu** (Xuất danh sách › *.tccbak*): mang danh sách (kèm mật khẩu camera) sang máy khác – tệp mã hóa ChaCha20-Poly1305 bằng mật khẩu bạn đặt; máy mới: Nhập danh sách › chọn tệp › nhập mật khẩu. Quên mật khẩu sao lưu thì không mở được.
 LI	**Ghi hình chống mất điện**: tệp MP4 phân mảnh – mất điện / tắt máy đột ngột chỉ mất vài giây cuối, tệp vẫn xem được.
+LI	**Ghi hình tự nối lại**: rớt mạng / camera khởi động lại → ô hiện **REC** màu cam (chấm rỗng), app tự ghi tiếp sau 5 – 60 giây sang tệp mới và báo ở dòng trạng thái.
 P	**Tổng quan (từ 0.3):** nút **Tổng quan** – số địa điểm, thiết bị, kênh; **thiết bị trực tuyến** (app thử mở kết nối tới từng thiết bị, lần lượt địa chỉ chính rồi dự phòng – không đăng nhập); số kênh đang ghi; dung lượng trống của ổ ghi; lỗi gần đây của các ô đang xem.
 LI	Lưới nhiều ô dùng **luồng phụ** (nhẹ); 1 ô / phóng to / bật *Luồng chính* dùng **luồng chính** (nét). Đổi lưới hay trang không ngắt các kênh đang xem.
 LI	Mất kết nối: ô báo lý do (sai mật khẩu, sai đường dẫn, camera tắt…) và **tự nối lại**. Sai mật khẩu thì 60 giây mới thử lại – tránh camera khoá tài khoản.

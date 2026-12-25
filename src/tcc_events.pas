@@ -83,6 +83,11 @@ function EventJson(const E: TCamEvent): string;
 procedure AppendEventLog(const E: TCamEvent);
 { đọc nhật ký: mới nhất trước, tối đa Limit, từ Since (0 = mọi lúc) }
 function ReadEventLog(Since: TDateTime; Limit: Integer): TCamEvents;
+{ như trên nhưng chỉ lấy sự kiện trong [Since, UpTo) (UpTo = 0: tới hiện tại) – sự kiện mới hơn UpTo không tính vào Limit;
+  đọc cả tệp đã xoay vòng (.1) khi tệp hiện tại chưa đủ }
+function ReadEventLogRange(Since, UpTo: TDateTime; Limit: Integer): TCamEvents;
+{ dấu kích thước + giờ sửa của nhật ký – không đổi thì khỏi đọc lại }
+function EventLogStamp: string;
 
 implementation
 
@@ -231,9 +236,10 @@ begin
     Delete(Buf, 1, q + Length('</EventNotificationAlert>') - 1);
     typ := Trim(TagValue(blk, 'eventType'));
     st := LowerCase(Trim(TagValue(blk, 'activeState')));
-    ch := StrToIntDef(Trim(TagValue(blk, 'channelID')), 0);
+    // đầu ghi đời cũ báo kênh IP là 33, 34… ở channelID – dynChannelID (nếu có) là số kênh người dùng thấy
+    ch := StrToIntDef(Trim(TagValue(blk, 'dynChannelID')), 0);
     if ch = 0 then
-      ch := StrToIntDef(Trim(TagValue(blk, 'dynChannelID')), 0);
+      ch := StrToIntDef(Trim(TagValue(blk, 'channelID')), 0);
     // nhịp "videoloss inactive" mỗi vài giây là tín hiệu còn sống – không phải sự kiện
     if SameText(typ, 'videoloss') and (st = 'inactive') then
       Continue;
@@ -320,7 +326,7 @@ begin
   l := LowerCase(Topic);
   if (Pos('people', l) > 0) or (Pos('human', l) > 0) or (Pos('person', l) > 0) then
     Result := ekHuman
-  else if (Pos('vehicle', l) > 0) or (Pos('car', l) > 0) then
+  else if (Pos('vehicle', l) > 0) or (Pos('/car', l) > 0) or (Pos(':car', l) > 0) or EndsStr('car', l) and not EndsStr('sdcard', l) then
     Result := ekVehicle
   else if (Pos('linedetector', l) > 0) or (Pos('linecross', l) > 0) then
     Result := ekLine
@@ -483,7 +489,7 @@ begin
     StrToIntDef(Copy(S, 12, 2), 0), StrToIntDef(Copy(S, 15, 2), 0), StrToIntDef(Copy(S, 18, 2), 0), 0, T);
 end;
 
-function ReadEventLog(Since: TDateTime; Limit: Integer): TCamEvents;
+function ReadLogFile(const FN: string; Since, UpTo: TDateTime; Limit: Integer; var Res: TCamEvents): Boolean;
 var
   L: TStringList;
   i: Integer;
@@ -491,15 +497,15 @@ var
   o: TJSONObject;
   e: TCamEvent;
 begin
-  Result := nil;
-  if not FileExists(EventLogFile) then
+  Result := True;   // True = có thể còn cũ hơn ở tệp trước
+  if not FileExists(FN) then
     Exit;
   L := TStringList.Create;
   try
     GLogLock.Enter;
     try
       try
-        L.LoadFromFile(EventLogFile);
+        L.LoadFromFile(FN);
       except
       end;
     finally
@@ -507,8 +513,8 @@ begin
     end;
     for i := L.Count - 1 downto 0 do
     begin
-      if (Limit > 0) and (Length(Result) >= Limit) then
-        Break;
+      if (Limit > 0) and (Length(Res) >= Limit) then
+        Exit(False);
       try
         d := GetJSON(L[i]);
       except
@@ -522,7 +528,9 @@ begin
         if not ParseIso(o.Get('t', ''), e.T) then
           Continue;
         if (Since > 0) and (e.T < Since) then
-          Break;   // tệp ghi theo thời gian – cũ hơn thì dừng
+          Exit(False);   // tệp ghi theo thời gian – cũ hơn thì dừng
+        if (UpTo > 0) and (e.T >= UpTo) then
+          Continue;
         e.CamName := o.Get('device', '');
         e.CamId := o.Get('deviceId', '');
         e.Ch := o.Get('ch', 0);
@@ -532,13 +540,37 @@ begin
         e.Active := o.Get('active', True);
         e.Src := o.Get('src', '');
         e.Code := o.Get('code', '');
-        AddEv(Result, e);
+        AddEv(Res, e);
       finally
         d.Free;
       end;
     end;
   finally
     L.Free;
+  end;
+end;
+
+function ReadEventLogRange(Since, UpTo: TDateTime; Limit: Integer): TCamEvents;
+begin
+  Result := nil;
+  if ReadLogFile(EventLogFile, Since, UpTo, Limit, Result) then
+    ReadLogFile(EventLogFile + '.1', Since, UpTo, Limit, Result);
+end;
+
+function ReadEventLog(Since: TDateTime; Limit: Integer): TCamEvents;
+begin
+  Result := ReadEventLogRange(Since, 0, Limit);
+end;
+
+function EventLogStamp: string;
+var
+  sr: TSearchRec;
+begin
+  Result := '';
+  if FindFirst(EventLogFile, faAnyFile, sr) = 0 then
+  begin
+    Result := IntToStr(sr.Size) + '@' + IntToStr(sr.Time);
+    SysUtils.FindClose(sr);
   end;
 end;
 
@@ -668,14 +700,10 @@ begin
   sl := TStringList.Create;
   try
     sl.Add('user = "' + StringReplace(StringReplace(FCam.User + ':' + FCam.Pass, '\', '\\', [rfReplaceAll]), '"', '\"', [rfReplaceAll]) + '"');   {noi18n}
-    sl.WriteBOM := False;
-    sl.SaveToFile(cfg);
+    WritePrivateFile(cfg, sl.Text);   // quyền 600 ngay khi tạo, không có lúc người khác đọc được
   finally
     sl.Free;
   end;
-  {$IFDEF UNIX}
-  FpChmod(cfg, &600);
-  {$ENDIF}
   codeMark := #10'__TCC_HTTP_CODE__';   {noi18n}
   p := TProcess.Create(nil);
   try

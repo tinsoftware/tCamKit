@@ -75,6 +75,12 @@ Kế hoạch và lộ trình: `docs/prd.md`.
 | `tcc_kitlink` (giao diện) | `KitPickDir` (cài thẳng vào thư mục chọn, thư mục có tệp khác → thư mục con tên app), `KitInstallDialog` → `KitInstallTo`, `KitMoveDialog` (Di chuyển… app tKit khác); Cài đặt › Ứng dụng liên kết nút Di chuyển… chỉ hiện khi app đã có; Cài đặt › Bản quyền & cập nhật › **Thư mục cài** (Mở · Di chuyển… chính tCamKit – `KitMoveSelfPrepare`, chỉ bật khi `tcc` có trong `KIT_APPS`) | có |
 | `tcc_ui`, `tcc_field`, `tcc_combo`, `tcc_menu`, `tcc_settings` (trang Chung có **Xem trực tiếp**: `CfgHwDecode` / `CfgPauseHidden` → `ApplyLiveCfg`; trang **Trợ lý AI (MCP)** `SP_AI` theo mục 7a), `tcc_guide`, `tcc_guideform`, `tcc_proform`, `tcc_upddlg` | bộ giao diện tGKIT, Cài đặt, Hướng dẫn (F1) | có |
 
+- **Mọi chữ lỗi từ ffmpeg / ffprobe / curl đi qua `ScrubSecrets`** (tcc_cams – che `scheme://user:pass@` và `password=` ở bất kỳ đâu): `FriendlyErr`, `ErrLines`,
+  `TCamStream.SetState`, lỗi MCP. ffmpeg in "Error opening input file rtsp://user:pass@…" khi gặp lỗi lạ (VD cổng RTSP trỏ nhầm cổng web) – CI kiểm tra.
+  Mật khẩu gõ kèm đường dẫn tự tách sang User / Pass (`MoveUrlAuth` – hộp thoại Sửa và `CamFromJson`), không nằm trong `Url` đã lưu / tệp xuất.
+- **Tệp cấu hình curl chứa mật khẩu / token ghi bằng `WritePrivateFile`** (Unix `O_EXCL` quyền 600 ngay khi tạo).
+- **`TCamRecorder.Poll`** (tLive `PollRecorders` mỗi 2 giây): ffmpeg thoát vì rớt mạng → tự chạy lại 5 → 60 giây, ô hiện REC cam; `Running` đọc bỏ đầu ra
+  của ffmpeg để ống không nghẽn khi ghi dài. Luồng nghe sự kiện bị thay → `FEvGrave`, giải phóng khi `Finished` (không `WaitFor` trên giao diện).
 - **Tệp tạm trong luồng nền dùng `UniqueTempFile`** (tcc_sys – mã tiến trình + luồng + bộ đếm). `GetTempFileName` của FPC chỉ trả tên chưa có, hai luồng nhận cùng tên rồi xoá tệp cấu hình curl của nhau (đã gặp ở kiểm tra sức khoẻ song song).
 - Luồng nền (`TCamStream`, quét, kiểm tra luồng) **không gọi ngược** vào giao diện: giao diện hỏi trạng thái theo bộ đếm giờ (120 – 300 ms).
 - Không giữ khóa trong lúc chờ mạng / tiến trình con. Lõi không phụ thuộc LCL để `tCamKit-cli` build bằng `fpc` thường.

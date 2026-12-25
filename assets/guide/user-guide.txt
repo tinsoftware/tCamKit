@@ -53,6 +53,7 @@ LI	**Backup addresses**: add a DDNS host name (with the forwarded RTSP port, e.g
 LI	**Detect channels** reads the channel count and **channel names** straight from the NVR (Hikvision ISAPI, Dahua CGI, ONVIF); otherwise each channel is tried.
 LI	**Password-protected backup** (Export list › *.tccbak*): move the list (with camera passwords) to another computer – the file is encrypted with ChaCha20-Poly1305 using your password; on the new computer: Import list › pick the file › enter the password. A forgotten backup password cannot be recovered.
 LI	**Power-loss-safe recording**: fragmented MP4 – a sudden power cut loses only the last seconds, the file still plays.
+LI	**Self-resuming recording**: network drop / camera reboot → the tile shows an orange **REC** (hollow dot), the app resumes into a new file after 5 – 60 seconds and says so in the status line.
 P	**Overview (since 0.3):** the **Overview** button – number of sites, devices and channels; **devices online** (the app tries to open a connection to each device, main address then backups – no login); channels recording; free space on the recording drive; recent errors of the tiles being viewed.
 LI	Multi-tile grids use the **sub stream** (light); 1 tile / enlarged / *Main stream* uses the **main stream** (sharp). Changing grid or page keeps running channels.
 LI	On disconnect the tile shows why (wrong password, wrong URL, camera off…) and **reconnects automatically**. With a wrong password it waits 60 seconds between tries so the camera does not lock the account.

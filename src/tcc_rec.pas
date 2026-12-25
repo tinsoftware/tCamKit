@@ -724,7 +724,7 @@ begin
   FTl.FSel1 := 0;
   cams := CamFolders(DefaultOutputDir);
   // cảnh báo từ camera trong ngày (nhật ký tcc_events) – khớp hàng theo thư mục ghi của kênh
-  evs := ReadEventLog(day, 20000);
+  evs := ReadEventLogRange(day, day + 1, 20000);
   for i := 0 to High(cams) do
   begin
     segs := ListSegs(IncludeTrailingPathDelimiter(DefaultOutputDir) + cams[i], day);

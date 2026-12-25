@@ -66,6 +66,9 @@ function SafeFileName(const S: string; MaxLen: Integer = 120): string;
 { tên tệp tạm DUY NHẤT kể cả khi nhiều luồng gọi cùng lúc (GetTempFileName của FPC chỉ trả tên chưa có – hai luồng có thể nhận
   cùng một tên rồi xoá tệp của nhau): thư mục tạm + Prefix + mã tiến trình + mã luồng + bộ đếm + Ext }
 function UniqueTempFile(const Prefix, Ext: string): string;
+{ ghi tệp chứa bí mật (cấu hình curl có mật khẩu / token): Unix tạo mới độc quyền O_EXCL với quyền 600 ngay từ đầu (không có lúc
+  người khác đọc được); Windows ghi vào thư mục tạm riêng của tài khoản. False nếu không tạo được }
+function WritePrivateFile(const FN, Content: string): Boolean;
 function HumanBytes(B: Int64): string;
 function HumanDuration(Sec: Int64): string;
 function FileSizeOf(const FN: string): Int64;
@@ -583,6 +586,38 @@ end;
 
 var
   GTempSeq: LongInt = 0;
+
+function WritePrivateFile(const FN, Content: string): Boolean;
+{$IFDEF UNIX}
+var
+  fd: cint;
+begin
+  fd := FpOpen(PChar(FN), O_WRONLY or O_CREAT or O_EXCL, &600);
+  Result := fd >= 0;
+  if not Result then
+    Exit;
+  if Content <> '' then
+    Result := FpWrite(fd, Content[1], Length(Content)) = Length(Content);
+  FpClose(fd);
+end;
+{$ELSE}
+var
+  fs: TFileStream;
+begin
+  Result := False;
+  try
+    fs := TFileStream.Create(FN, fmCreate);
+    try
+      if Content <> '' then
+        fs.WriteBuffer(Content[1], Length(Content));
+      Result := True;
+    finally
+      fs.Free;
+    end;
+  except
+  end;
+end;
+{$ENDIF}
 
 function UniqueTempFile(const Prefix, Ext: string): string;
 begin

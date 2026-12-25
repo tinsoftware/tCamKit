@@ -119,6 +119,7 @@ có sẵn đường dẫn: **Tự nhập đường dẫn**.
 - **Sao lưu có mật khẩu** (Xuất danh sách › *.tccbak*): mang danh sách (kèm mật khẩu camera) sang máy khác – tệp mã hóa ChaCha20-Poly1305 bằng
   mật khẩu bạn đặt; máy mới: Nhập danh sách › chọn tệp › nhập mật khẩu. Quên mật khẩu sao lưu thì không mở được.
 - **Ghi hình chống mất điện**: tệp MP4 phân mảnh – mất điện / tắt máy đột ngột chỉ mất vài giây cuối, tệp vẫn xem được.
+- **Ghi hình tự nối lại**: rớt mạng / camera khởi động lại → ô hiện **REC** màu cam (chấm rỗng), app tự ghi tiếp sau 5 – 60 giây sang tệp mới và báo ở dòng trạng thái.
 
 **Tổng quan (từ 0.3):** nút **Tổng quan** – số địa điểm, thiết bị, kênh; **thiết bị trực tuyến** (app thử mở kết nối tới từng thiết bị,
 lần lượt địa chỉ chính rồi dự phòng – không đăng nhập); số kênh đang ghi; dung lượng trống của ổ ghi; lỗi gần đây của các ô đang xem.

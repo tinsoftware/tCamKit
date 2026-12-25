@@ -377,6 +377,19 @@ jobs:
           mkdir -p out/mcp
           TCC_DATA=$PWD/out/mcp ./bin/tCamKit-cli --add 'Cong truoc' --brand hikvision --host 192.168.1.64 --user admin --pass 'matkhau-bimat'
           TCC_DATA=$PWD/out/mcp python3 tests/test_mcp.py ./bin/tCamKit-cli
+          # lỗi ffmpeg không khớp mẫu nào ("Invalid data…" khi cổng RTSP trỏ nhầm cổng web) vẫn phải che mật khẩu
+          python3 -c "import socket,threading
+          s=socket.socket(); s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1); s.bind(('127.0.0.1',8657)); s.listen(5)
+          def h(c):
+              c.recv(4096); c.sendall(b'HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n<html>rac</html>'); c.close()
+          while True: threading.Thread(target=h,args=(s.accept()[0],)).start()" & JP=$!; sleep 1
+          ./bin/tCamKit-cli --snapshot 'http://admin:bimat-snap@127.0.0.1:8657/x.ts' out/x.jpg > out/snap.txt 2>&1 || true
+          ./bin/tCamKit-cli --probe 'http://admin:bimat-snap@127.0.0.1:8657/x.ts' >> out/snap.txt 2>&1 || true
+          kill $JP; cat out/snap.txt; ! grep -q 'bimat-snap' out/snap.txt
+          # mật khẩu gõ kèm đường dẫn → tách khỏi đường dẫn, không vào tệp xuất
+          TCC_DATA=$PWD/out/urlauth ./bin/tCamKit-cli --add U --url 'rtsp://admin:ma%40khau@192.168.1.64:554/ch1'
+          TCC_DATA=$PWD/out/urlauth ./bin/tCamKit-cli --export out/urlauth.tcc
+          ! grep -q 'khau' out/urlauth.tcc
           # thêm vào trợ lý AI với HOME giả: tệp Claude Desktop có hai khối { } + mcpServers đặt nhầm trong preferences
           H=$PWD/out/fakehome; mkdir -p $H/.config/Claude $H/.cursor $H/.codex
           printf '{"preferences":{"mcpServers":{"x":{"command":"a"}}},"scale":1.0}\n{"mcpServers":{"other":{"command":"b"}}}\n' > $H/.config/Claude/claude_desktop_config.json
