@@ -81,6 +81,17 @@ Kế hoạch và lộ trình: `docs/prd.md`.
 - **Tệp cấu hình curl chứa mật khẩu / token ghi bằng `WritePrivateFile`** (Unix `O_EXCL` quyền 600 ngay khi tạo).
 - **`TCamRecorder.Poll`** (tLive `PollRecorders` mỗi 2 giây): ffmpeg thoát vì rớt mạng → tự chạy lại 5 → 60 giây, ô hiện REC cam; `Running` đọc bỏ đầu ra
   của ffmpeg để ống không nghẽn khi ghi dài. Luồng nghe sự kiện bị thay → `FEvGrave`, giải phóng khi `Finished` (không `WaitFor` trên giao diện).
+- **0.8:** ffmpeg ghi hình gắn với tiến trình app (Linux `PR_SET_PDEATHSIG` qua `TProcess.OnForkEvent`, Windows Job Object
+  `KILL_ON_JOB_CLOSE` – không dùng unit `Windows` trong tcc_stream vì `TCriticalSection` của nó che SyncObjs) – chỉ cho `TCamRecorder` (tạo ở
+  luồng chính: PDEATHSIG bắn khi *luồng* tạo nó kết thúc). `UniqueCamName` (thêm / sửa / nhập / CLI) – tên trùng ghi chung thư mục.
+  `CleanupOld` / `SegLocked` / `SetSegLocked` ở **tcc_timeline** (khoá = tệp `<đoạn>.lock`). tLive: `EventRecord` (`LiveEventRec` 0/1/2,
+  `LiveEventRecMin`, `FEvRec` khoá → hạn, ghi tay không bị tự dừng), `HousekeepRec` (hết hạn, `TCleanThread` mỗi 30 phút theo `LiveKeepDays`,
+  ổ < 5 %), bố cục `views.json` (`last` + `views`, `ApplyView`, menu Lưới tag 1000 / 2000+i / 3000+i), phóng to số `FZoom` ("z;cx;cy" theo
+  `camId#ch`, lăn chuột / kéo trên `TLiveGrid`), `recording.txt` (kênh ghi tay lúc đóng → `ResumeRecordings` khi `--minimized`). Cửa sổ
+  chính: `ToTray` (đóng khi đang ghi + `CfgTray`), `FQuitting`, `GOpenRecAt` (tcc_view) → `TRecView.GotoTime`. Gateway: `TGwAlertThread`
+  (chụp + nhật ký + Telegram nền), `PreSec` (`--pre`, bộ đệm `<kênh>/.pre` đoạn 10 giây – `TickPre` dời sang thư mục kênh khi đang ghi, khi đó
+  không chạy `C.Rec` riêng), `FStopping` / `FBusy` (chờ yêu cầu web thoát trước khi giải phóng kênh). Sức khoẻ: luồng không giữ con trỏ hộp thoại,
+  đóng = `Bury` vào `GGrave`. Tải đoạn ghi tLive = `RunFF` (bấm dòng trạng thái để dừng – `TModeView.StatusClick`).
 - **Tệp tạm trong luồng nền dùng `UniqueTempFile`** (tcc_sys – mã tiến trình + luồng + bộ đếm). `GetTempFileName` của FPC chỉ trả tên chưa có, hai luồng nhận cùng tên rồi xoá tệp cấu hình curl của nhau (đã gặp ở kiểm tra sức khoẻ song song).
 - Luồng nền (`TCamStream`, quét, kiểm tra luồng) **không gọi ngược** vào giao diện: giao diện hỏi trạng thái theo bộ đếm giờ (120 – 300 ms).
 - Không giữ khóa trong lúc chờ mạng / tiến trình con. Lõi không phụ thuộc LCL để `tCamKit-cli` build bằng `fpc` thường.
@@ -141,7 +152,7 @@ Kế hoạch và lộ trình: `docs/prd.md`.
   (trả lời SADP / DHIP).
 - Luồng giả để thử (không cần camera): `ffmpeg -re -f lavfi -i testsrc2=s=960x540:r=15 -c:v libx264 -preset ultrafast -f mpegts -listen 1 http://127.0.0.1:8201/live.ts`
   (một kết nối mỗi lần chạy) rồi `tCamKit-cli --add Thu --url http://127.0.0.1:8201/live.ts`.
-- Ảnh giao diện: `TCC_DATA=<thư mục tạm> TCC_LANG=vi TCC_OPEN=tlive|tscan|trec|ttool xvfb-run ./bin/tCamKit` (`TCC_DLG=cam`: hộp thoại Sửa camera đầu tiên; `TCC_DLG=overview`: Tổng quan; `TCC_DLG=events`: hộp thoại Sự kiện; `TCC_DLG=health`: Sức khoẻ & bàn giao; `TCC_DLG=map`: Sơ đồ mặt bằng; `TCC_DLG=settings:N`: Cài đặt trang N – 0 Chung · 1 Công cụ · 2 Ứng dụng liên kết · 3 Trợ lý AI · 4 Bản quyền) (mỗi lần một thư mục dữ liệu –
+- Ảnh giao diện: `TCC_DATA=<thư mục tạm> TCC_LANG=vi TCC_OPEN=tlive|tscan|trec|ttool xvfb-run ./bin/tCamKit` (`TCC_DLG=cam`: hộp thoại Sửa camera đầu tiên; `TCC_DLG=overview`: Tổng quan; `TCC_DLG=events`: hộp thoại Sự kiện; `TCC_DLG=health`: Sức khoẻ & bàn giao; `TCC_DLG=map`: Sơ đồ mặt bằng; `TCC_DLG=about`: Giới thiệu; `TCC_DLG=settings:N`: Cài đặt trang N – 0 Chung · 1 Công cụ · 2 Ứng dụng liên kết · 3 Trợ lý AI · 4 Bản quyền) (mỗi lần một thư mục dữ liệu –
   khoá một phiên). `TCC_DATA` cũng tắt tự kiểm tra cập nhật.
 - Giao diện: thử ở **1400×1000** và **1280×620**, cỡ 90–175% (tGKIT mục 1).
 - CI: `.github/workflows/build.yml` – assets, web, Linux (build + chạy thử CLI: URL theo hãng, so với web, nhập .xml giả, mã hóa mật khẩu,

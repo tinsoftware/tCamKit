@@ -42,6 +42,7 @@ type
     WebUser, WebHash: string;   // hash = "pbkdf2-sha256$<vòng>$<muối hex>$<băm hex>"
     TgChat, TgToken: string;    // TgToken đã mã hóa (Protect)
     Cooldown: Integer;          // giây giữa 2 cảnh báo cùng kênh
+    PreSec: Integer;            // ghi trước sự kiện (giây, chế độ motion) – 0 = tắt; bật thì luôn kéo luồng chính vào bộ đệm .pre
   end;
 
 function GwConfigFile: string;
@@ -58,7 +59,6 @@ function CheckWebPass(const Pass, Hash: string): Boolean;
 { thư mục ghi của một kênh – giống tLive (đầu ghi: "<tên> - <tên kênh>") }
 function ChanRecDir(const Root: string; const C: TCamera; Ch: Integer): string;
 { xoá đoạn cũ: quá KeepDays ngày, hoặc ổ dùng quá MaxUse % → xoá đoạn cũ nhất tới khi đạt; trả số tệp đã xoá }
-function CleanupOld(const Root: string; KeepDays, MaxUse: Integer; out Freed: Int64): Integer;
 { gửi tin / ảnh Telegram qua curl (token trong tệp cấu hình tạm quyền 600, không lộ trong danh sách tiến trình) }
 function TelegramSend(const Token, Chat, Text, PhotoFile: string; out Err: string): Boolean;
 { chạy Gateway tới khi Stop (Ctrl+C / dịch vụ dừng); Log ghi ra stdout }
@@ -154,6 +154,7 @@ begin
     Result.TgChat := o.Get('telegramChat', '');
     Result.TgToken := o.Get('telegramToken', '');
     Result.Cooldown := o.Get('alertCooldown', Result.Cooldown);
+    Result.PreSec := EnsureRange(o.Get('preSeconds', 0), 0, 120);
     if o.Find('channels', a) then
       for i := 0 to a.Count - 1 do
         if a.Items[i] is TJSONObject then
@@ -199,6 +200,7 @@ begin
     o.Add('telegramChat', G.TgChat);
     o.Add('telegramToken', G.TgToken);
     o.Add('alertCooldown', G.Cooldown);
+    o.Add('preSeconds', G.PreSec);
     a := TJSONArray.Create;
     for i := 0 to High(G.Channels) do
     begin
@@ -338,78 +340,6 @@ begin
     Result := CamDir(Root, C.Name);
 end;
 
-function CleanupOld(const Root: string; KeepDays, MaxUse: Integer; out Freed: Int64): Integer;
-var
-  cams: TStrArr;
-  all: TSegs;
-  segs: TSegs;
-  i, k, j: Integer;
-  t: TSeg;
-  limit: TDateTime;
-  fre, total: Int64;
-  inUse: Boolean;
-begin
-  Result := 0;
-  Freed := 0;
-  all := nil;
-  cams := CamFolders(Root);
-  for i := 0 to High(cams) do
-  begin
-    segs := ListSegs(IncludeTrailingPathDelimiter(Root) + cams[i], 0);
-    for k := 0 to High(segs) do
-    begin
-      SetLength(all, Length(all) + 1);
-      all[High(all)] := segs[k];
-    end;
-  end;
-  // cũ nhất trước
-  for i := 1 to High(all) do
-  begin
-    t := all[i];
-    j := i - 1;
-    while (j >= 0) and (all[j].T0 > t.T0) do
-    begin
-      all[j + 1] := all[j];
-      Dec(j);
-    end;
-    all[j + 1] := t;
-  end;
-  limit := 0;
-  if KeepDays > 0 then
-    limit := Now - KeepDays;
-  for i := 0 to High(all) do
-  begin
-    // đoạn đang ghi (sửa trong 2 phút gần đây) không xoá
-    inUse := (Now - all[i].T1) * MinsPerDay < 2;
-    if inUse then
-      Continue;
-    if (limit > 0) and (all[i].T1 < limit) then
-    begin
-      if SysUtils.DeleteFile(all[i].Path) then
-      begin
-        Inc(Result);
-        Inc(Freed, all[i].Size);
-      end;
-      Continue;
-    end;
-    if MaxUse > 0 then
-    begin
-      fre := DiskFreeOf(Root, total);
-      if (total > 0) and (fre >= 0) and ((total - fre) * 100 div total > MaxUse) then
-      begin
-        if SysUtils.DeleteFile(all[i].Path) then
-        begin
-          Inc(Result);
-          Inc(Freed, all[i].Size);
-        end;
-        Continue;
-      end;
-    end;
-    if (limit = 0) or (all[i].T1 >= limit) then
-      if MaxUse <= 0 then
-        Break;
-  end;
-end;
 
 { ───────── Telegram ───────── }
 
@@ -641,7 +571,28 @@ type
     CamEvents: Integer;     // số cảnh báo từ camera đã nhận (nguồn 'camera')
     CamLast: TDateTime;
     CamKind: TEvKind;
+    Pre: TCamRecorder;      // ghi trước sự kiện: luôn ghi đoạn 10 giây vào <Dir>/.pre, giữ PreSec giây gần nhất
     destructor Destroy; override;
+  end;
+
+  { việc cảnh báo (chụp ảnh, ghi sự kiện, Telegram) chạy nền theo hàng đợi – vòng chính không chờ mạng nên ghi hình bắt đầu ngay }
+  TGwAlertJob = record
+    Ch: TObject;
+    Url, Snap, KindKey, KindName, Title: string;
+    At: TDateTime;
+  end;
+
+  TGwAlertThread = class(TThread)
+  private
+    FOwner: TObject;
+    FLock: TCriticalSection;
+    FJobs: array of TGwAlertJob;
+  protected
+    procedure Execute; override;
+  public
+    constructor Create(AOwner: TObject);
+    destructor Destroy; override;
+    procedure Push(const J: TGwAlertJob);
   end;
 
   { kiểm tra sức khoẻ các thiết bị của Gateway ở nền (tcc_health – chỉ đọc) }
@@ -674,10 +625,15 @@ type
     FServerThread: TThread;
     FStarted: TDateTime;
     FToken: string;
+    FAlerts: TGwAlertThread;
+    FStopping: Boolean;        // đang tắt: luồng MJPEG thoát vòng lặp
+    FBusy: Integer;            // số yêu cầu web đang xử lý (chờ về 0 trước khi giải phóng kênh)
+    procedure TickPre(C: TGwChan; Recording: Boolean);
     procedure Log(const S: string);
     procedure AddEvent(Ch: TGwChan; const Kind, Snap: string);
     procedure TickChan(C: TGwChan);
     procedure HandleRequest(Sender: TObject; var ARequest: TFPHTTPConnectionRequest; var AResponse: TFPHTTPConnectionResponse);
+    procedure HandleRequestInner(var ARequest: TFPHTTPConnectionRequest; var AResponse: TFPHTTPConnectionResponse);
     function LiveFrame(I: Integer; WaitMs: Integer): TBytes;
     procedure ServeFile(const Path: string; ARequest: TFPHTTPConnectionRequest; AResponse: TFPHTTPConnectionResponse);
     procedure ServeMjpeg(I: Integer; ARequest: TFPHTTPConnectionRequest);
@@ -708,6 +664,8 @@ type
 
 destructor TGwChan.Destroy;
 begin
+  if Pre <> nil then
+    Pre.Free;
   if Rec <> nil then
     Rec.Free;
   if Watch <> nil then
@@ -718,6 +676,80 @@ begin
     Live.Free;
   end;
   inherited Destroy;
+end;
+
+constructor TGwAlertThread.Create(AOwner: TObject);
+begin
+  FOwner := AOwner;
+  FLock := TCriticalSection.Create;
+  inherited Create(False);
+end;
+
+destructor TGwAlertThread.Destroy;
+begin
+  Terminate;
+  WaitFor;
+  FLock.Free;
+  inherited Destroy;
+end;
+
+procedure TGwAlertThread.Push(const J: TGwAlertJob);
+begin
+  FLock.Enter;
+  try
+    // hàng đợi tối đa 50 việc (mạng hỏng lâu) – bỏ việc cũ nhất
+    if Length(FJobs) >= 50 then
+      Delete(FJobs, 0, 1);
+    SetLength(FJobs, Length(FJobs) + 1);
+    FJobs[High(FJobs)] := J;
+  finally
+    FLock.Leave;
+  end;
+end;
+
+procedure TGwAlertThread.Execute;
+var
+  j: TGwAlertJob;
+  have: Boolean;
+  g: TGateway;
+  err, msg: string;
+begin
+  g := TGateway(FOwner);
+  while not Terminated do
+  begin
+    have := False;
+    FLock.Enter;
+    try
+      if Length(FJobs) > 0 then
+      begin
+        j := FJobs[0];
+        Delete(FJobs, 0, 1);
+        have := True;
+      end;
+    finally
+      FLock.Leave;
+    end;
+    if not have then
+    begin
+      Sleep(200);
+      Continue;
+    end;
+    try
+      if (j.Url = '') or not Snapshot(j.Url, j.Snap, err) then
+        j.Snap := '';
+      g.AddEvent(TGwChan(j.Ch), j.KindKey, j.Snap);
+      g.Log(Format(_('%s: %s'), [j.KindName, j.Title]));
+      if (g.FToken <> '') and (g.FCfg.TgChat <> '') and not Terminated then
+      begin
+        msg := Format(_('%s: %s – %s'), [j.KindName, j.Title, FormatDateTime('hh:nn:ss dd/mm', j.At)]);
+        if not TelegramSend(g.FToken, g.FCfg.TgChat, msg, j.Snap, err) then
+          g.Log('Telegram: ' + err);
+      end;
+    except
+      on E: Exception do
+        g.Log(j.Title + ': ' + E.Message);
+    end;
+  end;
 end;
 
 constructor TServerThread.Create(AServer: TFPHttpServer);
@@ -796,7 +828,31 @@ end;
 destructor TGateway.Destroy;
 var
   i: Integer;
+  t: QWord;
 begin
+  FStopping := True;
+  FreeAndNil(FAlerts);
+  // chờ máy chủ web dừng và các yêu cầu đang chạy (MJPEG…) thoát rồi mới giải phóng kênh mà chúng đang dùng
+  if FServer <> nil then
+  begin
+    try
+      FServer.Active := False;
+    except
+    end;
+    if FServerThread <> nil then
+    begin
+      t := GetTickCount64;
+      while not TServerThread(FServerThread).Finished and (GetTickCount64 - t < 5000) do
+        Sleep(50);
+      if TServerThread(FServerThread).Finished then
+        FreeAndNil(FServerThread);
+    end;
+    t := GetTickCount64;
+    while (FBusy > 0) and (GetTickCount64 - t < 5000) do
+      Sleep(50);
+    if (FServerThread = nil) and (FBusy = 0) then
+      FreeAndNil(FServer);
+  end;
   for i := 0 to High(FChans) do
     FChans[i].Free;
   FEvents.Free;
@@ -967,9 +1023,10 @@ procedure TGateway.TickChan(C: TGwChan);
 var
   want, wantWatch, fromCam: Boolean;
   urls, labels: TStrArr;
-  err, snap, msg, kind: string;
+  err: string;
   n: Integer;
   last: TDateTime;
+  job: TGwAlertJob;
 begin
   wantWatch := C.Cfg.Motion or (C.Cfg.Mode = grMotion);
   fromCam := SameText(C.Cfg.Source, 'camera');   {noi18n}
@@ -999,26 +1056,30 @@ begin
       begin
         C.LastAlert := Now;
         Inc(C.MotionToday);
-        snap := '';
         if InSchedule(C.Cfg.Hours, Now) or (C.Cfg.Mode <> grSchedule) then
         begin
           urls := StreamUrlsCh(C.Cam, C.Cfg.Ch, False, labels);
           ForceDirectories(C.Dir);
-          snap := IncludeTrailingPathDelimiter(C.Dir) + 'snap_' + FormatDateTime('yyyy-mm-dd_hh-nn-ss', Now) + '.jpg';
-          if (Length(urls) = 0) or not Snapshot(urls[0], snap, err) then
-            snap := '';
+          job := Default(TGwAlertJob);
+          job.Ch := C;
+          if Length(urls) > 0 then
+            job.Url := urls[0];
+          job.Snap := IncludeTrailingPathDelimiter(C.Dir) + 'snap_' + FormatDateTime('yyyy-mm-dd_hh-nn-ss', Now) + '.jpg';
           if fromCam then
-            kind := EvKindName(C.CamKind)
-          else
-            kind := _('Chuyển động');
-          AddEvent(C, IfThen(fromCam, EvKindKey(C.CamKind), 'motion'), snap);   {noi18n}
-          Log(Format(_('%s: %s'), [kind, C.Title]));
-          if (FToken <> '') and (FCfg.TgChat <> '') then
           begin
-            msg := Format(_('%s: %s – %s'), [kind, C.Title, FormatDateTime('hh:nn:ss dd/mm', Now)]);
-            if not TelegramSend(FToken, FCfg.TgChat, msg, snap, err) then
-              Log('Telegram: ' + err);
+            job.KindName := EvKindName(C.CamKind);
+            job.KindKey := EvKindKey(C.CamKind);
+          end
+          else
+          begin
+            job.KindName := _('Chuyển động');
+            job.KindKey := 'motion';   {noi18n}
           end;
+          job.Title := C.Title;
+          job.At := Now;
+          if FAlerts = nil then
+            FAlerts := TGwAlertThread.Create(Self);
+          FAlerts.Push(job);
         end;
       end;
     end;
@@ -1031,7 +1092,8 @@ begin
   else
     want := False;
   end;
-  if want then
+  // ghi trước sự kiện bật: bộ đệm .pre chính là bản ghi (TickPre dời đoạn sang thư mục kênh) – không chạy thêm ffmpeg ghi riêng
+  if want and not ((FCfg.PreSec > 0) and (C.Cfg.Mode = grMotion)) then
   begin
     if (C.Rec <> nil) and not C.Rec.Running then
     begin
@@ -1068,6 +1130,7 @@ begin
     FreeAndNil(C.Rec);
     Log(Format(_('Dừng ghi: %s'), [C.Title]));
   end;
+  TickPre(C, want);
   // luồng xem trên web: tắt khi 60 giây không ai xem
   FLock.Enter;
   try
@@ -1078,6 +1141,78 @@ begin
     end;
   finally
     FLock.Leave;
+  end;
+end;
+
+{ ghi trước sự kiện (chế độ motion, PreSec > 0): một ffmpeg luôn ghi đoạn 10 giây vào <Dir>/.pre. Khi đang ghi vì chuyển động,
+  các đoạn đã đóng trong bộ đệm (PreSec giây trước sự kiện) được dời sang <Dir> – tRec thấy liền mạch phần trước sự kiện; lúc
+  không ghi thì xoá đoạn cũ hơn PreSec. Đoạn mới nhất đang ghi dở – không đụng tới }
+procedure MovePreAll(C: TGwChan);
+var
+  pre: string;
+  sr: TSearchRec;
+begin
+  pre := IncludeTrailingPathDelimiter(C.Dir) + '.pre' + PathDelim;
+  if FindFirst(pre + '*.mp4', faAnyFile, sr) = 0 then
+  begin
+    repeat
+      RenameFile(pre + sr.Name, IncludeTrailingPathDelimiter(C.Dir) + sr.Name);
+    until FindNext(sr) <> 0;
+    SysUtils.FindClose(sr);
+  end;
+end;
+
+procedure TGateway.TickPre(C: TGwChan; Recording: Boolean);
+var
+  pre, e: string;
+  sr: TSearchRec;
+  names: TStringList;
+  i: Integer;
+  t: TDateTime;
+  urls, labels: TStrArr;
+begin
+  pre := IncludeTrailingPathDelimiter(C.Dir) + '.pre';
+  if (FCfg.PreSec <= 0) or (C.Cfg.Mode <> grMotion) or not InSchedule(C.Cfg.Hours, Now) then
+  begin
+    if C.Pre <> nil then
+      FreeAndNil(C.Pre);
+    Exit;
+  end;
+  if C.Pre = nil then
+  begin
+    urls := StreamUrlsCh(C.Cam, C.Cfg.Ch, True, labels);
+    if Length(urls) = 0 then
+      Exit;
+    C.Pre := TCamRecorder.Create;
+    C.Pre.SegmentSec := 10;
+    if not C.Pre.Start(urls[0], pre, e) then
+    begin
+      FreeAndNil(C.Pre);
+      Exit;
+    end;
+  end;
+  C.Pre.Poll;   // rớt mạng → tự chạy lại
+  names := TStringList.Create;
+  try
+    if FindFirst(IncludeTrailingPathDelimiter(pre) + '*.mp4', faAnyFile, sr) = 0 then
+    begin
+      repeat
+        names.Add(sr.Name);
+      until FindNext(sr) <> 0;
+      SysUtils.FindClose(sr);
+    end;
+    names.Sort;   // tên theo giờ → thứ tự thời gian
+    for i := 0 to names.Count - 2 do   // bỏ đoạn cuối (đang ghi)
+    begin
+      if not ParseSegName(names[i], t) then
+        Continue;
+      if Recording then
+        RenameFile(IncludeTrailingPathDelimiter(pre) + names[i], IncludeTrailingPathDelimiter(C.Dir) + names[i])
+      else if (Now - t) * SecsPerDay > FCfg.PreSec + 10 then
+        SysUtils.DeleteFile(IncludeTrailingPathDelimiter(pre) + names[i]);
+    end;
+  finally
+    names.Free;
   end;
 end;
 
@@ -1135,7 +1270,7 @@ begin
   last := -1;
   t0 := GetTickCount64;
   // tối đa 30 phút một lần mở (trang tự mở lại)
-  while GetTickCount64 - t0 < 30 * 60000 do
+  while (GetTickCount64 - t0 < 30 * 60000) and not FStopping do
   begin
     LiveFrame(I, 8000);
     FLock.Enter;
@@ -1330,6 +1465,21 @@ begin
 end;
 
 procedure TGateway.HandleRequest(Sender: TObject; var ARequest: TFPHTTPConnectionRequest; var AResponse: TFPHTTPConnectionResponse);
+begin
+  InterLockedIncrement(FBusy);
+  try
+    if FStopping then
+    begin
+      AResponse.Code := 503;
+      Exit;
+    end;
+    HandleRequestInner(ARequest, AResponse);
+  finally
+    InterLockedDecrement(FBusy);
+  end;
+end;
+
+procedure TGateway.HandleRequestInner(var ARequest: TFPHTTPConnectionRequest; var AResponse: TFPHTTPConnectionResponse);
 var
   path, auth, u, pw, dec, q: string;
   i, p: Integer;
@@ -1515,8 +1665,18 @@ begin
     FListeners[i].Free;
   FListeners := nil;
   for i := 0 to High(FChans) do
+  begin
     if FChans[i].Rec <> nil then
       FChans[i].Rec.Stop;
+    if FChans[i].Pre <> nil then
+    begin
+      // tắt khi đang ghi theo chuyển động: dời cả đoạn cuối của bộ đệm (đã đóng tệp)
+      FChans[i].Pre.Stop;
+      if (FChans[i].LastMotion > 0) and ((Now - FChans[i].LastMotion) * SecsPerDay < MOTION_POST_S) then
+        MovePreAll(FChans[i]);
+      FreeAndNil(FChans[i].Pre);
+    end;
+  end;
   if FServer <> nil then
   begin
     try

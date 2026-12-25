@@ -33,14 +33,29 @@ type
 
   TLiveView = class;
 
+  { bố cục xem đã lưu (views.json): thiết bị / địa điểm đang xem + số ô + tự xoay trang }
+  TSavedView = record
+    Name, CamId, Site: string;
+    SiteOn: Boolean;
+    Cols, Tour: Integer;
+  end;
+  TSavedViews = array of TSavedView;
+
   { TLiveGrid – vẽ các ô kênh }
   TLiveGrid = class(TCustomControl)
   private
     FView: TLiveView;
+    FDragTile: Integer;
+    FDragX, FDragY: Integer;
   protected
     procedure Paint; override;
     procedure MouseDown(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
+    procedure MouseMove(Shift: TShiftState; X, Y: Integer); override;
+    procedure MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer); override;
+    function DoMouseWheel(Shift: TShiftState; WheelDelta: Integer; MousePos: TPoint): Boolean; override;
     procedure DblClick; override;
+    { vùng ảnh (toạ độ màn hình) của ô I khi vẽ – giữ tỉ lệ khung hình }
+    function ImageRect(I: Integer): TRect;
   public
     function TileRect(I: Integer): TRect;
     function TileAt(X, Y: Integer): Integer;
@@ -68,6 +83,7 @@ type
     FSel: Integer;             // ô đang chọn
     FSolo: Integer;            // slot đang phóng to trong lưới, -1 = không
     FMainOn: TStringList;      // "camId#ch" ô được bật luồng chính
+    FZoom: TStringList;        // "camId#ch" = "z;cx;cy" phóng to số (z 1–8, tâm 0..1 theo ảnh) – lăn chuột trên ô, kéo để dời
     FPaused: Boolean;          // tLive bị ẩn / cửa sổ thu nhỏ → đã ngắt luồng xem (LivePauseHidden), ghi hình vẫn chạy
     FListeners: array of TEventListener;   // nghe cảnh báo của từng thiết bị (tcc_events)
     FEvGrave: array of TEventListener;     // đã bảo dừng, chờ luồng tự kết thúc rồi mới giải phóng (không treo giao diện)
@@ -78,6 +94,10 @@ type
     FRecs: TStringList;        // "camId#ch" → TCamRecorder
     FRecCheckAt: QWord;
     FRecWarned: TStringList;   // khoá đã báo "ghi bị gián đoạn" (báo một lần mỗi lần rớt)
+    FEvRec: TStringList;       // "camId#ch" = tick hết hạn – ghi do cảnh báo của camera tự bật (tự dừng khi hết hạn)
+    FCleanAt, FDiskAt: QWord;
+    FCleaner: TThread;
+    FDiskWarned: Boolean;
     FTimer: TTimer;
     FGridMenu, FTileMenu, FTreeMenu: TTccPopup;
     FMenuSlot: Integer;
@@ -114,6 +134,20 @@ type
     function OutRoot: string;
     function SlotKey(const Sl: TSlot): string;
     procedure PollRecorders;
+    procedure NameClash(var C: TCamera);
+  public
+    { số kênh đang ghi (kể cả đang chờ nối lại) – cửa sổ chính hỏi khi đóng (thu xuống khay) }
+    function RecordingCount: Integer;
+    { ghi tiếp các kênh đang ghi lúc đóng app lần trước (recording.txt) – khởi động cùng máy (--minimized) }
+    procedure ResumeRecordings;
+  private
+    function CurView(const AName: string): TSavedView;
+    procedure ApplyView(const V: TSavedView);
+    procedure ViewPick(Sender: TObject);
+    function ZoomOf(const Key: string; out Z, CX, CY: Double): Boolean;
+    procedure SetZoom(const Key: string; Z, CX, CY: Double);
+    procedure EventRecord(const E: TCamEvent);
+    procedure HousekeepRec;
     function SlotTitle(const Sl: TSlot; WithDevice: Boolean): string;
     function SlotDir(const Sl: TSlot): string;
     function SelSlot(out Sl: TSlot): Boolean;
@@ -200,7 +234,11 @@ type
 implementation
 
 uses
-  StrUtils, DateUtils, Clipbrd, CheckLst, tcc_onvif, tcc_ptz, tcc_overview, tcc_brand, tcc_i18n, tcc_sys, tcc_tools, tcc_camdlg, tcc_recent, tcc_media, tcc_evdlg, tcc_healthdlg, tcc_mapdlg;
+  StrUtils, DateUtils, Clipbrd, CheckLst, tcc_onvif, tcc_ptz, tcc_overview, tcc_brand, tcc_i18n, tcc_sys, tcc_tools, tcc_camdlg, tcc_recent, tcc_media, tcc_evdlg, tcc_healthdlg, tcc_mapdlg, tcc_timeline, fpjson, jsonparser;
+
+procedure LoadViews(out Last: TSavedView; out List: TSavedViews; out HasLast: Boolean); forward;
+procedure SaveViews(const Last: TSavedView; const List: TSavedViews); forward;
+function RecListFile: string; forward;
 
 const
   GRID_OPTS: array[0..9] of Integer = (0, 1, 4, 6, 8, 9, 13, 16, 25, 36);   // số ô; 0 = tự động
@@ -303,11 +341,114 @@ begin
     SetFocus;
   i := TileAt(X, Y);
   FView.SelectTile(i);
+  FDragTile := -1;
+  if Button = mbLeft then
+  begin
+    FDragTile := i;
+    FDragX := X;
+    FDragY := Y;
+  end;
   if (Button = mbRight) and (i >= 0) then
   begin
     p := ClientToScreen(Types.Point(X, Y));
     FView.TileMenu(i, p.X, p.Y);
   end;
+end;
+
+function TLiveGrid.ImageRect(I: Integer): TRect;
+var
+  r: TRect;
+  tw, th, dw, dh: Integer;
+  t: TTile;
+begin
+  r := TileRect(I);
+  Result := r;
+  t := FView.FTiles[I];
+  if (t.FrameW <= 0) or (t.FrameH <= 0) then
+    Exit;
+  tw := r.Right - r.Left;
+  th := r.Bottom - r.Top;
+  if tw * t.FrameH > th * t.FrameW then
+  begin
+    dh := th;
+    dw := th * t.FrameW div t.FrameH;
+  end
+  else
+  begin
+    dw := tw;
+    dh := tw * t.FrameH div t.FrameW;
+  end;
+  Result := Types.Rect(r.Left + (tw - dw) div 2, r.Top + (th - dh) div 2, r.Left + (tw - dw) div 2 + dw, r.Top + (th - dh) div 2 + dh);
+end;
+
+{ lăn chuột trên ô: phóng to số quanh con trỏ (điểm dưới con trỏ đứng yên), lăn ngược về ×1 }
+function TLiveGrid.DoMouseWheel(Shift: TShiftState; WheelDelta: Integer; MousePos: TPoint): Boolean;
+var
+  i: Integer;
+  d: TRect;
+  key: string;
+  z, cx, cy, nz, fx, fy, px, py: Double;
+begin
+  Result := True;
+  i := TileAt(MousePos.X, MousePos.Y);
+  if (i < 0) or (FView.FTiles[i].Slot < 0) or (FView.FTiles[i].Bmp = nil) then
+    Exit;
+  key := FView.SlotKey(FView.FSlots[FView.FTiles[i].Slot]);
+  if not FView.ZoomOf(key, z, cx, cy) then
+  begin
+    z := 1;
+    cx := 0.5;
+    cy := 0.5;
+  end;
+  d := ImageRect(i);
+  if (d.Right <= d.Left) or (d.Bottom <= d.Top) then
+    Exit;
+  fx := EnsureRange((MousePos.X - d.Left) / (d.Right - d.Left), 0, 1);
+  fy := EnsureRange((MousePos.Y - d.Top) / (d.Bottom - d.Top), 0, 1);
+  // điểm ảnh đang dưới con trỏ (0..1)
+  px := cx + (fx - 0.5) / z;
+  py := cy + (fy - 0.5) / z;
+  if WheelDelta > 0 then
+    nz := Min(8, z * 1.25)
+  else
+    nz := Max(1, z / 1.25);
+  if nz < 1.05 then
+    nz := 1;
+  cx := px - (fx - 0.5) / nz;
+  cy := py - (fy - 0.5) / nz;
+  FView.SetZoom(key, nz, cx, cy);
+  Invalidate;
+end;
+
+procedure TLiveGrid.MouseMove(Shift: TShiftState; X, Y: Integer);
+var
+  key: string;
+  z, cx, cy: Double;
+  d: TRect;
+begin
+  inherited MouseMove(Shift, X, Y);
+  if (FDragTile < 0) or not (ssLeft in Shift) or (FDragTile > High(FView.FTiles)) or (FView.FTiles[FDragTile].Slot < 0) then
+    Exit;
+  key := FView.SlotKey(FView.FSlots[FView.FTiles[FDragTile].Slot]);
+  if not FView.ZoomOf(key, z, cx, cy) then
+    Exit;
+  d := ImageRect(FDragTile);
+  if (d.Right <= d.Left) or (d.Bottom <= d.Top) then
+    Exit;
+  cx := cx - (X - FDragX) / (d.Right - d.Left) / z;
+  cy := cy - (Y - FDragY) / (d.Bottom - d.Top) / z;
+  FDragX := X;
+  FDragY := Y;
+  FView.SetZoom(key, z, cx, cy);
+  Cursor := crSizeAll;
+  Invalidate;
+end;
+
+procedure TLiveGrid.MouseUp(Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
+begin
+  inherited MouseUp(Button, Shift, X, Y);
+  FDragTile := -1;
+  Cursor := crDefault;
 end;
 
 procedure TLiveGrid.DblClick;
@@ -318,7 +459,8 @@ end;
 
 procedure TLiveGrid.Paint;
 var
-  i, tw, th, dw, dh, k: Integer;
+  i, tw, th, dw, dh, k, sw, sh, sx, sy: Integer;
+  zz, zx, zy: Double;
   r, d: TRect;
   t: TTile;
   sl: TSlot;
@@ -387,7 +529,24 @@ begin
       d := Types.Rect(r.Left + (tw - dw) div 2, r.Top + (th - dh) div 2, 0, 0);
       d.Right := d.Left + dw;
       d.Bottom := d.Top + dh;
-      Canvas.StretchDraw(d, t.Bmp);
+      if FView.ZoomOf(FView.SlotKey(sl), zz, zx, zy) and (t.Bmp.Width > 0) then
+      begin
+        // phóng to số: chép phần ảnh quanh tâm (zx, zy) phủ kín vùng ảnh
+        sw := Max(1, Round(t.Bmp.Width / zz));
+        sh := Max(1, Round(t.Bmp.Height / zz));
+        sx := EnsureRange(Round(zx * t.Bmp.Width - sw / 2), 0, t.Bmp.Width - sw);
+        sy := EnsureRange(Round(zy * t.Bmp.Height - sh / 2), 0, t.Bmp.Height - sh);
+        Canvas.CopyRect(d, t.Bmp.Canvas, Types.Rect(sx, sy, sx + sw, sy + sh));
+        Canvas.Brush.Style := bsSolid;
+        Canvas.Brush.Color := HexToColor('#0B1220');
+        Canvas.Font.Name := UIFontBody;
+        Canvas.Font.Size := FS(8);
+        Canvas.Font.Style := [fsBold];
+        Canvas.Font.Color := HexToColor('#FBBF24');
+        Canvas.TextOut(d.Left + S(6), d.Bottom - S(22), Format('×%.1f', [zz], DotFmt));   {noi18n}
+      end
+      else
+        Canvas.StretchDraw(d, t.Bmp);
     end;
     msg := '';
     if (c.Host = '') and (c.Url = '') and (c.Serial <> '') then
@@ -521,6 +680,9 @@ var
   lbl: TLabel;
   sp: TSplitter;
   x: Integer;
+  lastV: TSavedView;
+  views: TSavedViews;
+  hasLast: Boolean;
 begin
   inherited Create(AOwner, AMode);
   BtnGrid := AddBtn(_('Lưới'), 'grid-2x2', bkLight, @GridClick);
@@ -545,8 +707,11 @@ begin
 
   FMainOn := TStringList.Create;
   FMainOn.Sorted := True;
+  FZoom := TStringList.Create;
   FRecWarned := TStringList.Create;
   FRecWarned.Sorted := True;
+  FEvRec := TStringList.Create;
+  FCleanAt := GetTickCount64 + 60000;
   FRecs := TStringList.Create;
   FRecs.Sorted := True;
   FRecs.OwnsObjects := True;
@@ -617,6 +782,7 @@ begin
 
   FGrid := TLiveGrid.Create(Self);
   FGrid.FView := Self;
+  FGrid.FDragTile := -1;
   FGrid.Parent := Work;
   FGrid.Align := alClient;
   FGrid.DoubleBuffered := True;
@@ -631,11 +797,39 @@ begin
   FTimer.Interval := 120;
   FTimer.OnTimer := @Tick;
   LoadList;
+  LoadViews(lastV, views, hasLast);
+  if hasLast then
+    ApplyView(lastV);
   NeedFF(@StartLive);
 end;
 
 destructor TLiveView.Destroy;
+var
+  recL: TStringList;
+  i: Integer;
+  lastV: TSavedView;
+  views: TSavedViews;
+  hasLast: Boolean;
 begin
+  // nhớ bố cục đang xem cho lần mở sau
+  LoadViews(lastV, views, hasLast);
+  SaveViews(CurView(''), views);
+  // nhớ kênh đang ghi tay (khởi động cùng máy ghi tiếp) – không gồm bản ghi tự bật theo cảnh báo
+  recL := TStringList.Create;
+  try
+    for i := 0 to FRecs.Count - 1 do
+      if (TCamRecorder(FRecs.Objects[i]).Running or TCamRecorder(FRecs.Objects[i]).Interrupted) and (FEvRec.IndexOfName(FRecs[i]) < 0) then
+        recL.Add(FRecs[i]);
+    try
+      if recL.Count > 0 then
+        recL.SaveToFile(RecListFile)
+      else
+        SysUtils.DeleteFile(RecListFile);
+    except
+    end;
+  finally
+    recL.Free;
+  end;
   FTimer.Enabled := False;
   FDetCancel := True;
   StopListeners(True);
@@ -643,6 +837,13 @@ begin
   StopAll;
   FRecs.Free;   // TCamRecorder.Destroy dừng ghi, đóng tệp
   FRecWarned.Free;
+  FEvRec.Free;
+  FZoom.Free;
+  if FCleaner <> nil then
+  begin
+    FCleaner.WaitFor;
+    FCleaner.Free;
+  end;
   FMainOn.Free;
   inherited Destroy;
 end;
@@ -714,6 +915,222 @@ begin
   if idx > High(urls) then
     idx := 0;
   Result := urls[idx];
+end;
+
+{ camera báo người / xe (hoặc mọi phát hiện): ghi luồng chính kênh đó LiveEventRecMin phút; báo tiếp thì gia hạn. Kênh đang ghi tay
+  thì để nguyên (không tự dừng bản ghi của người dùng) }
+procedure TLiveView.EventRecord(const E: TCamEvent);
+var
+  ci, k: Integer;
+  sl: TSlot;
+  r: TCamRecorder;
+  key, err: string;
+begin
+  ci := CamIndexOf(FCams, E.CamId);
+  if ci < 0 then
+    Exit;
+  sl.Cam := ci;
+  if IsNvr(FCams[ci]) then
+    sl.Ch := E.Ch
+  else
+    sl.Ch := ChanNo(FCams[ci], 0);
+  key := SlotKey(sl);
+  r := RecOf(sl);
+  k := FEvRec.IndexOfName(key);
+  if (r <> nil) and r.Running and (k < 0) then
+    Exit;   // đang ghi tay
+  if k < 0 then
+    k := FEvRec.Add(key + '=0');
+  FEvRec.ValueFromIndex[k] := IntToStr(GetTickCount64 + QWord(LiveEventRecMin) * 60000);
+  if (r <> nil) and (r.Running or r.Interrupted) then
+    Exit;
+  if r <> nil then
+    FRecs.Delete(FRecs.IndexOf(key));
+  r := TCamRecorder.Create;
+  if r.Start(SlotUrl(sl, True), SlotDir(sl), err) then
+  begin
+    FRecs.AddObject(key, r);
+    SetStatus(Format(_('Tự ghi %s (%s) trong %d phút'), [SlotTitle(sl, True), EvKindName(E.Kind), LiveEventRecMin]));
+    FGrid.Invalidate;
+  end
+  else
+  begin
+    r.Free;
+    FEvRec.Delete(FEvRec.IndexOfName(key));
+  end;
+end;
+
+type
+  TCleanThread = class(TThread)
+  private
+    FRoot: string;
+    FDays: Integer;
+  protected
+    procedure Execute; override;
+  public
+    Deleted: Integer;
+    Freed: Int64;
+  end;
+
+procedure TCleanThread.Execute;
+begin
+  Deleted := CleanupOld(FRoot, FDays, 0, Freed);
+end;
+
+{ mỗi 2 giây: dừng bản ghi tự bật đã hết hạn; mỗi 30 phút: xoá bản ghi cũ (nền); mỗi phút: ổ ghi sắp đầy thì báo }
+procedure TLiveView.HousekeepRec;
+var
+  i, k: Integer;
+  tot, fre: Int64;
+  anyRec: Boolean;
+  ct: TCleanThread;
+begin
+  for i := FEvRec.Count - 1 downto 0 do
+    if GetTickCount64 >= StrToQWordDef(FEvRec.ValueFromIndex[i], 0) then
+    begin
+      k := FRecs.IndexOf(FEvRec.Names[i]);
+      if k >= 0 then
+        FRecs.Delete(k);   // TCamRecorder.Destroy dừng bằng phím q, đóng tệp
+      FEvRec.Delete(i);
+      FGrid.Invalidate;
+    end;
+  if FCleaner <> nil then
+  begin
+    if FCleaner.Finished then
+    begin
+      ct := TCleanThread(FCleaner);
+      if ct.Deleted > 0 then
+        SetStatus(Format(_('Đã xoá %d đoạn ghi cũ hơn %d ngày (%s)'), [ct.Deleted, ct.FDays, HumanBytes(ct.Freed)]));
+      FreeAndNil(FCleaner);
+    end;
+  end
+  else if (LiveKeepDays > 0) and (GetTickCount64 >= FCleanAt) then
+  begin
+    FCleanAt := GetTickCount64 + 30 * 60000;
+    ct := TCleanThread.Create(True);
+    ct.FRoot := DefaultOutputDir;
+    ct.FDays := LiveKeepDays;
+    FCleaner := ct;
+    ct.Start;
+  end;
+  if GetTickCount64 >= FDiskAt then
+  begin
+    FDiskAt := GetTickCount64 + 60000;
+    anyRec := False;
+    for i := 0 to FRecs.Count - 1 do
+      if TCamRecorder(FRecs.Objects[i]).Running then
+        anyRec := True;
+    fre := DiskFreeOf(DefaultOutputDir, tot);
+    if anyRec and (tot > 0) and (fre >= 0) and (fre * 100 < tot * 5) then
+    begin
+      if not FDiskWarned then
+        Info(Format(_('Ổ ghi sắp đầy: còn %s (%d%%). Bật "Tự xoá bản ghi cũ" trong Cài đặt hoặc dọn bớt – ổ đầy thì ffmpeg dừng ghi.'),
+          [HumanBytes(fre), fre * 100 div tot]));
+      FDiskWarned := True;
+      SetStatus(Format(_('Ổ ghi sắp đầy: còn %s'), [HumanBytes(fre)]));
+    end
+    else
+      FDiskWarned := False;
+  end;
+end;
+
+function TLiveView.ZoomOf(const Key: string; out Z, CX, CY: Double): Boolean;
+var
+  k: Integer;
+  a: TStringArray;
+begin
+  Result := False;
+  Z := 1;
+  CX := 0.5;
+  CY := 0.5;
+  k := FZoom.IndexOfName(Key);
+  if k < 0 then
+    Exit;
+  a := FZoom.ValueFromIndex[k].Split(';');
+  if Length(a) < 3 then
+    Exit;
+  Z := StrToFloatDef(a[0], 1, DotFmt);
+  CX := StrToFloatDef(a[1], 0.5, DotFmt);
+  CY := StrToFloatDef(a[2], 0.5, DotFmt);
+  Result := Z > 1.001;
+end;
+
+procedure TLiveView.SetZoom(const Key: string; Z, CX, CY: Double);
+var
+  k: Integer;
+  half: Double;
+begin
+  k := FZoom.IndexOfName(Key);
+  if Z <= 1.001 then
+  begin
+    if k >= 0 then
+      FZoom.Delete(k);
+    Exit;
+  end;
+  half := 0.5 / Z;
+  CX := EnsureRange(CX, half, 1 - half);
+  CY := EnsureRange(CY, half, 1 - half);
+  if k < 0 then
+    k := FZoom.Add(Key + '=');
+  FZoom.ValueFromIndex[k] := FloatToStr(Z, DotFmt) + ';' + FloatToStr(CX, DotFmt) + ';' + FloatToStr(CY, DotFmt);
+end;
+
+function RecListFile: string;
+begin
+  Result := IncludeTrailingPathDelimiter(DataDir) + 'recording.txt';
+end;
+
+function TLiveView.RecordingCount: Integer;
+var
+  i: Integer;
+begin
+  Result := 0;
+  for i := 0 to FRecs.Count - 1 do
+    if TCamRecorder(FRecs.Objects[i]).Running or TCamRecorder(FRecs.Objects[i]).Interrupted then
+      Inc(Result);
+end;
+
+procedure TLiveView.ResumeRecordings;
+var
+  L: TStringList;
+  i, ci, p, n: Integer;
+  sl: TSlot;
+  r: TCamRecorder;
+  err: string;
+begin
+  if not FileExists(RecListFile) then
+    Exit;
+  L := TStringList.Create;
+  try
+    L.LoadFromFile(RecListFile);
+    n := 0;
+    for i := 0 to L.Count - 1 do
+    begin
+      p := Pos('#', L[i]);
+      if p = 0 then
+        Continue;
+      ci := CamIndexOf(FCams, Copy(L[i], 1, p - 1));
+      if ci < 0 then
+        Continue;
+      sl.Cam := ci;
+      sl.Ch := StrToIntDef(Copy(L[i], p + 1, 9), 1);
+      if (RecOf(sl) <> nil) and RecOf(sl).Running then
+        Continue;
+      r := TCamRecorder.Create;
+      if r.Start(SlotUrl(sl, True), SlotDir(sl), err) then
+      begin
+        FRecs.AddObject(SlotKey(sl), r);
+        Inc(n);
+      end
+      else
+        r.Free;
+    end;
+    if n > 0 then
+      SetStatus(Format(_('Đã ghi tiếp %d kênh như lần trước'), [n]));
+  finally
+    L.Free;
+  end;
+  FGrid.Invalidate;
 end;
 
 procedure TLiveView.PollRecorders;
@@ -1625,6 +2042,9 @@ begin
       FAlertKeys.Objects[FAlertKeys.IndexOfName(key)] := TObject(PtrInt(Ord(ev[k].Kind)));
       Inc(n);
       last := Format(_('%s – %s · %s lúc %s'), [EvKindName(ev[k].Kind), ev[k].CamName, ev[k].ChName, FormatDateTime('hh:nn:ss', ev[k].T)]);
+      if (LiveEventRec = 2) and (ev[k].Kind in [ekMotion, ekLine, ekIntrusion, ekHuman, ekVehicle]) or
+        (LiveEventRec = 1) and (ev[k].Kind in [ekHuman, ekVehicle]) then
+        EventRecord(ev[k]);
     end;
   end;
   if n > 0 then
@@ -1776,6 +2196,7 @@ begin
   begin
     FRecCheckAt := GetTickCount64 + 2000;
     PollRecorders;
+    HousekeepRec;
   end;
   // tạm dừng xem khi tLive bị ẩn (chuyển chế độ) hoặc cửa sổ thu nhỏ – nhẹ CPU / mạng; ghi hình (FRecs) không bị ảnh hưởng
   hidden := LivePauseHidden and (not IsVisible or (Application.MainForm = nil) or (Application.MainForm.WindowState = wsMinimized));
@@ -1869,6 +2290,19 @@ end;
 
 { ───────── thêm / sửa / xoá / nhập / xuất ───────── }
 
+{ hai thiết bị cùng tên sẽ ghi chung một thư mục và trộn lẫn trên thanh thời gian / nhật ký → đổi thành "Tên (2)" và báo }
+procedure TLiveView.NameClash(var C: TCamera);
+var
+  nm: string;
+begin
+  nm := UniqueCamName(FCams, C.Name, C.Id);
+  if nm <> C.Name then
+  begin
+    Info(Format(_('Đã có thiết bị tên "%s" – đổi thành "%s" để bản ghi không lẫn vào nhau.'), [C.Name, nm]));
+    C.Name := nm;
+  end;
+end;
+
 procedure TLiveView.AddPrepared(const C: TCamera);
 var
   cam: TCamera;
@@ -1878,6 +2312,7 @@ begin
     cam.Id := NewCamId;
   if EditCamera(GetParentForm(Self), cam, True, SiteList(FCams)) then
   begin
+    NameClash(cam);
     SetLength(FCams, Length(FCams) + 1);
     FCams[High(FCams)] := cam;
     SaveList;
@@ -1943,6 +2378,7 @@ begin
   c := FCams[ci];
   if EditCamera(GetParentForm(Self), c, False, SiteList(FCams)) then
   begin
+    NameClash(c);
     StopAll;
     FCams[ci] := c;
     SaveList;
@@ -2084,7 +2520,10 @@ end;
 procedure TLiveView.GridClick(Sender: TObject);
 var
   i: Integer;
-  mi: TMenuItem;
+  mi, sub: TMenuItem;
+  lastV: TSavedView;
+  views: TSavedViews;
+  hasLast: Boolean;
   b: TControl;
   p: TPoint;
 begin
@@ -2117,9 +2556,213 @@ begin
     mi.OnClick := @GridPick;
     FGridMenu.Items.Add(mi);
   end;
+  // bố cục đã lưu
+  LoadViews(lastV, views, hasLast);
+  mi := TMenuItem.Create(FGridMenu);
+  mi.Caption := '-';
+  FGridMenu.Items.Add(mi);
+  for i := 0 to High(views) do
+  begin
+    mi := TMenuItem.Create(FGridMenu);
+    mi.Caption := views[i].Name;
+    mi.Tag := 2000 + i;
+    mi.OnClick := @ViewPick;
+    FGridMenu.Items.Add(mi);
+  end;
+  mi := TMenuItem.Create(FGridMenu);
+  mi.Caption := _('Lưu bố cục hiện tại…');
+  mi.Tag := 1000;
+  mi.OnClick := @ViewPick;
+  FGridMenu.Items.Add(mi);
+  if Length(views) > 0 then
+  begin
+    sub := TMenuItem.Create(FGridMenu);
+    sub.Caption := _('Xoá bố cục');
+    FGridMenu.Items.Add(sub);
+    for i := 0 to High(views) do
+    begin
+      mi := TMenuItem.Create(FGridMenu);
+      mi.Caption := views[i].Name;
+      mi.Tag := 3000 + i;
+      mi.OnClick := @ViewPick;
+      sub.Add(mi);
+    end;
+  end;
   b := Sender as TControl;
   p := b.ClientToScreen(Types.Point(0, b.Height));
   FGridMenu.PopUp(p.X, p.Y);
+end;
+
+function ViewsFile: string;
+begin
+  Result := IncludeTrailingPathDelimiter(DataDir) + 'views.json';
+end;
+
+function ViewToJson(const V: TSavedView): TJSONObject;
+begin
+  Result := TJSONObject.Create(['name', V.Name, 'cam', V.CamId, 'site', V.Site, 'siteOn', V.SiteOn, 'grid', V.Cols, 'tour', V.Tour]);
+end;
+
+function ViewFromJson(O: TJSONObject): TSavedView;
+begin
+  Result := Default(TSavedView);
+  Result.Name := O.Get('name', '');
+  Result.CamId := O.Get('cam', '');
+  Result.Site := O.Get('site', '');
+  Result.SiteOn := O.Get('siteOn', False);
+  Result.Cols := O.Get('grid', 0);
+  Result.Tour := O.Get('tour', 0);
+end;
+
+{ views.json: { "last": {…}, "views": [ {…}, … ] } – không chứa tài khoản / địa chỉ, chỉ mã thiết bị }
+procedure LoadViews(out Last: TSavedView; out List: TSavedViews; out HasLast: Boolean);
+var
+  sl: TStringList;
+  d: TJSONData;
+  a: TJSONArray;
+  i: Integer;
+begin
+  Last := Default(TSavedView);
+  List := nil;
+  HasLast := False;
+  if not FileExists(ViewsFile) then
+    Exit;
+  try
+    sl := TStringList.Create;
+    try
+      sl.LoadFromFile(ViewsFile);
+      d := GetJSON(sl.Text);
+    finally
+      sl.Free;
+    end;
+  except
+    Exit;
+  end;
+  try
+    if not (d is TJSONObject) then
+      Exit;
+    if TJSONObject(d).Find('last') is TJSONObject then
+    begin
+      Last := ViewFromJson(TJSONObject(TJSONObject(d).Find('last')));
+      HasLast := True;
+    end;
+    a := TJSONObject(d).Get('views', TJSONArray(nil));
+    if a <> nil then
+      for i := 0 to a.Count - 1 do
+        if a[i] is TJSONObject then
+        begin
+          SetLength(List, Length(List) + 1);
+          List[High(List)] := ViewFromJson(TJSONObject(a[i]));
+        end;
+  finally
+    d.Free;
+  end;
+end;
+
+procedure SaveViews(const Last: TSavedView; const List: TSavedViews);
+var
+  o: TJSONObject;
+  a: TJSONArray;
+  i: Integer;
+  sl: TStringList;
+begin
+  o := TJSONObject.Create;
+  sl := TStringList.Create;
+  try
+    o.Add('last', ViewToJson(Last));
+    a := TJSONArray.Create;
+    for i := 0 to High(List) do
+      a.Add(ViewToJson(List[i]));
+    o.Add('views', a);
+    sl.Text := o.FormatJSON;
+    sl.WriteBOM := False;
+    try
+      sl.SaveToFile(ViewsFile);
+    except
+    end;
+  finally
+    sl.Free;
+    o.Free;
+  end;
+end;
+
+function TLiveView.CurView(const AName: string): TSavedView;
+begin
+  Result := Default(TSavedView);
+  Result.Name := AName;
+  if (FViewCam >= 0) and (FViewCam <= High(FCams)) then
+    Result.CamId := FCams[FViewCam].Id;
+  Result.Site := FViewSite;
+  Result.SiteOn := FViewSiteOn;
+  Result.Cols := FColsSet;
+  Result.Tour := FTour;
+end;
+
+procedure TLiveView.ApplyView(const V: TSavedView);
+var
+  ci: Integer;
+begin
+  ci := -1;
+  if V.CamId <> '' then
+  begin
+    ci := CamIndexOf(FCams, V.CamId);
+    if ci < 0 then
+      Exit;   // thiết bị đã xoá – giữ nguyên
+  end;
+  FViewCam := ci;
+  FViewSite := V.Site;
+  FViewSiteOn := V.SiteOn and (ci < 0);
+  FColsSet := V.Cols;
+  FTour := V.Tour;
+  FTourAt := GetTickCount64;
+  FPage := 0;
+  FSel := 0;
+  FSolo := -1;
+  Rebuild;
+end;
+
+{ menu Lưới › Bố cục: Tag 1000 = lưu bố cục hiện tại, 2000 + i = mở, 3000 + i = xoá }
+procedure TLiveView.ViewPick(Sender: TObject);
+var
+  last: TSavedView;
+  list: TSavedViews;
+  has: Boolean;
+  vt, i: Integer;
+  nm: string;
+begin
+  LoadViews(last, list, has);
+  vt := (Sender as TMenuItem).Tag;
+  if vt = 1000 then
+  begin
+    nm := Format(_('Bố cục %d'), [Length(list) + 1]);
+    if not InputQuery(AppName, _('Tên bố cục (VD: Cửa hàng – 9 ô):'), nm) or (Trim(nm) = '') then
+      Exit;
+    nm := Trim(nm);
+    for i := 0 to High(list) do
+      if SameText(list[i].Name, nm) then
+      begin
+        list[i] := CurView(nm);
+        SaveViews(CurView(''), list);
+        SetStatus(Format(_('Đã lưu bố cục "%s"'), [nm]));
+        Exit;
+      end;
+    SetLength(list, Length(list) + 1);
+    list[High(list)] := CurView(nm);
+    SaveViews(CurView(''), list);
+    SetStatus(Format(_('Đã lưu bố cục "%s"'), [nm]));
+  end
+  else if (vt >= 2000) and (vt - 2000 <= High(list)) then
+  begin
+    ApplyView(list[vt - 2000]);
+    SetStatus(Format(_('Bố cục: %s'), [list[vt - 2000].Name]));
+  end
+  else if (vt >= 3000) and (vt - 3000 <= High(list)) then
+  begin
+    nm := list[vt - 3000].Name;
+    Delete(list, vt - 3000, 1);
+    SaveViews(CurView(''), list);
+    SetStatus(Format(_('Đã xoá bố cục "%s"'), [nm]));
+  end;
 end;
 
 procedure TLiveView.GridPick(Sender: TObject);
@@ -2213,6 +2856,8 @@ begin
   begin
     if r <> nil then
       FRecs.Delete(FRecs.IndexOf(SlotKey(Sl)));
+    if FEvRec.IndexOfName(SlotKey(Sl)) >= 0 then
+      FEvRec.Delete(FEvRec.IndexOfName(SlotKey(Sl)));
     r := TCamRecorder.Create;
     if not r.Start(SlotUrl(Sl, True), SlotDir(Sl), err) then
     begin
@@ -2298,7 +2943,10 @@ begin
     RecentAdd(mdRec, FCutFile);
   end
   else
-    Fail(Err);
+  begin
+    SysUtils.DeleteFile(FCutFile);   // tệp dở (đã dừng / lỗi)
+    Fail(FriendlyErr(Err));
+  end;
 end;
 
 procedure TLiveView.Playback(const Sl: TSlot; SaveToFile: Boolean);
@@ -2330,7 +2978,10 @@ begin
     FCutSec := mins * 60;
     FCutFile := IncludeTrailingPathDelimiter(SlotDir(Sl)) + 'playback_' + FormatDateTime('yyyy-mm-dd_hh-nn', t0) + '.mp4';
     ForceDirectories(SlotDir(Sl));
-    RunWork(@WorkCut, Format(_('Đang tải đoạn ghi %s'), [SlotTitle(Sl, True)]), @CutDone);
+    // TFFTask: có tiến độ % và dừng được (bấm dòng trạng thái) – đoạn dài tới 24 giờ không bắt đóng app phải chờ
+    RunFF(['-hide_banner', '-y', '-rtsp_transport', 'tcp', '-timeout', '15000000', '-i', FCutUrl,
+      '-t', IntToStr(FCutSec), '-map', '0:v:0', '-map', '0:a:0?', '-c:v', 'copy', '-c:a', 'aac', '-movflags', '+faststart', FCutFile],
+      FCutSec, Format(_('Đang tải đoạn ghi %s'), [SlotTitle(Sl, True)]), @CutDone);
   end
   else if not OpenFullView(url, SlotTitle(Sl, True) + ' · ' + FormatDateTime('yyyy-mm-dd hh:nn', t0) + ' – ' + AppName, err) then
     Fail(err);

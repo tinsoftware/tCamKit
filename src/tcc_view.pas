@@ -63,6 +63,7 @@ type
     function RunWork(W: TWorkProc; const Msg: string; Done: TJobDone): Boolean;
     function Busy: Boolean;
     procedure CancelJob;
+    procedure StatusClick(Sender: TObject);
     { có ffmpeg thì gọi Next ngay; chưa có → hỏi tải về rồi gọi Next }
     procedure NeedFF(Next: TNotifyEvent);
     function AskSave(const DefName, Filter: string; out FN: string): Boolean;
@@ -93,6 +94,10 @@ function AskText(const Caption, Prompt: string; var Value: string): Boolean;
 
 { thanh nút co giãn (dùng cho thanh nút chính và hàng nút phụ của chế độ): nút phụ thu còn biểu tượng từ phải sang khi chật }
 procedure FitButtonBar(ABar: TPanel; X0: Integer);
+
+var
+  { mở tRec tại thư mục ghi của kênh + thời điểm (cửa sổ chính gán) – hộp thoại Sự kiện › Xem lại bản ghi }
+  GOpenRecAt: procedure(const Folder: string; T: TDateTime) of object = nil;
 
 implementation
 
@@ -161,6 +166,7 @@ begin
   FStatus.BevelOuter := bvNone;
   FStatus.Color := ClrSoft;
   FStatus.OnPaint := @StatusPaint;
+  FStatus.OnClick := @StatusClick;
 
   Work := TPanel.Create(Self);
   Work.Parent := Self;
@@ -358,6 +364,14 @@ begin
   SetStatus(Msg);
 end;
 
+{ việc ffmpeg dài (tải đoạn ghi, xuất…) dừng được bằng cách bấm dòng trạng thái }
+procedure TModeView.StatusClick(Sender: TObject);
+begin
+  if (FJob is TFFTask) and not TFFTask(FJob).Finished then
+    if MessageDlg(AppName, _('Dừng việc đang chạy?'), mtConfirmation, [mbYes, mbNo], 0) = mrYes then
+      TFFTask(FJob).Cancel;   // Tick nhận kết thúc như bình thường (lỗi "Đã dừng.")
+end;
+
 procedure TModeView.CancelJob;
 begin
   if FJob = nil then
@@ -381,7 +395,8 @@ begin
     fin := TFFTask(FJob).Finished;
     if not fin then
     begin
-      SetStatus(Format('%s  %d%%', [FJobMsg, Round(TFFTask(FJob).Pct)]));
+      SetStatus(Format('%s  %d%%  ·  %s', [FJobMsg, Round(TFFTask(FJob).Pct), _('bấm vào đây để dừng')]));
+      FStatus.Cursor := crHandPoint;
       Exit;
     end;
     ok := TFFTask(FJob).Ok;
@@ -397,6 +412,7 @@ begin
   end;
   FJob.WaitFor;
   FreeAndNil(FJob);
+  FStatus.Cursor := crDefault;
   d := FJobDone;
   FJobDone := nil;
   if ok then

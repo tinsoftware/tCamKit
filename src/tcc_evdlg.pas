@@ -19,14 +19,15 @@ procedure ShowEvents(AOwner: TComponent; Status: TStrings; OnPick: TEvPickEvent)
 implementation
 
 uses
-  Math, Forms, Controls, Graphics, ExtCtrls, StdCtrls, ComCtrls, LCLIntf,
-  tcc_ui, tcc_i18n, tcc_sys, tcc_events;
+  Math, Forms, Controls, Graphics, ExtCtrls, StdCtrls, ComCtrls, LCLIntf, Dialogs, StrUtils,
+  tcc_ui, tcc_i18n, tcc_sys, tcc_events, tcc_view;
 
 type
   TEvForm = class(TForm)
   private
     FList: TListView;
-    FKind: TComboBox;
+    FKind, FRange, FDev: TComboBox;
+    FShown: array of Integer;   // chỉ số FEv của các dòng đang hiện (xuất CSV)
     FStat: TLabel;
     FTimer: TTimer;
     FEv: TCamEvents;
@@ -36,6 +37,8 @@ type
     procedure TickH(Sender: TObject);
     procedure KindChange(Sender: TObject);
     procedure PickClick(Sender: TObject);
+    procedure ExportClick(Sender: TObject);
+    procedure ReplayClick(Sender: TObject);
     procedure FolderClick(Sender: TObject);
     procedure CloseClick(Sender: TObject);
   public
@@ -49,6 +52,7 @@ var
   col: TListColumn;
   k: TEvKind;
   lbl: TLabel;
+  x: Integer;
 begin
   inherited CreateNew(AOwner, 1);
   FOnPick := OnPick;
@@ -101,6 +105,33 @@ begin
   FKind.BorderSpacing.Top := S(8);
   FKind.BorderSpacing.Bottom := S(8);
   FKind.OnChange := @KindChange;
+  // khoảng thời gian + thiết bị (tìm lại sự kiện cũ – đọc cả nhật ký đã xoay vòng)
+  FRange := TComboBox.Create(Self);
+  FRange.Parent := row;
+  FRange.Style := csDropDownList;
+  FRange.Items.Add(_('500 sự kiện mới nhất'));
+  FRange.Items.Add(_('Hôm nay'));
+  FRange.Items.Add(_('Hôm qua'));
+  FRange.Items.Add(_('7 ngày qua'));
+  FRange.Items.Add(_('30 ngày qua'));
+  FRange.ItemIndex := 0;
+  FRange.Align := alRight;
+  FRange.Width := S(170);
+  FRange.BorderSpacing.Right := S(8);
+  FRange.BorderSpacing.Top := S(8);
+  FRange.BorderSpacing.Bottom := S(8);
+  FRange.OnChange := @KindChange;
+  FDev := TComboBox.Create(Self);
+  FDev.Parent := row;
+  FDev.Style := csDropDownList;
+  FDev.Items.Add(_('Mọi thiết bị'));
+  FDev.ItemIndex := 0;
+  FDev.Align := alRight;
+  FDev.Width := S(180);
+  FDev.BorderSpacing.Right := S(8);
+  FDev.BorderSpacing.Top := S(8);
+  FDev.BorderSpacing.Bottom := S(8);
+  FDev.OnChange := @KindChange;
   FStat := TLabel.Create(Self);
   FStat.Parent := row;
   FStat.Align := alClient;
@@ -143,6 +174,24 @@ begin
   b.FitWidth;
   b.SetBounds(S(16) + S(150), S(10), b.Width, S(32));
   b.OnClick := @FolderClick;
+  x := b.Left + b.Width + S(8);
+  b := TTccButton.Create(Self);
+  b.Parent := bar;
+  b.Caption := _('Xem lại bản ghi');
+  b.Icon := 'history';
+  b.Kind := bkLight;
+  b.FitWidth;
+  b.SetBounds(x, S(10), b.Width, S(32));
+  b.OnClick := @ReplayClick;
+  x := b.Left + b.Width + S(8);
+  b := TTccButton.Create(Self);
+  b.Parent := bar;
+  b.Caption := _('Xuất CSV');
+  b.Icon := 'file-down';
+  b.Kind := bkLight;
+  b.FitWidth;
+  b.SetBounds(x, S(10), b.Width, S(32));
+  b.OnClick := @ExportClick;
 
   FList := TListView.Create(Self);
   FList.Parent := Self;
@@ -171,17 +220,34 @@ procedure TEvForm.Fill;
 var
   i, sel: Integer;
   it: TListItem;
-  sig: string;
+  sig, dev: string;
   want: Integer;
 begin
   want := FKind.ItemIndex - 1;   // -1 = mọi loại
   // nhật ký chưa đổi (kích thước, giờ sửa) và bộ lọc như cũ → khỏi đọc lại tệp (có thể tới 5 MB) mỗi 2 giây
-  sig := EventLogStamp + '|' + IntToStr(want);
+  sig := EventLogStamp + '|' + IntToStr(want) + '|' + IntToStr(FRange.ItemIndex) + '|' + IntToStr(FDev.ItemIndex);
   if sig = FSig then
     Exit;
-  FEv := ReadEventLog(0, 500);
+  case FRange.ItemIndex of
+    1: FEv := ReadEventLogRange(Date, 0, 20000);
+    2: FEv := ReadEventLogRange(Date - 1, Date, 20000);
+    3: FEv := ReadEventLogRange(Date - 6, 0, 20000);
+    4: FEv := ReadEventLogRange(Date - 29, 0, 20000);
+  else
+    FEv := ReadEventLog(0, 500);
+  end;
+  // danh sách thiết bị cho bộ lọc (giữ lựa chọn)
+  dev := '';
+  if FDev.ItemIndex > 0 then
+    dev := FDev.Items[FDev.ItemIndex];
+  for i := 0 to High(FEv) do
+    if (FEv[i].CamName <> '') and (FDev.Items.IndexOf(FEv[i].CamName) < 0) then
+      FDev.Items.Add(FEv[i].CamName);
+  if dev <> '' then
+    FDev.ItemIndex := Max(0, FDev.Items.IndexOf(dev));
   FSig := sig;
   sel := FList.ItemIndex;
+  FShown := nil;
   FList.Items.BeginUpdate;
   try
     FList.Items.Clear;
@@ -189,6 +255,10 @@ begin
     begin
       if (want >= 0) and (Ord(FEv[i].Kind) <> want) then
         Continue;
+      if (dev <> '') and not SameText(FEv[i].CamName, dev) then
+        Continue;
+      SetLength(FShown, Length(FShown) + 1);
+      FShown[High(FShown)] := i;
       it := FList.Items.Add;
       it.Caption := FormatDateTime('dd"/"mm hh:nn:ss', FEv[i].T);
       it.SubItems.Add(FEv[i].CamName);
@@ -234,6 +304,72 @@ begin
     Exit;
   FOnPick(FEv[i].CamId, FEv[i].Ch);
   ModalResult := mrOk;
+end;
+
+procedure TEvForm.ReplayClick(Sender: TObject);
+var
+  i: Integer;
+begin
+  if FList.Selected = nil then
+    Exit;
+  i := PtrInt(FList.Selected.Data);
+  if (i < 0) or (i > High(FEv)) then
+    Exit;
+  if (FEv[i].Folder = '') or not Assigned(GOpenRecAt) then
+  begin
+    MessageDlg(Caption, _('Sự kiện này không gắn với thư mục ghi nào.'), mtInformation, [mbOK], 0);
+    Exit;
+  end;
+  ModalResult := mrOk;
+  GOpenRecAt(FEv[i].Folder, FEv[i].T);
+end;
+
+{ xuất các dòng đang hiện (theo bộ lọc) ra CSV UTF-8 – Excel mở được; tên thiết bị / kênh là dữ liệu cá nhân của người dùng }
+procedure TEvForm.ExportClick(Sender: TObject);
+var
+  sd: TSaveDialog;
+  L: TStringList;
+  i, k: Integer;
+
+  function Q(const V: string): string;
+  begin
+    Result := '"' + StringReplace(V, '"', '""', [rfReplaceAll]) + '"';
+  end;
+
+begin
+  if Length(FShown) = 0 then
+    Exit;
+  sd := TSaveDialog.Create(Self);
+  L := TStringList.Create;
+  try
+    sd.Title := _('Xuất danh sách sự kiện');
+    sd.Filter := 'CSV (*.csv)|*.csv';   {noi18n}
+    sd.DefaultExt := 'csv';   {noi18n}
+    sd.FileName := 'su-kien-camera_' + FormatDateTime('yyyy-mm-dd', Now) + '.csv';   {noi18n}
+    if not sd.Execute then
+      Exit;
+    L.Add(Q(_('Thời gian')) + ',' + Q(_('Thiết bị')) + ',' + Q(_('Kênh')) + ',' + Q(_('Loại')) + ',' + Q(_('Trạng thái')) + ',' + Q(_('Nguồn')));
+    for k := 0 to High(FShown) do
+    begin
+      i := FShown[k];
+      L.Add(Q(FormatDateTime('yyyy-mm-dd hh:nn:ss', FEv[i].T)) + ',' + Q(FEv[i].CamName) + ',' + Q(FEv[i].ChName) + ',' +
+        Q(EvKindName(FEv[i].Kind)) + ',' + Q(StrUtils.IfThen(FEv[i].Active, _('bắt đầu'), _('kết thúc'))) + ',' + Q(UpperCase(FEv[i].Src)));
+    end;
+    L.WriteBOM := True;   // Excel nhận UTF-8
+    try
+      L.SaveToFile(sd.FileName);
+    except
+      on E: Exception do
+      begin
+        MessageDlg(Caption, E.Message, mtError, [mbOK], 0);
+        Exit;
+      end;
+    end;
+    FStat.Caption := Format(_('Đã xuất %d sự kiện: %s'), [Length(FShown), sd.FileName]);
+  finally
+    L.Free;
+    sd.Free;
+  end;
 end;
 
 procedure TEvForm.FolderClick(Sender: TObject);

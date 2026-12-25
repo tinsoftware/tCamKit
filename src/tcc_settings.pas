@@ -29,6 +29,18 @@ function CfgPauseHidden: Boolean;
 procedure SetCfgPauseHidden(V: Boolean);
 function CfgCamEvents: Boolean;
 procedure SetCfgCamEvents(V: Boolean);
+{ tự ghi theo cảnh báo của camera (0 / 1 / 2) và số phút · tự xoá bản ghi cũ (ngày, 0 = không) }
+function CfgEventRec: Integer;
+function CfgEventRecMin: Integer;
+function CfgKeepDays: Integer;
+procedure SetCfgRecording(EvRec, EvMin, Keep: Integer);
+{ đóng cửa sổ khi đang ghi → thu xuống khay hệ thống (vẫn ghi) }
+function CfgTray: Boolean;
+procedure SetCfgTray(V: Boolean);
+{ khởi động cùng máy tính: Windows HKCU …\Run, Linux ~/.config/autostart – mở "--minimized" (xuống khay, ghi tiếp kênh đang ghi lần trước) }
+function AutostartSupported: Boolean;
+function AutostartOn: Boolean;
+procedure SetAutostart(V: Boolean);
 procedure ApplyLiveCfg;
 
 const
@@ -45,6 +57,7 @@ procedure ShowAbout(AOwner: TComponent; OnUpdate, OnGuide: TNotifyEvent);
 implementation
 
 uses
+  {$IFDEF WINDOWS}Windows, Registry,{$ENDIF}
   IniFiles, Math, StrUtils, Process, Forms, Controls, Graphics, StdCtrls, ExtCtrls, Dialogs, LCLIntf,
   tkit_link, tcc_brand, tcc_ui, tcc_sys, tcc_i18n, tcc_tools, tcc_media, tcc_update, tcc_license, tcc_proform,
   tcc_kitlink, tcc_stream, tcc_xmenu, tcc_mcp, tcc_mcpclients;
@@ -169,11 +182,138 @@ begin
   ApplyLiveCfg;
 end;
 
+function CfgEventRec: Integer;
+begin
+  Result := EnsureRange(StrToIntDef(ReadS('eventRec', '0'), 0), 0, 2);
+end;
+
+function CfgEventRecMin: Integer;
+begin
+  Result := EnsureRange(StrToIntDef(ReadS('eventRecMin', '2'), 2), 1, 30);
+end;
+
+function CfgKeepDays: Integer;
+begin
+  Result := EnsureRange(StrToIntDef(ReadS('keepDays', '0'), 0), 0, 3650);
+end;
+
+procedure SetCfgRecording(EvRec, EvMin, Keep: Integer);
+begin
+  WriteS('eventRec', IntToStr(EvRec));
+  WriteS('eventRecMin', IntToStr(EvMin));
+  WriteS('keepDays', IntToStr(Keep));
+  ApplyLiveCfg;
+end;
+
+function CfgTray: Boolean;
+begin
+  Result := ReadS('tray', '1') = '1';
+end;
+
+procedure SetCfgTray(V: Boolean);
+begin
+  WriteS('tray', IfThen(V, '1', '0'));
+end;
+
+function AutostartSupported: Boolean;
+begin
+  {$IF DEFINED(WINDOWS) or DEFINED(LINUX)}
+  Result := True;
+  {$ELSE}
+  Result := False;
+  {$ENDIF}
+end;
+
+{$IFDEF LINUX}
+function AutostartFile: string;
+var
+  base: string;
+begin
+  base := GetEnvironmentVariable('XDG_CONFIG_HOME');
+  if base = '' then
+    base := IncludeTrailingPathDelimiter(GetUserDir) + '.config';
+  Result := IncludeTrailingPathDelimiter(base) + 'autostart' + PathDelim + 'tcamkit.desktop';   {noi18n}
+end;
+{$ENDIF}
+
+function AutostartOn: Boolean;
+{$IFDEF WINDOWS}
+var
+  r: TRegistry;
+{$ENDIF}
+begin
+  Result := False;
+  {$IFDEF WINDOWS}
+  r := TRegistry.Create(KEY_READ);
+  try
+    r.RootKey := HKEY_CURRENT_USER;
+    if r.OpenKeyReadOnly('Software\Microsoft\Windows\CurrentVersion\Run') then   {noi18n}
+      Result := r.ValueExists('tCamKit');   {noi18n}
+  finally
+    r.Free;
+  end;
+  {$ENDIF}
+  {$IFDEF LINUX}
+  Result := FileExists(AutostartFile);
+  {$ENDIF}
+end;
+
+procedure SetAutostart(V: Boolean);
+var
+  exe: string;
+  {$IFDEF WINDOWS}
+  r: TRegistry;
+  {$ENDIF}
+  {$IFDEF LINUX}
+  L: TStringList;
+  {$ENDIF}
+begin
+  exe := ExpandFileName(ParamStr(0));
+  {$IFDEF WINDOWS}
+  r := TRegistry.Create(KEY_WRITE);
+  try
+    r.RootKey := HKEY_CURRENT_USER;
+    if r.OpenKey('Software\Microsoft\Windows\CurrentVersion\Run', True) then   {noi18n}
+    begin
+      if V then
+        r.WriteString('tCamKit', '"' + exe + '" --minimized')   {noi18n}
+      else if r.ValueExists('tCamKit') then   {noi18n}
+        r.DeleteValue('tCamKit');   {noi18n}
+    end;
+  finally
+    r.Free;
+  end;
+  {$ENDIF}
+  {$IFDEF LINUX}
+  if V then
+  begin
+    ForceDirectories(ExtractFilePath(AutostartFile));
+    L := TStringList.Create;
+    try
+      L.Add('[Desktop Entry]');   {noi18n}
+      L.Add('Type=Application');   {noi18n}
+      L.Add('Name=tCamKit');   {noi18n}
+      L.Add('Exec="' + exe + '" --minimized');   {noi18n}
+      L.Add('X-GNOME-Autostart-enabled=true');   {noi18n}
+      L.WriteBOM := False;
+      L.SaveToFile(AutostartFile);
+    finally
+      L.Free;
+    end;
+  end
+  else
+    SysUtils.DeleteFile(AutostartFile);
+  {$ENDIF}
+end;
+
 procedure ApplyLiveCfg;
 begin
   StreamHwAccel := CfgHwDecode;
   LivePauseHidden := CfgPauseHidden;
   LiveCamEvents := CfgCamEvents;
+  LiveEventRec := CfgEventRec;
+  LiveEventRecMin := CfgEventRecMin;
+  LiveKeepDays := CfgKeepDays;
 end;
 
 { đường dẫn bản dòng lệnh cho trợ lý AI chạy "--mcp" }
@@ -342,6 +482,8 @@ type
     FOnCheck, FOnRelaunch: TNotifyEvent;
     CLang, CZoom: TComboBox;
     XPromo, XUpd, XHw, XPause, XMenu, XEvents: TCheckBox;
+    CEvRec, CEvMin, CKeep: TComboBox;
+    XTray, XAuto: TCheckBox;
     LblTools, LblPro, LblClean, LblTmp: TLabel;
     LblLink: array of TLabel;
     LnkMove, LnkAbout: array of TTccButton;   // Di chuyển… – chỉ hiện khi app đó đã có trên máy (skill tkit-link mục 6c)
@@ -359,6 +501,8 @@ type
     function Combo(const Cap: string; const Items: array of string): TComboBox;
     function Check(const Cap: string): TCheckBox;
     procedure LangChange(Sender: TObject);
+    procedure RecChange(Sender: TObject);
+    procedure TrayChange(Sender: TObject);
     procedure ZoomChange(Sender: TObject);
     procedure PromoChange(Sender: TObject);
     procedure LiveChange(Sender: TObject);
@@ -384,6 +528,16 @@ type
   public
     constructor CreateDlg(AOwner: TComponent; OnCheck, OnRelaunch: TNotifyEvent);
   end;
+
+function IndexOfInt(const A: array of Integer; V: Integer): Integer;
+var
+  i: Integer;
+begin
+  for i := 0 to High(A) do
+    if A[i] = V then
+      Exit(i);
+  Result := -1;
+end;
 
 constructor TSettingsForm.CreateDlg(AOwner: TComponent; OnCheck, OnRelaunch: TNotifyEvent);
 const
@@ -446,6 +600,26 @@ begin
   XEvents.Checked := CfgCamEvents;
   XEvents.OnChange := @LiveChange;
   Note(_('Lưới nhiều ô tự dùng luồng phụ và giảm số hình / giây; phóng to một ô dùng luồng chính. GPU lỗi thì kênh đó tự chuyển sang giải mã bằng CPU.'), ClrMuted);
+  Sec(_('Ghi hình'));
+  CEvRec := Combo(_('Tự ghi khi camera báo'), [_('Tắt'), _('Phát hiện người / xe'), _('Mọi phát hiện')]);
+  CEvRec.ItemIndex := CfgEventRec;
+  CEvRec.OnChange := @RecChange;
+  CEvMin := Combo(_('Ghi trong'), ['1 ' + _('phút'), '2 ' + _('phút'), '5 ' + _('phút'), '10 ' + _('phút')]);
+  CEvMin.ItemIndex := Max(0, IndexOfInt([1, 2, 5, 10], CfgEventRecMin));
+  CEvMin.OnChange := @RecChange;
+  CKeep := Combo(_('Tự xoá bản ghi cũ hơn'), [_('Không xoá'), '7 ' + _('ngày'), '15 ' + _('ngày'), '30 ' + _('ngày'), '60 ' + _('ngày'), '90 ' + _('ngày')]);
+  CKeep.ItemIndex := Max(0, IndexOfInt([0, 7, 15, 30, 60, 90], CfgKeepDays));
+  CKeep.OnChange := @RecChange;
+  XTray := Check(_('Đóng cửa sổ khi đang ghi hình → thu xuống khay hệ thống (vẫn ghi tiếp)'));
+  XTray.Checked := CfgTray;
+  XTray.OnChange := @TrayChange;
+  if AutostartSupported then
+  begin
+    XAuto := Check(_('Khởi động cùng máy tính (xuống khay, tự ghi tiếp các kênh đang ghi lần trước)'));
+    XAuto.Checked := AutostartOn;
+    XAuto.OnChange := @TrayChange;
+  end;
+  Note(_('Tự ghi cần bật "Nhận cảnh báo do camera…" ở trên; ghi luồng chính vào thư mục ghi như khi bấm Ghi hình. Đoạn đã khoá trong tRec không bị tự xoá. Ổ ghi còn dưới 5% thì app báo ở dòng trạng thái.'), ClrMuted);
   Sec(_('Dữ liệu'));
   Note(_('Dữ liệu lưu tại: ') + DataDir + IfThen(IsPortable, _('  (portable – cạnh file exe)'), ''), ClrMuted);
   b := Btn(_('Mở thư mục dữ liệu'), 'folder-open', bkLight, S(24), @DataClick);
@@ -763,6 +937,25 @@ procedure TSettingsForm.PromoChange(Sender: TObject);
 begin
   if not FLoading then
     SetCfgPromoHidden(not XPromo.Checked);
+end;
+
+procedure TSettingsForm.RecChange(Sender: TObject);
+const
+  MINS: array[0..3] of Integer = (1, 2, 5, 10);
+  DAYS: array[0..5] of Integer = (0, 7, 15, 30, 60, 90);
+begin
+  if FLoading then
+    Exit;
+  SetCfgRecording(Max(0, CEvRec.ItemIndex), MINS[EnsureRange(CEvMin.ItemIndex, 0, 3)], DAYS[EnsureRange(CKeep.ItemIndex, 0, 5)]);
+end;
+
+procedure TSettingsForm.TrayChange(Sender: TObject);
+begin
+  if FLoading then
+    Exit;
+  SetCfgTray(XTray.Checked);
+  if XAuto <> nil then
+    SetAutostart(XAuto.Checked);
 end;
 
 procedure TSettingsForm.LiveChange(Sender: TObject);

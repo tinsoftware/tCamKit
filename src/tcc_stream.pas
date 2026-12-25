@@ -25,6 +25,11 @@ var
   LivePauseHidden: Boolean = True;
   { nghe cảnh báo do camera / đầu ghi phát hiện (tcc_events) khi tLive mở – Cài đặt › Xem trực tiếp }
   LiveCamEvents: Boolean = True;
+  { tự ghi khi camera báo: 0 tắt · 1 người / xe · 2 mọi phát hiện (chuyển động, hàng rào, xâm nhập, người, xe) – ghi LiveEventRecMin phút }
+  LiveEventRec: Integer = 0;
+  LiveEventRecMin: Integer = 2;
+  { tự xoá bản ghi cũ hơn N ngày (0 = không) – tLive chạy nền mỗi 30 phút }
+  LiveKeepDays: Integer = 0;
 
 type
 
@@ -75,6 +80,7 @@ type
     FWanted: Boolean;
     FRetryAt: QWord;
     FBackoff, FRestarts: Integer;
+    FSegSec: Integer;
     function Launch(out Err: string): Boolean;
     procedure Drain;
   public
@@ -92,6 +98,8 @@ type
     property Dir: string read FDir;
     property Started: TDateTime read FStarted;
     property Restarts: Integer read FRestarts;
+    { độ dài mỗi tệp (giây) – mặc định 900; bộ đệm ghi trước sự kiện của Gateway dùng 10 }
+    property SegmentSec: Integer read FSegSec write FSegSec;
     { dòng lỗi cuối của ffmpeg (đã che mật khẩu) }
     property LastErr: string read FLastErr;
   end;
@@ -132,7 +140,72 @@ implementation
 
 uses
   {$IFDEF UNIX}BaseUnix,{$ENDIF}
+  {$IFDEF LINUX}syscall,{$ENDIF}
   Math, StrUtils, ssockets, fpjson, jsonparser, tcc_sys, tcc_tools, tcc_i18n;
+
+{ ffmpeg ghi hình không được sống sót khi tCamKit bị tắt ngang (crash, kill, tắt máy dở): nó giữ ống stdin, không tự thoát và
+  ghi mãi không ai quản. Linux: PR_SET_PDEATHSIG – tiến trình cha (luồng đã tạo nó: vòng chính) chết → con nhận SIGTERM (ffmpeg
+  đóng tệp tử tế). Windows: Job Object KILL_ON_JOB_CLOSE – app thoát thì Windows đóng job và dừng mọi ffmpeg trong đó. }
+type
+  TOrphanGuard = class
+    procedure ChildForked(Sender: TObject);
+  end;
+
+var
+  GOrphan: TOrphanGuard;
+  {$IFDEF WINDOWS}
+  GJob: THandle = 0;
+  {$ENDIF}
+
+procedure TOrphanGuard.ChildForked(Sender: TObject);
+begin
+  {$IFDEF LINUX}
+  // chạy trong tiến trình con ngay sau fork (trước exec) – chỉ gọi lệnh hệ thống
+  Do_SysCall(syscall_nr_prctl, 1 {PR_SET_PDEATHSIG}, 15 {SIGTERM});
+  {$ENDIF}
+end;
+
+{$IFDEF WINDOWS}
+type
+  DWORD = LongWord;     // không dùng unit Windows ở đây: TCriticalSection của nó che SyncObjs.TCriticalSection
+  BOOL = LongBool;
+  TJobBasicLimit = record
+    PerProcessUserTimeLimit, PerJobUserTimeLimit: Int64;
+    LimitFlags: DWORD;
+    MinimumWorkingSetSize, MaximumWorkingSetSize: PtrUInt;
+    ActiveProcessLimit: DWORD;
+    Affinity: PtrUInt;
+    PriorityClass, SchedulingClass: DWORD;
+  end;
+  TIoCounters = record
+    R, W, O, RB, WB, OB: UInt64;
+  end;
+  TJobExtLimit = record
+    Basic: TJobBasicLimit;
+    Io: TIoCounters;
+    ProcessMemoryLimit, JobMemoryLimit, PeakProcessMemoryUsed, PeakJobMemoryUsed: PtrUInt;
+  end;
+
+function CreateJobObjectW(Attr: Pointer; Name: PWideChar): THandle; stdcall; external 'kernel32.dll';
+function SetInformationJobObject(Job: THandle; Cls: Integer; Info: Pointer; Len: DWORD): BOOL; stdcall; external 'kernel32.dll';
+function AssignProcessToJobObject(Job, Proc: THandle): BOOL; stdcall; external 'kernel32.dll';
+
+procedure GuardWinProcess(H: THandle);
+var
+  li: TJobExtLimit;
+begin
+  if GJob = 0 then
+  begin
+    GJob := CreateJobObjectW(nil, nil);
+    if GJob = 0 then
+      Exit;
+    FillChar(li, SizeOf(li), 0);
+    li.Basic.LimitFlags := $2000;   // JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE
+    SetInformationJobObject(GJob, 9 {JobObjectExtendedLimitInformation}, @li, SizeOf(li));
+  end;
+  AssignProcessToJobObject(GJob, H);
+end;
+{$ENDIF}
 
 function InputArgs(const Url: string): TStringArray;
 begin
@@ -735,10 +808,15 @@ begin
   for i := 0 to High(a) do
     FProc.Parameters.Add(a[i]);
   FProc.Parameters.AddStrings(['-map', '0:v:0', '-map', '0:a:0?', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '64k',
-    '-f', 'segment', '-segment_time', '900', '-reset_timestamps', '1', '-strftime', '1',
+    '-f', 'segment', '-segment_time', IntToStr(IfThen(FSegSec > 0, FSegSec, 900)), '-reset_timestamps', '1', '-strftime', '1',
     '-segment_format', 'mp4', '-segment_format_options', 'movflags=+frag_keyframe+empty_moov+default_base_moof',
     IncludeTrailingPathDelimiter(FDir) + '%Y-%m-%d_%H-%M-%S.mp4']);
   FProc.Options := [poUsePipes, poNoConsole, poStderrToOutPut];
+  {$IFDEF LINUX}
+  if GOrphan = nil then
+    GOrphan := TOrphanGuard.Create;
+  FProc.OnForkEvent := @GOrphan.ChildForked;
+  {$ENDIF}
   try
     FProc.Execute;
   except
@@ -749,6 +827,9 @@ begin
       Exit;
     end;
   end;
+  {$IFDEF WINDOWS}
+  GuardWinProcess(FProc.ProcessHandle);
+  {$ENDIF}
   FStarted := Now;
   Result := True;
 end;

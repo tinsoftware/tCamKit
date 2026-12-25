@@ -94,6 +94,7 @@ type
     procedure FolderClick(Sender: TObject);
     procedure SizeClick(Sender: TObject);
     procedure DelClick(Sender: TObject);
+    procedure LockClick(Sender: TObject);
     procedure OtherClick(Sender: TObject);
     procedure ListDbl(Sender: TObject);
     procedure CutDone(Ok: Boolean; const Err: string);
@@ -105,6 +106,8 @@ type
     procedure OpenFile(const FN: string); override;
     function Accepts(const FN: string): Boolean; override;
     function HandleKey(Key: Word; Shift: TShiftState): Boolean; override;
+    { chọn ngày của T, hàng của thư mục ghi Folder và vạch giờ T (từ hộp thoại Sự kiện) }
+    procedure GotoTime(const Folder: string; T: TDateTime);
     destructor Destroy; override;
   end;
 
@@ -399,6 +402,8 @@ begin
   AddBtn(_('Dung lượng (tFolderAudit)'), 'hard-drive', bkLight, @SizeClick).Hint :=
     _('Phân tích dung lượng thư mục ghi theo camera / ngày bằng tFolderAudit (tKit) – chưa có thì cài từ bản phát hành chính thức');
   AddBtn(_('Mở video khác…'), 'file-down', bkLight, @OtherClick);
+  AddBtn(_('Khoá / mở khoá'), 'lock-keyhole', bkLight, @LockClick).Hint :=
+    _('Khoá đoạn ghi (giữ làm bằng chứng): không bị tự xoá khi dọn bản ghi cũ, xoá tay phải xác nhận thêm');
   AddBtn(_('Xóa'), 'trash-2', bkLight, @DelClick);
   AddGap;
   AddBtn(_('Phát từ thời điểm chọn'), 'square-play', bkLight, @TlPlayClick);
@@ -553,7 +558,7 @@ begin
       it.SubItems.Add(FormatDateTime('yyyy-mm-dd hh:nn:ss', FItems[i].When));
       it.SubItems.Add(IfThen(FItems[i].IsImage, _('Ảnh'), _('Video')));
       it.SubItems.Add(HumanBytes(FItems[i].Size));
-      it.SubItems.Add(ExtractFileName(FItems[i].Path));
+      it.SubItems.Add(ExtractFileName(FItems[i].Path) + IfThen(SegLocked(FItems[i].Path), '  [' + _('đã khoá') + ']', ''));
       it.Data := Pointer(PtrInt(i));
     end;
   finally
@@ -1032,8 +1037,32 @@ begin
     Exit;
   if MessageDlg(AppName, Format(_('Xóa hẳn tệp "%s"?'), [ExtractFileName(FItems[i].Path)]), mtConfirmation, [mbYes, mbNo], 0) <> mrYes then
     Exit;
+  if SegLocked(FItems[i].Path) and (MessageDlg(AppName, _('Đoạn này đã được khoá (giữ làm bằng chứng). Vẫn xoá?'), mtWarning, [mbYes, mbNo], 0) <> mrYes) then
+    Exit;
   if not SysUtils.DeleteFile(FItems[i].Path) then
-    Fail(_('Không xóa được (tệp đang mở?).'));
+    Fail(_('Không xóa được (tệp đang mở?).'))
+  else
+    SetSegLocked(FItems[i].Path, False);
+  Scan;
+end;
+
+procedure TRecView.LockClick(Sender: TObject);
+var
+  i: Integer;
+  v: Boolean;
+begin
+  i := SelItem;
+  if i < 0 then
+  begin
+    Info(_('Chọn một tệp trong danh sách trước.'));
+    Exit;
+  end;
+  v := not SegLocked(FItems[i].Path);
+  SetSegLocked(FItems[i].Path, v);
+  if v then
+    SetStatus(Format(_('Đã khoá %s – không bị tự xoá'), [ExtractFileName(FItems[i].Path)]))
+  else
+    SetStatus(Format(_('Đã mở khoá %s'), [ExtractFileName(FItems[i].Path)]));
   Scan;
 end;
 
@@ -1043,6 +1072,37 @@ var
 begin
   if AskOpen(_('Video') + '|*.mp4;*.mkv;*.mov;*.avi;*.ts;*.dav;*.264;*.h264;*.265;*.h265;*.asf|' + _('Mọi tệp') + '|*', fn) then
     PlayPath(fn);
+end;
+
+procedure TRecView.GotoTime(const Folder: string; T: TDateTime);
+var
+  d: string;
+  i: Integer;
+begin
+  d := FormatDateTime('yyyy-mm-dd', T);
+  i := CDay.Items.IndexOf(d);
+  if i < 0 then
+  begin
+    LoadDays;
+    i := CDay.Items.IndexOf(d);
+  end;
+  if i < 0 then
+  begin
+    SetStatus(Format(_('Không có bản ghi ngày %s trên máy này.'), [d]));
+    Exit;
+  end;
+  CDay.ItemIndex := i;
+  LoadTimeline;
+  for i := 0 to High(FTl.FRows) do
+    if SameText(FTl.FRows[i].Cam, Folder) then
+    begin
+      FTl.FRow := i;
+      FTl.FAt := T;
+      FTl.Invalidate;
+      SetStatus(Format(_('%s · %s – bấm đúp thanh thời gian để phát'), [Folder, FormatDateTime('hh:nn:ss', T)]));
+      Exit;
+    end;
+  SetStatus(Format(_('Kênh %s không có bản ghi ngày %s.'), [Folder, d]));
 end;
 
 procedure TRecView.OpenFile(const FN: string);

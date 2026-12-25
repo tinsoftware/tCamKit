@@ -150,6 +150,8 @@ procedure SaveCams(const A: TCameras);
   giữ lại tệp cũ thành cameras.json.locked-<thời gian> (không ghi đè mất dữ liệu) }
 function CamsLocked: Boolean;
 function CamIndexOf(const A: TCameras; const Id: string): Integer;
+{ tên không trùng thiết bị khác (thư mục ghi, nhật ký, tRec dựa theo tên): trùng → "Tên (2)", "Tên (3)"… – SelfId = thiết bị đang sửa }
+function UniqueCamName(const A: TCameras; const Name, SelfId: string): string;
 { nhập danh sách: .m3u (#EXTINF tên + URL) · .csv (tên,url) · .tcc (JSON như cameras.json) · .xml xuất thiết bị Dahua
   (SmartPSS / DSS / KBiVMS) – trả về số camera thêm được; NoPass = số camera cần nhập lại mật khẩu }
 function ImportCamsEx(const FN: string; var A: TCameras; out NoPass: Integer): Integer;
@@ -925,6 +927,29 @@ begin
   Result := DataDir + 'cameras.json';
 end;
 
+function UniqueCamName(const A: TCameras; const Name, SelfId: string): string;
+var
+  n, i: Integer;
+  clash: Boolean;
+begin
+  Result := Name;
+  n := 1;
+  repeat
+    clash := False;
+    for i := 0 to High(A) do
+      if (A[i].Id <> SelfId) and SameText(Trim(A[i].Name), Trim(Result)) then
+      begin
+        clash := True;
+        Break;
+      end;
+    if clash then
+    begin
+      Inc(n);
+      Result := Name + ' (' + IntToStr(n) + ')';
+    end;
+  until not clash;
+end;
+
 function CamIndexOf(const A: TCameras; const Id: string): Integer;
 var
   i: Integer;
@@ -1338,6 +1363,7 @@ begin
   begin
     if CamIndexOf(A, add[i].Id) >= 0 then
       add[i].Id := NewCamId;
+    add[i].Name := UniqueCamName(A, add[i].Name, add[i].Id);
     SetLength(A, Length(A) + 1);
     A[High(A)] := add[i];
     if (add[i].User <> '') and (add[i].Pass = '') then
