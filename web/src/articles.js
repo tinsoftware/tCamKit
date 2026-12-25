@@ -2912,6 +2912,568 @@ export const ARTICLES = [
       ],
     },
   },
+  {
+    id: 'evidence', topic: 'ghi-hinh', icon: 'file-down', date: '2026-12-25', tools: [], related: ['playback', 'ntp-time', 'auto-record'],
+    vi: {
+      slug: 'trich-xuat-video-camera-lam-bang-chung', name: 'Trích xuất video camera làm bằng chứng: giữ nguyên gốc, đúng giờ',
+      title: 'Trích xuất video camera làm bằng chứng gửi công an, bảo hiểm: giữ nguyên gốc, đúng giờ, không bị xoá | tCamKit',
+      desc: 'Khi có sự cố, đoạn video phải còn, đúng giờ và nguyên gốc. Cách khoá đoạn ghi trước khi bị ghi đè, xuất đúng khoảng thời gian không nén lại, ghi chú giờ của đầu ghi và giao cho cơ quan chức năng.',
+      h1: 'Trích xuất video camera làm bằng chứng',
+      lead: 'Sau một vụ mất trộm hay va chạm, việc đầu tiên là giữ lại đoạn video trước khi đầu ghi tự ghi đè. Làm đúng vài bước giúp đoạn ghi có giá trị khi làm việc với công an, bảo hiểm.',
+      secs: [
+        { h: 'Làm ngay khi có sự cố', ol: [
+          'Ghi lại thời điểm xảy ra (theo đồng hồ của đầu ghi, kiểm tra đầu ghi có lệch giờ không).',
+          'Khoá đoạn ghi hoặc xuất ra ngay – ổ cứng đầy là đầu ghi ghi đè đoạn cũ nhất.',
+          'Xuất rộng hơn sự việc vài phút trước và sau.',
+          'Xuất mọi camera liên quan (cửa, quầy, bãi xe) cùng khoảng giờ.'] },
+        { h: 'Giữ nguyên gốc', ul: [
+          'Xuất kiểu chép nguyên luồng (không nén lại) – chất lượng như bản ghi gốc.',
+          'Không cắt ghép, không chèn chữ / làm nét bằng phần mềm chỉnh video.',
+          'Giữ thêm bản gốc trên đầu ghi / máy ghi cho tới khi vụ việc xong.'] },
+        { h: 'Khi giao nộp', ul: [
+          'Ghi rõ: camera nào, vị trí, khoảng giờ, giờ đầu ghi lệch bao nhiêu so với giờ thực.',
+          'Chép ra USB / ổ cứng rời; giữ một bản sao cho mình.',
+          'Không đăng video có mặt người khác lên mạng xã hội trước khi cơ quan chức năng xử lý.'] },
+      ],
+      app: 'tCamKit: tRec › Shift + kéo trên thanh thời gian → Xuất đoạn đã chọn (chép nguyên hình, không nén lại); Xuất đoạn ghép cho nhiều camera cùng giờ; Khoá / mở khoá giữ đoạn không bị tự xoá (từ 0.8). Tải đoạn ghi từ đầu ghi Hikvision / Dahua / Uniview về máy (tLive › chuột phải ô). Sức khoẻ thiết bị cho biết giờ đầu ghi lệch bao nhiêu.',
+      faq: [
+        ['Đầu ghi giữ bản ghi bao lâu?', 'Tuỳ dung lượng ổ: thường 7–30 ngày rồi ghi đè. Sự cố cũ hơn thì không còn – nên xuất ngay.'],
+        ['Video mờ có làm nét được không?', 'Phóng to / tăng sáng có thể giúp nhìn, nhưng đoạn giao nộp nên là bản gốc. Chi tiết không có trong hình thì không phần mềm nào "tạo" ra được.'],
+      ],
+    },
+    en: {
+      slug: 'export-cctv-footage-as-evidence', name: 'Exporting CCTV footage as evidence: original and correctly timed',
+      title: 'Export CCTV footage as evidence for police or insurers: keep it original, correctly timed and safe from deletion | tCamKit',
+      desc: 'After an incident the footage must still exist, show the right time and be original. How to lock clips before they are overwritten, export the exact time range without re-encoding, note the NVR clock and hand it over.',
+      h1: 'Exporting CCTV footage as evidence',
+      lead: 'After a theft or collision the first job is to keep the footage before the NVR overwrites it. A few correct steps make it useful when dealing with police or insurers.',
+      secs: [
+        { h: 'Do this right away', ol: [
+          'Note when it happened (by the NVR clock – check whether the NVR is off).',
+          'Lock or export the footage immediately – when the drive is full the NVR overwrites the oldest recordings.',
+          'Export a few minutes before and after the incident.',
+          'Export every relevant camera (door, till, car park) for the same period.'] },
+        { h: 'Keep it original', ul: [
+          'Export by copying the stream (no re-encoding) – same quality as the recording.',
+          'Don’t edit, add text or “enhance” in video editors.',
+          'Keep the original on the NVR / recorder until the case is closed.'] },
+        { h: 'When handing it over', ul: [
+          'State which camera, its location, the time range and how far the NVR clock is from real time.',
+          'Copy to a USB stick / external drive; keep a copy yourself.',
+          'Don’t post footage showing other people on social media before the authorities deal with it.'] },
+      ],
+      app: 'tCamKit: tRec › Shift + drag on the timeline → Export selection (copied as-is, no re-encoding); Export mosaic for several cameras at the same time; Lock / unlock keeps clips from auto-deletion (since 0.8). Download clips from Hikvision / Dahua / Uniview NVRs to the PC (tLive › right-click a tile). Device health shows how far the NVR clock is off.',
+      faq: [
+        ['How long does an NVR keep footage?', 'It depends on drive size: typically 7–30 days, then it overwrites. Older incidents are gone – export right away.'],
+        ['Can blurry video be sharpened?', 'Zooming / brightening can help viewing, but hand over the original. Detail that isn’t in the image can’t be “created” by any software.'],
+      ],
+    },
+  },
+  {
+    id: 'ddns', topic: 'an-toan', icon: 'globe', date: '2026-12-25', tools: [], related: ['remote', 'tailscale', 'static-ip'],
+    vi: {
+      slug: 'ddns-la-gi-xem-camera-tu-xa', name: 'DDNS là gì? Có nên dùng để xem camera từ xa?',
+      title: 'DDNS là gì, dùng DDNS + mở cổng để xem camera từ xa có an toàn không, nên thay bằng gì | tCamKit',
+      desc: 'DDNS cho địa chỉ IP nhà mạng hay đổi một tên miền cố định để xem camera từ xa. Cách hoạt động, rủi ro khi mở cổng camera ra Internet, CGNAT, và vì sao VPN thường an toàn hơn.',
+      h1: 'DDNS là gì? Có nên dùng để xem camera từ xa?',
+      lead: 'Nhà mạng thường cấp IP công cộng thay đổi theo thời gian. DDNS (Dynamic DNS) gán cho địa chỉ đó một tên miền cố định như cuahang.ddns.net – kết hợp mở cổng trên router là xem được camera từ xa. Tiện, nhưng có cái giá.',
+      secs: [
+        { h: 'DDNS hoạt động thế nào?', ul: [
+          'Router hoặc đầu ghi định kỳ báo IP công cộng hiện tại cho dịch vụ DDNS.',
+          'Tên miền luôn trỏ về IP mới nhất của nhà bạn.',
+          'Cần mở cổng (port forwarding) trên router để từ ngoài vào được camera / đầu ghi.'] },
+        { h: 'Rủi ro', ul: [
+          'Cổng camera mở ra Internet bị máy dò quét tự động tìm thấy trong vài giờ.',
+          'Mật khẩu yếu, firmware cũ → bị dò mật khẩu hoặc khai thác lỗ hổng.',
+          'Nhà mạng dùng CGNAT (nhiều khách chung một IP) thì mở cổng không có tác dụng.'] },
+        { h: 'Nếu vẫn dùng DDNS', ul: [
+          'Đổi cổng ngoài khác mặc định, chỉ mở đúng cổng cần (RTSP), không mở cổng quản trị web.',
+          'Mật khẩu mạnh, tài khoản chỉ xem, cập nhật firmware.',
+          'Tốt hơn: VPN (Tailscale, WireGuard) – không cần mở cổng camera.'] },
+      ],
+      app: 'tCamKit lưu nhiều địa chỉ cho một thiết bị: địa chỉ LAN chính và địa chỉ dự phòng (DDNS kèm cổng, VD cuahang.ddns.net:5541, hoặc IP VPN). Ở nhà dùng LAN, ra ngoài tự chuyển; mỗi ô ghi đường đang dùng (LAN / WAN / VPN).',
+      faq: [
+        ['DDNS có mất phí không?', 'Nhiều đầu ghi có DDNS miễn phí của hãng; dịch vụ ngoài có gói miễn phí cần gia hạn định kỳ hoặc gói trả phí.'],
+        ['Làm sao biết nhà mạng dùng CGNAT?', 'So IP WAN trên router với IP khi tra "what is my IP". Khác nhau (WAN thường 100.64.x.x hoặc 10.x) là CGNAT – dùng VPN thay mở cổng.'],
+      ],
+    },
+    en: {
+      slug: 'what-is-ddns-remote-camera-viewing', name: 'What is DDNS? Should you use it for remote camera viewing?',
+      title: 'What is DDNS, is DDNS + port forwarding safe for remote camera viewing, and what to use instead | tCamKit',
+      desc: 'DDNS gives a changing ISP IP address a fixed hostname for remote camera viewing. How it works, the risks of exposing camera ports to the Internet, CGNAT, and why a VPN is usually safer.',
+      h1: 'What is DDNS? Should you use it for remote camera viewing?',
+      lead: 'ISPs often hand out a public IP that changes over time. DDNS (Dynamic DNS) maps it to a fixed hostname like myshop.ddns.net – with port forwarding on the router you can view cameras remotely. Convenient, but it has a cost.',
+      secs: [
+        { h: 'How DDNS works', ul: [
+          'The router or NVR regularly reports the current public IP to the DDNS service.',
+          'The hostname always points at your latest IP.',
+          'You must forward ports on the router so the camera / NVR is reachable from outside.'] },
+        { h: 'Risks', ul: [
+          'Camera ports open to the Internet are found by automated scanners within hours.',
+          'Weak passwords, old firmware → brute-forced or exploited.',
+          'If the ISP uses CGNAT (many customers share one IP), port forwarding doesn’t work at all.'] },
+        { h: 'If you still use DDNS', ul: [
+          'Use a non-default external port, open only what’s needed (RTSP), never the web admin port.',
+          'Strong passwords, a view-only account, updated firmware.',
+          'Better: a VPN (Tailscale, WireGuard) – no camera ports opened.'] },
+      ],
+      app: 'tCamKit stores several addresses per device: the main LAN address and backups (DDNS with port, e.g. myshop.ddns.net:5541, or a VPN IP). It uses the LAN at home and switches automatically when away; each tile shows the path in use (LAN / WAN / VPN).',
+      faq: [
+        ['Is DDNS free?', 'Many NVRs include the vendor’s free DDNS; third-party services have free plans that need periodic renewal, or paid plans.'],
+        ['How do I know if my ISP uses CGNAT?', 'Compare the router’s WAN IP with “what is my IP”. If they differ (WAN often 100.64.x.x or 10.x) it’s CGNAT – use a VPN instead of port forwarding.'],
+      ],
+    },
+  },
+  {
+    id: 'vlan', topic: 'an-toan', icon: 'network', date: '2026-12-25', tools: [], related: ['security', 'hacked', 'static-ip'],
+    vi: {
+      slug: 'tach-mang-rieng-cho-camera-vlan', name: 'Tách mạng riêng cho camera (VLAN, router thứ hai)',
+      title: 'Tách mạng riêng cho camera giám sát: VLAN, router thứ hai, chặn camera ra Internet – vì sao và cách làm | tCamKit',
+      desc: 'Camera giá rẻ nằm chung mạng với máy tính, điện thoại là cửa ngõ cho kẻ xâm nhập. Cách tách camera sang mạng riêng bằng VLAN hoặc router thứ hai, chặn camera gọi ra Internet mà vẫn xem được.',
+      h1: 'Tách mạng riêng cho camera',
+      lead: 'Camera và đầu ghi chạy firmware hiếm khi được cập nhật. Đặt chúng chung mạng với máy tính kế toán, điện thoại gia đình thì một camera bị chiếm là cả mạng gặp nguy. Tách mạng là cách phòng thủ hiệu quả, không quá khó.',
+      secs: [
+        { h: 'Lợi ích', ul: [
+          'Camera bị xâm nhập cũng không vào được máy tính, NAS.',
+          'Chặn camera tự gọi ra máy chủ lạ ở nước ngoài (P2P, telemetry) nếu không dùng.',
+          'Lưu lượng video nặng không làm chậm wifi của cả nhà.'] },
+        { h: 'Các cách tách', ul: [
+          'VLAN trên switch / router có hỗ trợ: camera một VLAN, máy tính một VLAN, chỉ cho máy xem / máy ghi vào VLAN camera.',
+          'Đầu ghi PoE: camera nằm trong mạng riêng của đầu ghi, chỉ đầu ghi nối ra mạng nhà.',
+          'Router thứ hai / mạng khách: đơn giản nhưng khó cho phép máy tính xem camera.'] },
+        { h: 'Lưu ý', ul: [
+          'Máy chạy phần mềm xem / ghi phải đi được tới mạng camera (định tuyến hoặc nằm trong VLAN đó).',
+          'Dò camera bằng broadcast / multicast (ONVIF, SADP) thường không qua VLAN khác – dùng địa chỉ IP trực tiếp.',
+          'Ghi sơ đồ mạng để người bảo trì sau hiểu.'] },
+      ],
+      app: 'tCamKit thêm camera bằng IP trực tiếp nên làm việc tốt qua VLAN / router; tScan dò được trên mọi card mạng của máy (máy có card nối thẳng vào mạng camera). tCam Gateway có thể đặt trong mạng camera và cho điện thoại xem qua VPN.',
+      faq: [
+        ['Mạng gia đình có cần VLAN không?', 'Không bắt buộc. Tối thiểu: mật khẩu mạnh, không mở cổng, tắt P2P không dùng. VLAN đáng làm khi có nhiều camera giá rẻ không rõ nguồn.'],
+        ['Chặn camera ra Internet thì xem từ xa được không?', 'Được, nếu xem qua VPN vào mạng nhà rồi tới camera – camera không cần tự ra Internet.'],
+      ],
+    },
+    en: {
+      slug: 'separate-network-for-cameras-vlan', name: 'A separate network for cameras (VLAN, second router)',
+      title: 'Put security cameras on their own network: VLAN, second router, blocking cameras from the Internet – why and how | tCamKit',
+      desc: 'Cheap cameras on the same network as PCs and phones are a way in for attackers. How to separate cameras with a VLAN or a second router and block them from calling out, while still viewing them.',
+      h1: 'A separate network for cameras',
+      lead: 'Cameras and NVRs run firmware that rarely gets updated. Put them on the same network as the accounts PC and family phones and one compromised camera endangers everything. Separating them is an effective, not-too-hard defence.',
+      secs: [
+        { h: 'Benefits', ul: [
+          'A compromised camera can’t reach PCs or the NAS.',
+          'Stop cameras calling unknown servers abroad (P2P, telemetry) if you don’t use them.',
+          'Heavy video traffic doesn’t slow down everyone’s Wi-Fi.'] },
+        { h: 'Ways to separate', ul: [
+          'VLANs on a capable switch / router: cameras on one VLAN, PCs on another, only the viewing / recording machine allowed into the camera VLAN.',
+          'PoE NVR: cameras sit on the NVR’s own network, only the NVR connects to the home network.',
+          'Second router / guest network: simple, but harder to let PCs view the cameras.'] },
+        { h: 'Notes', ul: [
+          'The machine running viewing / recording software must reach the camera network (routing or a port in that VLAN).',
+          'Broadcast / multicast discovery (ONVIF, SADP) usually doesn’t cross VLANs – add cameras by IP.',
+          'Keep a network diagram for whoever maintains it later.'] },
+      ],
+      app: 'tCamKit adds cameras by IP, so it works across VLANs / routers; tScan searches every network adapter of the PC (useful when one adapter sits on the camera network). tCam Gateway can live inside the camera network and serve phones over a VPN.',
+      faq: [
+        ['Does a home network need VLANs?', 'Not necessarily. At minimum: strong passwords, no port forwarding, P2P off if unused. VLANs are worth it with many cheap cameras of unknown origin.'],
+        ['If cameras are blocked from the Internet, can I view remotely?', 'Yes, via a VPN into your home network and on to the cameras – the cameras themselves never need Internet access.'],
+      ],
+    },
+  },
+  {
+    id: 'firmware', topic: 'an-toan', icon: 'refresh-cw', date: '2026-12-25', tools: [], related: ['hacked', 'nvr-health', 'security'],
+    vi: {
+      slug: 'cap-nhat-firmware-camera-dau-ghi', name: 'Cập nhật firmware camera, đầu ghi an toàn',
+      title: 'Cập nhật firmware camera, đầu ghi: khi nào cần, tải ở đâu, các bước an toàn tránh hỏng thiết bị | tCamKit',
+      desc: 'Firmware cũ là lý do phổ biến khiến camera bị xâm nhập. Khi nào nên cập nhật, chỉ tải từ trang chính thức đúng model, sao lưu cấu hình, không ngắt điện giữa chừng và kiểm tra lại sau khi cập nhật.',
+      h1: 'Cập nhật firmware camera, đầu ghi',
+      lead: 'Firmware là phần mềm chạy trong camera / đầu ghi. Hãng vá lỗ hổng bảo mật và lỗi qua các bản firmware mới – nhưng cập nhật sai model hoặc mất điện giữa chừng có thể làm thiết bị không khởi động được.',
+      secs: [
+        { h: 'Khi nào nên cập nhật?', ul: [
+          'Hãng công bố lỗ hổng bảo mật cho model của bạn.',
+          'Firmware đã quá 2–3 năm, thiết bị có mở ra Internet.',
+          'Gặp lỗi cụ thể mà ghi chú phát hành nói đã sửa (mất kênh, ONVIF lỗi, ổ cứng không nhận…).'] },
+        { h: 'Các bước an toàn', ol: [
+          'Xem đúng model và phiên bản phần cứng trên nhãn / trang thông tin thiết bị.',
+          'Chỉ tải firmware từ trang chính thức của hãng (hoặc đại lý chính hãng) cho đúng khu vực.',
+          'Sao lưu cấu hình (Export configuration) trước khi cập nhật.',
+          'Cắm dây mạng, dùng lưu điện; không tắt nguồn trong lúc cập nhật.',
+          'Sau khi xong: kiểm tra giờ, lịch ghi, kênh, mật khẩu, RTSP / ONVIF còn bật.'] },
+        { h: 'Không nên', ul: [
+          'Dùng firmware "mod", firmware tiếng Việt / tiếng Anh không rõ nguồn.',
+          'Cập nhật đầu ghi đang chạy tốt trong lúc cửa hàng đang hoạt động – chọn giờ vắng.'] },
+      ],
+      app: 'Sức khoẻ thiết bị trong tCamKit đọc phiên bản và ngày firmware của đầu ghi / camera (Hikvision, Dahua, ONVIF) và gợi ý khi firmware cũ hơn 3 năm. tCamKit chỉ đọc – không tự cập nhật firmware; bạn cập nhật qua trang quản trị của thiết bị.',
+      faq: [
+        ['Cập nhật firmware có mất bản ghi không?', 'Thường không, nhưng có thể mất cấu hình nếu nhảy nhiều phiên bản – vì vậy cần sao lưu cấu hình trước.'],
+        ['Thiết bị không lên sau khi cập nhật?', 'Liên hệ bảo hành của hãng; nhiều model có chế độ khôi phục qua TFTP theo hướng dẫn chính thức.'],
+      ],
+    },
+    en: {
+      slug: 'update-camera-nvr-firmware-safely', name: 'Updating camera and NVR firmware safely',
+      title: 'Update camera and NVR firmware: when it’s needed, where to download, safe steps to avoid bricking the device | tCamKit',
+      desc: 'Old firmware is a common reason cameras get compromised. When to update, downloading only from the official site for your exact model, backing up the configuration, never cutting power mid-update and checking afterwards.',
+      h1: 'Updating camera and NVR firmware',
+      lead: 'Firmware is the software inside a camera / NVR. Vendors patch security holes and bugs in new firmware – but the wrong model file or a power cut mid-update can leave the device unable to boot.',
+      secs: [
+        { h: 'When to update', ul: [
+          'The vendor announces a vulnerability for your model.',
+          'The firmware is 2–3 years old and the device is reachable from the Internet.',
+          'You hit a specific bug the release notes say is fixed (lost channels, ONVIF errors, drive not detected…).'] },
+        { h: 'Safe steps', ol: [
+          'Check the exact model and hardware version on the label / device info page.',
+          'Download only from the vendor’s official site (or official distributor) for the right region.',
+          'Back up the configuration (Export configuration) first.',
+          'Use a wired connection and a UPS; never cut power during the update.',
+          'Afterwards: check the clock, schedules, channels, passwords, and that RTSP / ONVIF are still enabled.'] },
+        { h: 'Avoid', ul: [
+          '“Modded” firmware or language packs of unknown origin.',
+          'Updating a working NVR during business hours – pick a quiet time.'] },
+      ],
+      app: 'tCamKit’s Device health reads the firmware version and date of NVRs / cameras (Hikvision, Dahua, ONVIF) and suggests an update when it is older than 3 years. tCamKit is read-only – it never updates firmware itself; do that from the device’s web page.',
+      faq: [
+        ['Does a firmware update delete recordings?', 'Usually not, but jumping several versions can reset settings – hence the configuration backup.'],
+        ['The device won’t start after updating?', 'Contact the vendor’s support; many models have a TFTP recovery mode described in official guides.'],
+      ],
+    },
+  },
+  {
+    id: 'false-alarm', topic: 'ghi-hinh', icon: 'triangle-alert', date: '2026-12-25', tools: [], related: ['motion-alert', 'cam-alerts', 'night-vision'],
+    vi: {
+      slug: 'giam-bao-dong-gia-camera-chuyen-dong', name: 'Giảm báo động giả của camera: lá cây, côn trùng, đèn xe',
+      title: 'Camera báo chuyển động liên tục, báo động giả: lá cây, côn trùng, mưa, đèn xe – cách giảm hiệu quả | tCamKit',
+      desc: 'Điện thoại rung cả đêm vì lá cây, nhện, mưa, đèn xe? Nguyên nhân báo động giả, cách vẽ vùng phát hiện, chỉnh độ nhạy, dùng lọc người / xe, vượt hàng rào ảo và lịch cảnh báo để chỉ nhận cảnh báo có ích.',
+      h1: 'Giảm báo động giả của camera',
+      lead: 'Cảnh báo chuyển động vô dụng nếu một đêm có trăm lần báo nhầm – người dùng sẽ tắt luôn. Vài chỉnh sửa trên camera giảm báo giả rất nhiều mà không bỏ sót người thật.',
+      secs: [
+        { h: 'Nguyên nhân hay gặp', ul: [
+          'Lá cây, cờ, rèm lay theo gió; bóng mây đổ.',
+          'Côn trùng, mạng nhện trước ống kính (ban đêm hồng ngoại làm chúng sáng rõ).',
+          'Đèn pha xe quét qua, đèn bật / tắt, mưa.',
+          'Camera chuyển ngày / đêm làm cả khung hình đổi màu.'] },
+        { h: 'Cách giảm', ol: [
+          'Vẽ vùng phát hiện chỉ ở lối đi, cổng – bỏ cây, đường phố, bầu trời.',
+          'Giảm độ nhạy từng bước, thử lại vào ban đêm.',
+          'Dùng phát hiện người / xe (camera AI) thay chuyển động thường.',
+          'Vượt hàng rào ảo / xâm nhập vùng: chỉ báo khi vật đi qua đường kẻ / vào vùng đủ lâu.',
+          'Đặt lịch: chỉ báo ngoài giờ làm việc.'] },
+        { h: 'Vệ sinh và vị trí', ul: [
+          'Lau ống kính, dọn mạng nhện định kỳ.',
+          'Tránh để camera nhìn thẳng ra đường có xe chạy nếu không cần.'] },
+      ],
+      app: 'tCamKit nhận cảnh báo do chính camera phát hiện (Hikvision, Dahua, ONVIF) – kể cả người / xe, vượt hàng rào, xâm nhập – và có thể chỉ tự ghi khi có người / xe (từ 0.8). Hộp thoại Sự kiện lọc theo loại, ngày, thiết bị để thấy camera nào báo nhầm nhiều. tCam Gateway có --source camera và chỉnh độ nhạy --sensitivity khi tự phân tích hình.',
+      faq: [
+        ['Camera không có AI thì sao?', 'Vẽ vùng hẹp, giảm độ nhạy, và dùng camera có đèn trắng / hồng ngoại không chiếu vào vật gần. Hoặc nâng cấp camera có lọc người / xe.'],
+        ['Báo nhầm vì đèn xe ban đêm?', 'Loại phần đường xe chạy khỏi vùng phát hiện; dùng vượt hàng rào ảo theo hướng (chỉ báo khi đi vào).'],
+      ],
+    },
+    en: {
+      slug: 'reduce-camera-false-alarms', name: 'Reducing camera false alarms: leaves, insects, headlights',
+      title: 'Camera motion alerts all the time, false alarms: leaves, insects, rain, headlights – how to cut them down | tCamKit',
+      desc: 'Phone buzzing all night because of leaves, spiders, rain or headlights? Causes of false alarms, drawing detection zones, tuning sensitivity, using person / vehicle filters, line crossing and alert schedules.',
+      h1: 'Reducing camera false alarms',
+      lead: 'Motion alerts are useless with a hundred false ones a night – people simply turn them off. A few camera adjustments cut false alarms dramatically without missing real people.',
+      secs: [
+        { h: 'Common causes', ul: [
+          'Leaves, flags, curtains moving in the wind; cloud shadows.',
+          'Insects and cobwebs in front of the lens (infrared makes them glow at night).',
+          'Headlights sweeping past, lights switching, rain.',
+          'Day / night switching changes the whole image.'] },
+        { h: 'How to reduce them', ol: [
+          'Draw detection zones only over paths and gates – exclude trees, the street, the sky.',
+          'Lower sensitivity step by step and retest at night.',
+          'Use person / vehicle detection (AI cameras) instead of plain motion.',
+          'Line crossing / intrusion: alert only when something crosses the line / stays in the zone long enough.',
+          'Schedule alerts: only outside business hours.'] },
+        { h: 'Cleaning and placement', ul: [
+          'Clean the lens and clear cobwebs regularly.',
+          'Avoid pointing cameras at busy roads unless needed.'] },
+      ],
+      app: 'tCamKit receives alerts detected by the cameras themselves (Hikvision, Dahua, ONVIF) – including person / vehicle, line crossing, intrusion – and can auto-record only on people / vehicles (since 0.8). The Events dialog filters by type, date and device to show which camera false-alarms most. tCam Gateway offers --source camera, and --sensitivity when it analyses the image itself.',
+      faq: [
+        ['My camera has no AI?', 'Draw narrow zones, lower sensitivity, keep nearby objects out of the infrared beam – or upgrade to a camera with person / vehicle filtering.'],
+        ['False alarms from headlights at night?', 'Exclude the roadway from the zone; use directional line crossing (alert only when entering).'],
+      ],
+    },
+  },
+  {
+    id: 'home-setup', topic: 'xem-camera', icon: 'cctv', date: '2026-12-25', tools: ['tinh-o-cung-camera'], related: ['placement', 'shop-setup', 'privacy-law'],
+    vi: {
+      slug: 'lap-camera-cho-gia-dinh', name: 'Lắp camera cho gia đình: cần mấy camera, đặt ở đâu?',
+      title: 'Lắp camera cho gia đình, nhà phố: cần mấy camera, đặt ở đâu, wifi hay có dây, xem trên điện thoại | tCamKit',
+      desc: 'Gợi ý hệ thống camera cho nhà ở: cổng, cửa chính, sân, cầu thang, xe; chọn camera wifi hay PoE, ghi thẻ nhớ hay đầu ghi, xem trên điện thoại an toàn và tôn trọng quyền riêng tư của người nhà.',
+      h1: 'Lắp camera cho gia đình',
+      lead: 'Nhà phố thường cần 3–6 camera: đủ để biết ai đến cửa, ai vào sân, xe có an toàn – mà không biến nhà thành nơi bị theo dõi.',
+      secs: [
+        { h: 'Vị trí nên có', ul: [
+          'Cổng / cửa chính: nhìn rõ mặt người bấm chuông, giao hàng.',
+          'Sân, chỗ để xe máy / ô tô.',
+          'Cửa sau, ban công tầng thấp, cầu thang lên sân thượng.',
+          'Trong nhà (phòng khách) chỉ khi cần trông trẻ / người già – tránh phòng ngủ, nhà tắm.'] },
+        { h: 'Wifi hay có dây?', ul: [
+          '1–3 camera gần router: camera wifi lắp nhanh, ghi thẻ nhớ.',
+          'Từ 4 camera hoặc ngoài trời xa: camera PoE + đầu ghi – ổn định, không lo thẻ nhớ hỏng.',
+          'Chọn camera có RTSP / ONVIF để xem được bằng phần mềm chung, không phụ thuộc một app.'] },
+        { h: 'Xem và an toàn', ul: [
+          'Đổi mật khẩu mặc định, mỗi người một tài khoản chỉ xem.',
+          'Xem từ xa qua app chính hãng hoặc VPN, không mở cổng.',
+          'Thoả thuận với người nhà về camera trong nhà.'] },
+      ],
+      app: 'tCamKit xem mọi camera gia đình (wifi có RTSP, PoE, đầu ghi) trên một màn hình máy tính; tự ghi khi camera báo người / xe và tự xoá bản ghi cũ (từ 0.8). Công cụ Tính ổ cứng camera giúp chọn dung lượng; tCam Gateway trên Raspberry Pi ghi 24/7 tốn rất ít điện.',
+      faq: [
+        ['Camera chuông cửa có xem được trên máy tính không?', 'Nếu có RTSP / ONVIF thì được. Nhiều chuông cửa chỉ chạy qua cloud của hãng – xem thông số trước khi mua.'],
+        ['Có cần ghi 24/7 không?', 'Gia đình thường chỉ cần ghi khi có chuyển động / người, giữ 7–15 ngày.'],
+      ],
+    },
+    en: {
+      slug: 'home-security-camera-setup', name: 'Home cameras: how many and where?',
+      title: 'Home security camera setup: how many cameras, where to put them, Wi-Fi or wired, phone viewing | tCamKit',
+      desc: 'Camera system suggestions for homes: gate, front door, yard, stairs, vehicles; Wi-Fi vs PoE, SD card vs NVR, safe phone viewing and respecting your family’s privacy.',
+      h1: 'Home cameras: how many and where?',
+      lead: 'A typical house needs 3–6 cameras: enough to know who is at the door, who enters the yard and whether the car is safe – without turning home into a place of surveillance.',
+      secs: [
+        { h: 'Positions to cover', ul: [
+          'Gate / front door: clear faces of visitors and couriers.',
+          'Yard and where scooters / cars are parked.',
+          'Back door, low balconies, stairs to the roof.',
+          'Indoors (living room) only to watch children / elderly – never bedrooms or bathrooms.'] },
+        { h: 'Wi-Fi or wired?', ul: [
+          '1–3 cameras near the router: Wi-Fi cameras install fast and record to SD cards.',
+          '4+ cameras or distant outdoor spots: PoE cameras + NVR – stable, no SD card failures.',
+          'Pick cameras with RTSP / ONVIF so any software can show them, not just one app.'] },
+        { h: 'Viewing and safety', ul: [
+          'Change default passwords; one view-only account per person.',
+          'View remotely via the official app or a VPN, not port forwarding.',
+          'Agree with your family about indoor cameras.'] },
+      ],
+      app: 'tCamKit shows every home camera (Wi-Fi with RTSP, PoE, NVR) on one PC screen; it auto-records on person / vehicle alerts and deletes old footage automatically (since 0.8). The CCTV storage calculator helps size the drive; tCam Gateway on a Raspberry Pi records 24/7 on very little power.',
+      faq: [
+        ['Can video doorbells be viewed on a PC?', 'If they offer RTSP / ONVIF, yes. Many doorbells only work through the vendor cloud – check the specs before buying.'],
+        ['Do I need 24/7 recording?', 'Homes usually only need motion / person recording, kept 7–15 days.'],
+      ],
+    },
+  },
+  {
+    id: 'cable', topic: 'ket-noi', icon: 'link', date: '2026-12-25', tools: [], related: ['poe', 'offline', 'wifi-weak'],
+    vi: {
+      slug: 'day-mang-cho-camera-cat5e-cat6', name: 'Dây mạng cho camera IP: Cat5e hay Cat6, bấm đầu, khoảng cách',
+      title: 'Dây mạng cho camera IP: Cat5e hay Cat6, lõi đồng hay nhôm, ngoài trời, bấm đầu RJ45, tối đa 100 m | tCamKit',
+      desc: 'Dây mạng kém là nguyên nhân thầm lặng của camera chập chờn, mất hình ban đêm. Chọn Cat5e / Cat6 lõi đồng, dây ngoài trời, bấm đầu đúng chuẩn, khoảng cách 100 m và cách kiểm tra dây.',
+      h1: 'Dây mạng cho camera IP',
+      lead: 'Camera PoE nhận cả hình lẫn điện qua một sợi dây mạng. Dây rẻ tiền hay bấm sai đầu là nguồn gốc của rất nhiều lỗi "camera hay mất kết nối" mà ai cũng đổ cho camera.',
+      secs: [
+        { h: 'Chọn dây', ul: [
+          'Cat5e lõi đồng nguyên chất là đủ cho camera (100 Mbps); Cat6 tốt hơn khi kéo xa hoặc cho đường trục.',
+          'Tránh dây CCA (nhôm mạ đồng): điện trở cao, sụt áp PoE, dễ gãy.',
+          'Ngoài trời: dây có vỏ chống tia UV / chống nước, hoặc luồn ống.'] },
+        { h: 'Thi công', ul: [
+          'Tối đa 100 m mỗi đoạn từ switch / đầu ghi tới camera.',
+          'Bấm đầu theo cùng một chuẩn hai đầu (T568B phổ biến), không tháo xoắn quá dài.',
+          'Tránh chạy song song sát dây điện lực dài; đi riêng ống.',
+          'Đầu nối ngoài trời bọc chống nước, chừa vòng dây dư để bảo trì.'] },
+        { h: 'Kiểm tra', ul: [
+          'Dùng máy test dây đơn giản kiểm tra đủ 8 sợi đúng thứ tự.',
+          'Camera nhận 10 Mbps thay vì 100 Mbps, hay khởi động lại khi bật hồng ngoại → nghi dây / đầu bấm.'] },
+      ],
+      app: 'tCamKit cho biết camera nào hay mất kết nối: ô báo lý do và tự nối lại, Tổng quan liệt kê thiết bị không kết nối được, Sức khoẻ đầu ghi liệt kê kênh mất kết nối, cảnh báo "mất tín hiệu" được ghi nhật ký – giúp khoanh vùng dây / nguồn có vấn đề.',
+      faq: [
+        ['Có cần dây Cat6 cho camera 4K?', 'Không bắt buộc – camera 4K chỉ dùng 8–16 Mbps. Cat6 có ích khi kéo gần 100 m hoặc làm đường trục nhiều camera.'],
+        ['Nối dài dây mạng bằng đầu nối giữa có được không?', 'Được nhưng mỗi mối nối là điểm yếu, nhất là ngoài trời. Ưu tiên một sợi liền hoặc dùng switch trung gian.'],
+      ],
+    },
+    en: {
+      slug: 'network-cable-for-ip-cameras-cat5e-cat6', name: 'Network cable for IP cameras: Cat5e or Cat6, crimping, distance',
+      title: 'Network cable for IP cameras: Cat5e or Cat6, copper or CCA, outdoor cable, RJ45 crimping, the 100 m limit | tCamKit',
+      desc: 'Poor cabling is a silent cause of flaky cameras and night-time dropouts. Choose solid-copper Cat5e / Cat6, outdoor-rated cable, crimp to standard, respect 100 m, and test the cable.',
+      h1: 'Network cable for IP cameras',
+      lead: 'PoE cameras get both video and power over one network cable. Cheap cable or bad crimping is behind many “camera keeps disconnecting” problems that get blamed on the camera.',
+      secs: [
+        { h: 'Choosing cable', ul: [
+          'Solid-copper Cat5e is enough for cameras (100 Mbps); Cat6 helps on long runs or backbones.',
+          'Avoid CCA (copper-clad aluminium): higher resistance, PoE voltage drop, brittle.',
+          'Outdoors: UV / water-resistant jacket, or run it in conduit.'] },
+        { h: 'Installation', ul: [
+          'Maximum 100 m per run from switch / NVR to camera.',
+          'Crimp both ends to the same standard (T568B is common), keep untwisting short.',
+          'Don’t run long distances right next to mains cables; use separate conduit.',
+          'Seal outdoor connectors and leave a service loop.'] },
+        { h: 'Testing', ul: [
+          'Use a basic cable tester to check all 8 wires in order.',
+          'A camera linking at 10 instead of 100 Mbps, or rebooting when infrared switches on → suspect the cable / crimp.'] },
+      ],
+      app: 'tCamKit shows which cameras drop out: tiles state the reason and reconnect automatically, Overview lists unreachable devices, NVR health lists offline channels, and “video loss” alerts are logged – narrowing down bad cable or power.',
+      faq: [
+        ['Do 4K cameras need Cat6?', 'Not necessarily – a 4K camera uses only 8–16 Mbps. Cat6 helps near 100 m or for backbones carrying many cameras.'],
+        ['Can I extend cable with inline couplers?', 'Yes, but each joint is a weak point, especially outdoors. Prefer one continuous run or an intermediate switch.'],
+      ],
+    },
+  },
+  {
+    id: 'bandwidth', topic: 'ket-noi', icon: 'audio-waveform', date: '2026-12-25', tools: ['tinh-o-cung-camera'], related: ['stream-settings', 'remote', 'many-cams'],
+    vi: {
+      slug: 'bang-thong-mang-cho-camera', name: 'Camera cần bao nhiêu băng thông? Xem từ xa cần mạng bao nhiêu Mbps',
+      title: 'Camera cần bao nhiêu băng thông mạng: tính Mbps cho ghi hình, xem trong nhà, xem từ xa qua 4G / Internet | tCamKit',
+      desc: 'Mỗi camera tốn bao nhiêu Mbps, 16 camera có làm nghẽn mạng không, xem từ xa cần tốc độ upload bao nhiêu. Cách tính theo độ phân giải, chuẩn nén, luồng chính / phụ và mẹo để xem mượt trên 4G.',
+      h1: 'Camera cần bao nhiêu băng thông?',
+      lead: 'Xem camera giật thường không phải do camera mà do mạng. Biết mỗi luồng tốn bao nhiêu giúp chọn đúng gói Internet, switch và cấu hình luồng.',
+      secs: [
+        { h: 'Mỗi camera tốn bao nhiêu?', ul: [
+          'Luồng chính 2MP H.265: khoảng 1–2 Mbps; 4MP: 2–4 Mbps; 8MP: 4–8 Mbps (H.264 gấp đôi).',
+          'Luồng phụ: 0,25–1 Mbps.',
+          'Ghi hình trong mạng nội bộ: cộng luồng chính mọi camera – 16 camera 4MP ≈ 50 Mbps, switch 100 Mbps vẫn ổn, đường trục nên 1 Gbps.'] },
+        { h: 'Xem từ xa', ul: [
+          'Phụ thuộc tốc độ UPLOAD của mạng nhà (thường thấp hơn download nhiều).',
+          'Xem 4 camera luồng phụ ≈ 2–4 Mbps upload; 1 camera luồng chính 4MP ≈ 3 Mbps.',
+          '4G điện thoại thường đủ cho luồng phụ; xem luồng chính nhiều camera sẽ giật.'] },
+        { h: 'Mẹo xem mượt', ul: [
+          'Xem từ xa bằng luồng phụ, chỉ phóng to camera cần xem chi tiết.',
+          'Dùng H.265, giảm FPS luồng phụ xuống 10–15.',
+          'Ghi tại chỗ (đầu ghi, máy ghi), chỉ xem từ xa khi cần – không kéo luồng chính về liên tục.'] },
+      ],
+      app: 'tCamKit tự dùng luồng phụ cho lưới nhiều ô và giảm số hình / giây theo số ô; phóng to một ô mới dùng luồng chính; tạm dừng xem khi cửa sổ thu nhỏ để tiết kiệm mạng. Công cụ Tính ổ cứng camera ước tính bitrate (kbps) theo độ phân giải, chuẩn nén, FPS.',
+      faq: [
+        ['Gói Internet 100 Mbps có đủ không?', 'Đủ cho xem từ xa vài camera luồng phụ. Quan trọng là upload – kiểm tra tốc độ upload thực tế.'],
+        ['Camera wifi có tốn băng thông wifi không?', 'Có – nhiều camera luồng chính qua wifi làm chậm cả mạng nhà; nên dùng dây cho camera cố định.'],
+      ],
+    },
+    en: {
+      slug: 'camera-network-bandwidth', name: 'How much bandwidth do cameras need? Mbps for remote viewing',
+      title: 'How much network bandwidth do cameras need: Mbps for recording, local viewing and remote viewing over 4G / Internet | tCamKit',
+      desc: 'How many Mbps each camera uses, whether 16 cameras will choke the network, and what upload speed remote viewing needs. Calculate by resolution, codec, main / sub stream, plus tips for smooth 4G viewing.',
+      h1: 'How much bandwidth do cameras need?',
+      lead: 'Choppy camera viewing is usually the network, not the camera. Knowing what each stream costs helps you choose the right Internet plan, switch and stream settings.',
+      secs: [
+        { h: 'Per camera', ul: [
+          'Main stream 2MP H.265: about 1–2 Mbps; 4MP: 2–4 Mbps; 8MP: 4–8 Mbps (H.264 about double).',
+          'Sub stream: 0.25–1 Mbps.',
+          'Local recording: add up all main streams – 16 × 4MP ≈ 50 Mbps; a 100 Mbps switch copes, the backbone should be 1 Gbps.'] },
+        { h: 'Remote viewing', ul: [
+          'Depends on your home connection’s UPLOAD speed (usually much lower than download).',
+          '4 cameras on sub streams ≈ 2–4 Mbps upload; one 4MP main stream ≈ 3 Mbps.',
+          'Mobile 4G usually handles sub streams; many main streams will stutter.'] },
+        { h: 'Tips for smooth viewing', ul: [
+          'View remotely on sub streams; enlarge only the camera you need in detail.',
+          'Use H.265 and lower sub-stream FPS to 10–15.',
+          'Record on site (NVR, recorder) and view remotely only when needed – don’t pull main streams continuously.'] },
+      ],
+      app: 'tCamKit automatically uses sub streams in multi-tile grids and lowers frames per second by tile count; only an enlarged tile uses the main stream; viewing pauses when the window is minimised to save bandwidth. The CCTV storage calculator estimates bitrate (kbps) from resolution, codec and FPS.',
+      faq: [
+        ['Is a 100 Mbps plan enough?', 'Enough to view a few cameras remotely on sub streams. Upload is what matters – check your real upload speed.'],
+        ['Do Wi-Fi cameras eat Wi-Fi bandwidth?', 'Yes – several main streams over Wi-Fi slow the whole home network; wire fixed cameras where possible.'],
+      ],
+    },
+  },
+  {
+    id: 'tv-monitor', topic: 'xem-camera', icon: 'monitor-play', date: '2026-12-25', tools: [], related: ['many-cams', 'view-pc', 'multi-site'],
+    vi: {
+      slug: 'xem-camera-tren-tv-man-hinh-lon', name: 'Xem camera trên TV, màn hình lớn ở quầy / phòng bảo vệ',
+      title: 'Xem camera trên TV, màn hình lớn ở quầy thu ngân, phòng bảo vệ: nối đầu ghi HDMI hay dùng máy tính mini | tCamKit',
+      desc: 'Hai cách đưa hình camera lên TV / màn hình lớn: nối HDMI trực tiếp từ đầu ghi, hoặc máy tính mini chạy phần mềm xem nhiều hãng – toàn màn hình, tự xoay trang, nhớ bố cục, tự chạy khi bật máy.',
+      h1: 'Xem camera trên TV, màn hình lớn',
+      lead: 'Màn hình lớn ở quầy hay phòng bảo vệ giúp nhân viên thấy ngay chuyện gì đang xảy ra – và cũng nhắc khách rằng khu vực có camera. Có hai cách phổ biến.',
+      secs: [
+        { h: 'Cách 1: HDMI từ đầu ghi', ul: [
+          'Đơn giản nhất: cắm HDMI / VGA từ đầu ghi vào TV, chọn lưới trên menu đầu ghi.',
+          'Chỉ xem được camera của đầu ghi đó; nhiều địa điểm / nhiều hãng thì không gom được.',
+          'Đầu ghi phải đặt gần TV hoặc kéo dây HDMI dài (dùng bộ kéo dài qua dây mạng).'] },
+        { h: 'Cách 2: máy tính mini', ul: [
+          'Mini PC / máy cũ nối TV, chạy phần mềm xem mọi hãng, mọi đầu ghi, nhiều chi nhánh.',
+          'Toàn màn hình, tự xoay trang giữa các nhóm camera, nhớ bố cục sau khi khởi động lại.',
+          'Bật tự chạy cùng máy để mất điện có điện lại là tự lên hình.'] },
+        { h: 'Mẹo', ul: [
+          'TV 4K vẫn nên xem lưới bằng luồng phụ – đủ nét, nhẹ mạng.',
+          'Màn hình hướng về khách chỉ nên hiện camera khu vực công cộng.'] },
+      ],
+      app: 'tCamKit trên mini PC: bố cục đã lưu (thiết bị / địa điểm + số ô + tự xoay trang) và nhớ bố cục lần trước (từ 0.8), tự xoay trang 10–60 giây, Toàn màn hình, khởi động cùng máy tính; lưới 4–36 ô dùng luồng phụ nên mini PC giá rẻ vẫn chạy được.',
+      faq: [
+        ['TV thông minh có app xem camera không?', 'Một số hãng có app cho Android TV; nhưng không gom được nhiều hãng. Mini PC linh hoạt hơn.'],
+        ['Mini PC cấu hình bao nhiêu là đủ?', 'CPU đời mới có giải mã phần cứng (Intel N100 trở lên) xem tốt 16 camera luồng phụ.'],
+      ],
+    },
+    en: {
+      slug: 'view-cameras-on-tv-big-screen', name: 'View cameras on a TV or big screen at the counter / guard room',
+      title: 'View cameras on a TV or big screen at the till or guard room: NVR HDMI output or a mini PC | tCamKit',
+      desc: 'Two ways to get camera video onto a TV / big screen: HDMI straight from the NVR, or a mini PC running multi-brand software – full screen, auto-tour, remembered layout, auto-start with the PC.',
+      h1: 'View cameras on a TV or big screen',
+      lead: 'A big screen at the counter or guard room lets staff see what’s happening at a glance – and reminds customers the area is monitored. There are two common ways.',
+      secs: [
+        { h: 'Option 1: HDMI from the NVR', ul: [
+          'Simplest: connect HDMI / VGA from the NVR to the TV and pick a grid in the NVR menu.',
+          'Shows only that NVR’s cameras; multiple sites / brands can’t be combined.',
+          'The NVR must sit near the TV, or use an HDMI-over-network extender.'] },
+        { h: 'Option 2: a mini PC', ul: [
+          'A mini PC / old PC on the TV runs software that shows every brand, every NVR, several branches.',
+          'Full screen, auto-tour between camera groups, layout remembered after restart.',
+          'Enable start with the computer so the screen comes back by itself after a power cut.'] },
+        { h: 'Tips', ul: [
+          'Even on a 4K TV, use sub streams for grids – sharp enough and light on the network.',
+          'Screens facing customers should only show public areas.'] },
+      ],
+      app: 'tCamKit on a mini PC: saved layouts (device / site + tile count + auto-tour) and the last layout remembered (since 0.8), auto-tour every 10–60 seconds, Full screen, start with the computer; 4–36 tile grids use sub streams so a cheap mini PC copes.',
+      faq: [
+        ['Do smart TVs have camera apps?', 'Some vendors offer Android TV apps, but they can’t combine brands. A mini PC is more flexible.'],
+        ['What mini PC is enough?', 'A recent CPU with hardware decoding (Intel N100 or better) handles 16 sub streams well.'],
+      ],
+    },
+  },
+  {
+    id: 'warehouse', topic: 'xem-camera', icon: 'layout-grid', date: '2026-12-25', tools: ['tinh-o-cung-camera'], related: ['shop-setup', 'resolution', 'multi-site'],
+    vi: {
+      slug: 'camera-cho-nha-xuong-kho-bai', name: 'Camera cho nhà xưởng, kho bãi: chọn và bố trí thế nào?',
+      title: 'Camera cho nhà xưởng, kho bãi, bãi xe: số lượng, độ phân giải, ống kính, ghi bao lâu, quản lý nhiều khu | tCamKit',
+      desc: 'Nhà xưởng, kho bãi rộng cần camera khác cửa hàng: độ phân giải cao, ống kính xa, hồng ngoại mạnh, cảnh báo vượt hàng rào ban đêm, lưu 30–90 ngày và quản lý nhiều khu trên một màn hình.',
+      h1: 'Camera cho nhà xưởng, kho bãi',
+      lead: 'Không gian rộng, ánh sáng kém ban đêm và hàng hoá giá trị khiến nhà xưởng, kho bãi cần thiết kế camera kỹ hơn cửa hàng: nhìn xa, ghi lâu, cảnh báo đúng lúc.',
+      secs: [
+        { h: 'Khu vực cần giám sát', ul: [
+          'Cổng ra vào xe tải: đọc biển số, ghi giờ ra vào.',
+          'Hàng rào, góc khuất: cảnh báo vượt hàng rào ban đêm.',
+          'Khu bốc xếp, kệ hàng giá trị, kho vật tư.',
+          'Văn phòng kho, khu thu tiền / cân hàng.'] },
+        { h: 'Chọn thiết bị', ul: [
+          'Camera 4–8MP, ống kính 4–12 mm hoặc varifocal cho khoảng cách xa; PTZ cho bãi rộng.',
+          'Hồng ngoại 50 m trở lên hoặc đèn chiếu sáng có cảm biến.',
+          'Đầu ghi nhiều ổ, ổ chuyên camera; lưu 30–90 ngày tuỳ quy định nội bộ.',
+          'Chống nước IP67, chống sét cho dây ngoài trời.'] },
+        { h: 'Vận hành', ul: [
+          'Cảnh báo người / xe vượt hàng rào ngoài giờ gửi cho bảo vệ.',
+          'Kiểm tra sức khoẻ ổ cứng, kênh định kỳ – phát hiện camera mất hình trước khi cần.',
+          'Nhiều khu / nhiều kho: gom về một phần mềm, chia theo địa điểm, sơ đồ mặt bằng.'] },
+      ],
+      app: 'tCamKit: chia camera theo địa điểm (Kho A, Kho B…), sơ đồ mặt bằng với điểm nháy khi có cảnh báo, nhận cảnh báo vượt hàng rào / người / xe từ camera và tự ghi (từ 0.8), Sức khoẻ thiết bị kiểm tra ổ cứng và kênh của mọi đầu ghi, báo cáo bàn giao cho chủ đầu tư; tCam Gateway gửi cảnh báo Telegram.',
+      faq: [
+        ['Có nên dùng camera nhiệt?', 'Với hàng rào dài, nơi tối hoàn toàn, camera nhiệt phát hiện người rất tốt nhưng đắt – thường kết hợp với camera thường để nhận dạng.'],
+        ['Ghi bao lâu là đủ?', 'Phổ biến 30 ngày; kho hàng giá trị, theo yêu cầu bảo hiểm có thể 60–90 ngày. Dùng công cụ tính ổ cứng để chọn dung lượng.'],
+      ],
+    },
+    en: {
+      slug: 'cameras-for-factory-warehouse', name: 'Cameras for factories and warehouses: choosing and placing them',
+      title: 'Cameras for factories, warehouses and yards: how many, resolution, lenses, retention, managing many zones | tCamKit',
+      desc: 'Factories and warehouses need different cameras than shops: higher resolution, longer lenses, strong infrared, night-time line-crossing alerts, 30–90 days of retention and many zones on one screen.',
+      h1: 'Cameras for factories and warehouses',
+      lead: 'Large spaces, poor night lighting and valuable stock mean factories and warehouses need more careful camera design than shops: see far, record long, alert at the right time.',
+      secs: [
+        { h: 'Areas to cover', ul: [
+          'Truck gates: read plates and log entry / exit times.',
+          'Fences and blind corners: line-crossing alerts at night.',
+          'Loading bays, high-value racks, supply stores.',
+          'Warehouse office, cash / weighbridge areas.'] },
+        { h: 'Choosing equipment', ul: [
+          '4–8MP cameras with 4–12 mm or varifocal lenses for distance; PTZ for large yards.',
+          'Infrared of 50 m or more, or sensor-triggered floodlights.',
+          'Multi-bay NVRs with surveillance drives; 30–90 days of retention depending on policy.',
+          'IP67 weatherproofing, surge protection for outdoor cables.'] },
+        { h: 'Operations', ul: [
+          'Out-of-hours person / vehicle line-crossing alerts sent to security.',
+          'Check drive and channel health regularly – find dead cameras before you need them.',
+          'Several zones / warehouses: one software, grouped by site, with a floor plan.'] },
+      ],
+      app: 'tCamKit: group cameras by site (Warehouse A, B…), a floor plan with points that flash on alerts, line-crossing / person / vehicle alerts from the cameras with auto-recording (since 0.8), Device health checking drives and channels on every NVR, and a handover report for the owner; tCam Gateway sends Telegram alerts.',
+      faq: [
+        ['Are thermal cameras worth it?', 'For long fences in total darkness, thermal cameras detect people very well but cost more – usually paired with regular cameras for identification.'],
+        ['How long should I keep footage?', '30 days is common; valuable stock or insurer requirements may mean 60–90 days. Use the storage calculator to size drives.'],
+      ],
+    },
+  },
 ];
 
 /** đường dẫn trang tổng hợp (không có a) hoặc một bài – giống tFolderAudit: /bai-viet/<slug vi> · /en/guides/<slug en> */

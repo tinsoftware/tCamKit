@@ -2793,11 +2793,11 @@ msgstr "Auto-record needs \"Receive alerts detected by cameras…\" above; it re
 msgid "Dữ liệu"
 msgstr "Data"
 
-#: src/tcc_settings.pas:624 src/tcc_settings.pas:1426
+#: src/tcc_settings.pas:624 src/tcc_settings.pas:1425
 msgid "Dữ liệu lưu tại: "
 msgstr "Data stored in: "
 
-#: src/tcc_settings.pas:624 src/tcc_settings.pas:1426
+#: src/tcc_settings.pas:624 src/tcc_settings.pas:1425
 msgid "  (portable – cạnh file exe)"
 msgstr "  (portable – next to the exe)"
 
@@ -2994,46 +2994,46 @@ msgid "Ủng hộ tinsoftware"
 msgstr "Support tinsoftware"
 
 #: src/tcc_settings.pas:1403
-msgid "(không bắt buộc – nhưng cà phê giúp code chạy nhanh hơn)"
-msgstr "(optional – but coffee makes the code run faster)"
+msgid "(cà phê giúp code chạy nhanh hơn)"
+msgstr "(coffee makes the code run faster)"
 
 #: src/tcc_settings.pas:1414
 msgid "Hướng dẫn"
 msgstr "Guides"
 
-#: src/tcc_settings.pas:1421
+#: src/tcc_settings.pas:1420
 msgid "Hướng dẫn dòng lệnh"
 msgstr "Command-line guide"
 
-#: src/tcc_settings.pas:1424
+#: src/tcc_settings.pas:1423
 msgid "Quyền riêng tư"
 msgstr "Privacy"
 
-#: src/tcc_settings.pas:1428
+#: src/tcc_settings.pas:1427
 msgid "Chính sách quyền riêng tư"
 msgstr "Privacy policy"
 
-#: src/tcc_settings.pas:1430
+#: src/tcc_settings.pas:1429
 msgid "Điều khoản sử dụng"
 msgstr "Terms of use"
 
-#: src/tcc_settings.pas:1433
+#: src/tcc_settings.pas:1432
 msgid "Bản quyền nội dung"
 msgstr "Content rights"
 
-#: src/tcc_settings.pas:1436
+#: src/tcc_settings.pas:1435
 msgid "Phím tắt"
 msgstr "Keyboard shortcuts"
 
-#: src/tcc_settings.pas:1437
+#: src/tcc_settings.pas:1436
 msgid "F1 hướng dẫn · Ctrl+, cài đặt · Esc về màn hình chính · Ctrl+1…4 chuyển chế độ · Enter xem toàn màn hình · F5 làm mới"
 msgstr "F1 guide · Ctrl+, settings · Esc home screen · Ctrl+1…4 switch mode · Enter full screen · F5 refresh"
 
-#: src/tcc_settings.pas:1440
+#: src/tcc_settings.pas:1439
 msgid "Dòng lệnh: tCamKit-cli --help · Công cụ: ffmpeg, ffprobe, ffplay (tự tải khi cần)."
 msgstr "Command line: tCamKit-cli --help · Tools: ffmpeg, ffprobe, ffplay (downloaded when needed)."
 
-#: src/tcc_settings.pas:1442
+#: src/tcc_settings.pas:1441
 msgid "Phông Chakra Petch, Exo 2 (SIL OFL) · biểu tượng Lucide (ISC) · FFmpeg (LGPL / GPL, chạy như chương trình riêng)."
 msgstr "Chakra Petch, Exo 2 fonts (SIL OFL) · Lucide icons (ISC) · FFmpeg (LGPL / GPL, run as a separate program)."
 
@@ -3575,6 +3575,9 @@ msgstr "tCamKit is already running."
 
 #~ msgid "%s · %s đang được phát triển."
 #~ msgstr "%s · %s is under development."
+
+#~ msgid "(không bắt buộc – nhưng cà phê giúp code chạy nhanh hơn)"
+#~ msgstr "(optional – but coffee makes the code run faster)"
 
 #~ msgid "ASS karaoke (Aegisub)"
 #~ msgstr "Karaoke ASS (Aegisub)"
