@@ -2804,6 +2804,114 @@ export const ARTICLES = [
       ],
     },
   },
+  {
+    id: 'pre-event', topic: 'ghi-hinh', icon: 'history', date: '2026-12-25', tools: ['tinh-o-cung-camera'], related: ['motion-alert', 'pi-recorder', 'cam-alerts'],
+    vi: {
+      slug: 'ghi-truoc-su-kien-pre-record', name: 'Ghi trước sự kiện (pre-record): thấy cả lúc người đi tới',
+      title: 'Ghi trước sự kiện (pre-record / pre-alarm) cho camera ghi theo chuyển động: là gì, cài thế nào | tCamKit',
+      desc: 'Ghi theo chuyển động hay mất vài giây đầu – người đã ở giữa khung hình mới bắt đầu ghi. Ghi trước sự kiện giữ sẵn vài giây gần nhất để bản ghi bắt đầu từ trước lúc có chuyển động.',
+      h1: 'Ghi trước sự kiện (pre-record)',
+      lead: 'Ghi theo chuyển động tiết kiệm ổ cứng nhưng có một nhược điểm khó chịu: camera cần vài giây để nhận ra chuyển động rồi mới bắt đầu ghi, nên đoạn quan trọng nhất – người đang đi tới – thường bị mất.',
+      secs: [
+        { h: 'Ghi trước sự kiện hoạt động thế nào?', ul: [
+          'Phần mềm / đầu ghi luôn giữ vài giây hình gần nhất trong bộ đệm.',
+          'Khi có chuyển động, bộ đệm được giữ lại làm phần đầu bản ghi.',
+          'Không có gì xảy ra thì bộ đệm cũ liên tục bị xoá – ổ cứng gần như không tốn thêm.'] },
+        { h: 'Nên đặt bao nhiêu giây?', ul: [
+          '5–10 giây là đủ cho cửa ra vào, hành lang.',
+          'Sân rộng, bãi xe: 10–20 giây để thấy cả lúc người / xe đi vào khung hình.',
+          'Kết hợp ghi tiếp sau sự kiện 30–60 giây để có trọn câu chuyện.'] },
+        { h: 'Lưu ý', ul: [
+          'Ghi trước sự kiện cần kéo luồng chính liên tục – tốn băng thông mạng như ghi liên tục, chỉ tiết kiệm ổ cứng.',
+          'Cảnh báo người / xe của camera AI giúp ít báo nhầm hơn phát hiện chuyển động thường.'] },
+      ],
+      app: 'tCam Gateway (từ 0.8): tCamKit-cli --gateway set --pre 10 – kênh --record motion luôn giữ 10 giây gần nhất, có chuyển động (tự phân tích hình hoặc --source camera theo cảnh báo của camera) thì bản ghi bắt đầu từ trước sự kiện. Ảnh chụp và Telegram chạy nền nên ghi hình bắt đầu ngay, không chờ mạng. Bản ghi xem trên thanh thời gian tRec như bình thường.',
+      faq: [
+        ['Đầu ghi có sẵn ghi trước sự kiện không?', 'Đa số đầu ghi Hikvision, Dahua có mục Pre-record / Pre-event trong lịch ghi theo sự kiện (thường 5 giây mặc định).'],
+        ['Ghi trước sự kiện có tốn ổ cứng không?', 'Rất ít – chỉ giữ vài giây trong bộ đệm, phần không dùng tự xoá.'],
+      ],
+    },
+    en: {
+      slug: 'pre-event-recording-pre-record', name: 'Pre-event recording: catch the moment before motion',
+      title: 'Pre-event (pre-record / pre-alarm) recording for motion-triggered cameras: what it is and how to set it up | tCamKit',
+      desc: 'Motion recording often misses the first seconds – the person is already mid-frame when recording starts. Pre-event recording keeps the last few seconds buffered so footage starts before the motion.',
+      h1: 'Pre-event recording',
+      lead: 'Motion recording saves disk space but has an annoying flaw: the camera needs a few seconds to detect motion before recording starts, so the most important part – the person approaching – is often lost.',
+      secs: [
+        { h: 'How pre-event recording works', ul: [
+          'The software / NVR always keeps the last few seconds in a buffer.',
+          'When motion happens, the buffer becomes the start of the recording.',
+          'If nothing happens, old buffer content is constantly deleted – almost no extra disk use.'] },
+        { h: 'How many seconds?', ul: [
+          '5–10 seconds is enough for doors and corridors.',
+          'Large yards, car parks: 10–20 seconds to see people / vehicles enter the frame.',
+          'Combine with 30–60 seconds of post-event recording for the whole story.'] },
+        { h: 'Notes', ul: [
+          'Pre-event recording pulls the main stream continuously – network use like continuous recording, only disk is saved.',
+          'AI person / vehicle alerts produce fewer false triggers than plain motion detection.'] },
+      ],
+      app: 'tCam Gateway (since 0.8): tCamKit-cli --gateway set --pre 10 – --record motion channels always keep the last 10 seconds, and on motion (image analysis, or --source camera using the camera’s own alerts) the recording starts before the event. Snapshots and Telegram run in the background, so recording starts immediately without waiting on the network. Recordings show on the tRec timeline as usual.',
+      faq: [
+        ['Do NVRs have pre-event recording?', 'Most Hikvision and Dahua NVRs have Pre-record / Pre-event in their event recording schedule (often 5 seconds by default).'],
+        ['Does pre-event recording use disk space?', 'Very little – only a few seconds are buffered and unused parts are deleted automatically.'],
+      ],
+    },
+  },
+  {
+    id: 'auto-record', topic: 'ghi-hinh', icon: 'video', date: '2026-12-25', tools: ['tinh-o-cung-camera'], related: ['cam-alerts', 'record-pc', 'pre-event'],
+    vi: {
+      slug: 'tu-ghi-hinh-khi-phat-hien-nguoi-xe', name: 'Tự ghi hình khi camera phát hiện người, xe – trên máy tính',
+      title: 'Tự ghi hình trên máy tính khi camera AI phát hiện người, xe: tiết kiệm ổ cứng, tự xoá bản ghi cũ | tCamKit',
+      desc: 'Không cần ghi 24/7: máy tính chỉ ghi khi camera AI báo có người hoặc xe, ghi vài phút rồi tự dừng, bản ghi cũ tự xoá sau N ngày, ổ sắp đầy thì nhắc. Cách thiết lập.',
+      h1: 'Tự ghi hình khi camera phát hiện người, xe',
+      lead: 'Ghi liên tục mọi camera lên máy tính thì ổ cứng đầy rất nhanh, mà phần lớn là hình sân trống. Camera AI đời mới tự nhận ra người / xe – tận dụng cảnh báo đó để chỉ ghi khi có chuyện.',
+      secs: [
+        { h: 'Vì sao dùng cảnh báo của camera?', ul: [
+          'Camera / đầu ghi tự phân tích hình nên máy tính không tốn CPU.',
+          'Lọc người / xe giảm báo nhầm do lá cây, bóng đổ, côn trùng.',
+          'Chỉ ghi lúc có người / xe → ổ cứng lưu được nhiều ngày hơn.'] },
+        { h: 'Thiết lập', ol: [
+          'Trên camera / đầu ghi: bật phát hiện người / xe, vượt hàng rào hoặc xâm nhập, vẽ vùng cần theo dõi.',
+          'Trong phần mềm trên máy tính: bật nhận cảnh báo của camera.',
+          'Chọn tự ghi khi có người / xe (hoặc mọi phát hiện) và số phút ghi mỗi lần.',
+          'Đặt tự xoá bản ghi cũ hơn N ngày để ổ không bao giờ đầy.'] },
+        { h: 'Giữ bằng chứng', ul: [
+          'Đoạn quan trọng nên khoá lại để không bị tự xoá cùng bản ghi cũ.',
+          'Xuất đoạn ra tệp riêng khi cần gửi cơ quan chức năng.'] },
+      ],
+      app: 'tCamKit (từ 0.8): Cài đặt › Chung › Ghi hình › Tự ghi khi camera báo – Phát hiện người / xe hoặc Mọi phát hiện, ghi 1–10 phút (báo tiếp thì gia hạn); Tự xoá bản ghi cũ hơn 7–90 ngày; ổ ghi còn dưới 5% thì báo. tRec › Khoá / mở khoá giữ đoạn làm bằng chứng. Hộp thoại Sự kiện lọc theo ngày / thiết bị, Xem lại bản ghi mở đúng giờ, Xuất CSV.',
+      faq: [
+        ['Camera thường không có AI thì sao?', 'Dùng chuyển động thường của camera (dễ báo nhầm hơn), hoặc tCam Gateway tự phân tích hình.'],
+        ['Đóng cửa sổ thì có còn ghi không?', 'tCamKit thu xuống khay hệ thống khi đang ghi (bật trong Cài đặt) và có thể khởi động cùng máy để ghi tiếp.'],
+      ],
+    },
+    en: {
+      slug: 'auto-record-on-person-vehicle-detection', name: 'Auto-record on a PC when cameras detect people or vehicles',
+      title: 'Record on a PC only when AI cameras detect people or vehicles: save disk space, auto-delete old footage | tCamKit',
+      desc: 'No need to record 24/7: the PC records only when an AI camera reports a person or vehicle, for a few minutes, then stops; old footage is deleted after N days and you are warned before the drive fills.',
+      h1: 'Auto-record when cameras detect people or vehicles',
+      lead: 'Recording every camera continuously to a PC fills the drive fast, mostly with empty yards. Modern AI cameras recognise people and vehicles themselves – use those alerts to record only when something happens.',
+      secs: [
+        { h: 'Why use the camera’s alerts?', ul: [
+          'The camera / NVR does the analysis, so the PC spends no CPU.',
+          'Person / vehicle filtering avoids false triggers from leaves, shadows and insects.',
+          'Recording only on people / vehicles keeps many more days on the same drive.'] },
+        { h: 'Setup', ol: [
+          'On the camera / NVR: enable person / vehicle, line crossing or intrusion detection and draw the zones.',
+          'In the PC software: enable receiving camera alerts.',
+          'Choose auto-record on person / vehicle (or any detection) and the minutes per trigger.',
+          'Set auto-delete for recordings older than N days so the drive never fills.'] },
+        { h: 'Keeping evidence', ul: [
+          'Lock important clips so they aren’t deleted with old footage.',
+          'Export clips to separate files when you need to hand them to the authorities.'] },
+      ],
+      app: 'tCamKit (since 0.8): Settings › General › Recording › Auto-record on camera alerts – Person / vehicle detection or Any detection, 1–10 minutes (extended on further alerts); Delete recordings older than 7–90 days; a warning below 5% free space. tRec › Lock / unlock keeps clips as evidence. The Events dialog filters by date / device, Play back recording jumps to the moment, Export CSV.',
+      faq: [
+        ['My camera has no AI?', 'Use the camera’s plain motion detection (more false triggers), or let tCam Gateway analyse the image.'],
+        ['Does it keep recording if I close the window?', 'tCamKit minimises to the system tray while recording (enable in Settings) and can start with the computer to resume recording.'],
+      ],
+    },
+  },
 ];
 
 /** đường dẫn trang tổng hợp (không có a) hoặc một bài – giống tFolderAudit: /bai-viet/<slug vi> · /en/guides/<slug en> */
