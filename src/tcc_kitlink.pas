@@ -252,7 +252,7 @@ begin
     MessageDlg(Format(_('%s chưa có trên máy này.'), [KIT_APPS[i].Name]), mtInformation, [mbOK], 0);
     Exit;
   end;
-  dst := KitPickDir(Key, KitSuggestDir(Key), Format(_('Di chuyển %s'), [KIT_APPS[i].Name]), False);
+  dst := KitPickDir(Key, KitSuggestNewDir(Key), Format(_('Di chuyển %s'), [KIT_APPS[i].Name]), False);
   if dst = '' then
     Exit;
   if KitDirKind(Key, dst) <> kdEmpty then

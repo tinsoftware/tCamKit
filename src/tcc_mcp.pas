@@ -790,7 +790,7 @@ begin
             begin
               // lỗi đầu vào: trả như kết quả lỗi để trợ lý AI tự sửa tham số
               content.Clear;
-              content.Add(TJSONObject.Create(['type', 'text', 'text', E.Message]));
+              content.Add(TJSONObject.Create(['type', 'text', 'text', ScrubSecrets(E.Message)]));
               res.Add('content', content);
               res.Add('isError', True);
               McpLog(name, 'error');
@@ -821,7 +821,7 @@ begin
     on E: Exception do
     begin
       FreeAndNil(res);
-      Exit(ErrObj(id, -32603, E.Message));
+      Exit(ErrObj(id, -32603, ScrubSecrets(E.Message)));
     end;
   end;
   out1 := TJSONObject.Create(['jsonrpc', '2.0']);

@@ -308,6 +308,18 @@ jobs:
           ls "$HOME/Videos/tCamKit/Cổng GW/"
           f=$(ls "$HOME/Videos/tCamKit/Cổng GW/"20*.mp4 | head -1); ffprobe -v error -show_entries format=duration -of csv=p=0 "$f"
           grep -q 'Bắt đầu ghi' out/gw.log
+          # 0.8: ghi trước sự kiện (--pre) – bộ đệm .pre dời sang thư mục kênh khi có chuyển động; cảnh báo chạy nền
+          (timeout 70 python3 tests/stream_fake.py 8303 out/fake.ts 12 65 &) ; sleep 1
+          ./bin/tCamKit-cli --add 'GW pre' --url http://127.0.0.1:8303/live.ts >/dev/null
+          ./bin/tCamKit-cli --gateway channel 'Cổng GW' --record off >/dev/null
+          ./bin/tCamKit-cli --gateway channel 'GW pre' --record motion --sensitivity 0.3 >/dev/null
+          ./bin/tCamKit-cli --gateway set --pre 10 | grep -q 'Ghi trước sự kiện: 10'
+          timeout -s INT 45 ./bin/tCamKit-cli --gateway run > out/gwpre.log 2>&1 || true
+          cat out/gwpre.log; ls -la "$HOME/Videos/tCamKit/GW pre/" "$HOME/Videos/tCamKit/GW pre/.pre" || true
+          grep -q 'Chuyển động: GW pre' out/gwpre.log
+          ls "$HOME/Videos/tCamKit/GW pre/"20*.mp4
+          ./bin/tCamKit-cli --gateway set --pre 0 >/dev/null
+          ./bin/tCamKit-cli --gateway channel 'GW pre' --record off >/dev/null
           # token Telegram mã hóa, mật khẩu web chỉ lưu băm (cài sau khi dừng – không gọi Telegram thật trong CI)
           TCC_TELEGRAM_TOKEN='123456:ABCdefGhiJKL' ./bin/tCamKit-cli --gateway telegram --chat 42
           ! grep -q -e 'ABCdefGhiJKL' -e 'mat-khau-web-1' out/data/gateway.json
@@ -377,6 +389,28 @@ jobs:
           mkdir -p out/mcp
           TCC_DATA=$PWD/out/mcp ./bin/tCamKit-cli --add 'Cong truoc' --brand hikvision --host 192.168.1.64 --user admin --pass 'matkhau-bimat'
           TCC_DATA=$PWD/out/mcp python3 tests/test_mcp.py ./bin/tCamKit-cli
+          # lỗi ffmpeg không khớp mẫu nào ("Invalid data…" khi cổng RTSP trỏ nhầm cổng web) vẫn phải che mật khẩu
+          python3 -c "import socket,threading
+          s=socket.socket(); s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1); s.bind(('127.0.0.1',8657)); s.listen(5)
+          def h(c):
+              c.recv(4096); c.sendall(b'HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n<html>rac</html>'); c.close()
+          while True: threading.Thread(target=h,args=(s.accept()[0],)).start()" & JP=$!; sleep 1
+          ./bin/tCamKit-cli --snapshot 'http://admin:bimat-snap@127.0.0.1:8657/x.ts' out/x.jpg > out/snap.txt 2>&1 || true
+          ./bin/tCamKit-cli --probe 'http://admin:bimat-snap@127.0.0.1:8657/x.ts' >> out/snap.txt 2>&1 || true
+          kill $JP; cat out/snap.txt; ! grep -q 'bimat-snap' out/snap.txt
+          # mật khẩu gõ kèm đường dẫn → tách khỏi đường dẫn, không vào tệp xuất
+          TCC_DATA=$PWD/out/urlauth ./bin/tCamKit-cli --add U --url 'rtsp://admin:ma%40khau@192.168.1.64:554/ch1'
+          TCC_DATA=$PWD/out/urlauth ./bin/tCamKit-cli --export out/urlauth.tcc
+          ! grep -q 'khau' out/urlauth.tcc
+          # 0.8: tên trùng → "Tên (2)" (thư mục ghi không lẫn) · dọn bản ghi cũ bỏ qua đoạn đã khoá (<tệp>.lock)
+          TCC_DATA=$PWD/out/dup ./bin/tCamKit-cli --add Cong --brand hikvision --host 192.168.1.64 >/dev/null
+          TCC_DATA=$PWD/out/dup ./bin/tCamKit-cli --add Cong --brand hikvision --host 192.168.1.65 >/dev/null
+          TCC_DATA=$PWD/out/dup ./bin/tCamKit-cli --list | grep -q 'Cong (2)'
+          mkdir -p out/cl/Cam; touch -d '2020-01-01 00:10' out/cl/Cam/2020-01-01_00-00-00.mp4 out/cl/Cam/2020-01-01_00-15-00.mp4
+          touch out/cl/Cam/2020-01-01_00-15-00.mp4.lock
+          TCC_DATA=$PWD/out/clean ./bin/tCamKit-cli --gateway set --keep-days 1 --dir $PWD/out/cl >/dev/null
+          TCC_DATA=$PWD/out/clean ./bin/tCamKit-cli --gateway cleanup
+          test ! -e out/cl/Cam/2020-01-01_00-00-00.mp4 && test -e out/cl/Cam/2020-01-01_00-15-00.mp4
           # thêm vào trợ lý AI với HOME giả: tệp Claude Desktop có hai khối { } + mcpServers đặt nhầm trong preferences
           H=$PWD/out/fakehome; mkdir -p $H/.config/Claude $H/.cursor $H/.codex
           printf '{"preferences":{"mcpServers":{"x":{"command":"a"}}},"scale":1.0}\n{"mcpServers":{"other":{"command":"b"}}}\n' > $H/.config/Claude/claude_desktop_config.json

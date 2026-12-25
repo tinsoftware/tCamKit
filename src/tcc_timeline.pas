@@ -22,6 +22,12 @@ type
 
 { "2026-01-31_08-30-15.mp4" / "snap_2026-01-31_08-30-15.jpg" → giờ bắt đầu }
 function ParseSegName(const FN: string; out T: TDateTime): Boolean;
+{ xoá đoạn ghi cũ: quá KeepDays ngày (0 = không giới hạn) hoặc ổ dùng quá MaxUse % (0 = không giới hạn) – cũ nhất trước;
+  bỏ qua đoạn đang ghi (sửa trong 2 phút) và đoạn đã khoá (SegLocked). Trả số tệp đã xoá, Freed = số byte }
+function CleanupOld(const Root: string; KeepDays, MaxUse: Integer; out Freed: Int64): Integer;
+{ khoá đoạn ghi (giữ làm bằng chứng): tệp đánh dấu <tên>.lock cạnh tệp – không bị tự xoá, xoá tay phải xác nhận thêm }
+function SegLocked(const Path: string): Boolean;
+procedure SetSegLocked(const Path: string; V: Boolean);
 { các thư mục camera có tệp ghi / ảnh (sắp xếp) }
 function CamFolders(const Root: string): TStrArr;
 { đoạn ghi + ảnh của một thư mục camera giao với ngày Day (0 = mọi ngày), sắp theo giờ bắt đầu }
@@ -49,6 +55,102 @@ implementation
 
 uses
   StrUtils, tcc_sys;
+
+function SegLocked(const Path: string): Boolean;
+begin
+  Result := FileExists(Path + '.lock');
+end;
+
+procedure SetSegLocked(const Path: string; V: Boolean);
+var
+  f: TextFile;
+begin
+  if V then
+  begin
+    AssignFile(f, Path + '.lock');
+    try
+      Rewrite(f);
+      WriteLn(f, FormatDateTime('yyyy-mm-dd hh:nn:ss', Now));
+      CloseFile(f);
+    except
+    end;
+  end
+  else
+    SysUtils.DeleteFile(Path + '.lock');
+end;
+
+function CleanupOld(const Root: string; KeepDays, MaxUse: Integer; out Freed: Int64): Integer;
+var
+  cams: TStrArr;
+  all: TSegs;
+  segs: TSegs;
+  i, k, j: Integer;
+  t: TSeg;
+  limit: TDateTime;
+  fre, total: Int64;
+  inUse: Boolean;
+begin
+  Result := 0;
+  Freed := 0;
+  all := nil;
+  cams := CamFolders(Root);
+  for i := 0 to High(cams) do
+  begin
+    segs := ListSegs(IncludeTrailingPathDelimiter(Root) + cams[i], 0);
+    for k := 0 to High(segs) do
+    begin
+      SetLength(all, Length(all) + 1);
+      all[High(all)] := segs[k];
+    end;
+  end;
+  // cũ nhất trước
+  for i := 1 to High(all) do
+  begin
+    t := all[i];
+    j := i - 1;
+    while (j >= 0) and (all[j].T0 > t.T0) do
+    begin
+      all[j + 1] := all[j];
+      Dec(j);
+    end;
+    all[j + 1] := t;
+  end;
+  limit := 0;
+  if KeepDays > 0 then
+    limit := Now - KeepDays;
+  for i := 0 to High(all) do
+  begin
+    // đoạn đang ghi (sửa trong 2 phút gần đây) không xoá
+    inUse := (Now - all[i].T1) * MinsPerDay < 2;
+    if inUse or SegLocked(all[i].Path) then
+      Continue;
+    if (limit > 0) and (all[i].T1 < limit) then
+    begin
+      if SysUtils.DeleteFile(all[i].Path) then
+      begin
+        Inc(Result);
+        Inc(Freed, all[i].Size);
+      end;
+      Continue;
+    end;
+    if MaxUse > 0 then
+    begin
+      fre := DiskFreeOf(Root, total);
+      if (total > 0) and (fre >= 0) and ((total - fre) * 100 div total > MaxUse) then
+      begin
+        if SysUtils.DeleteFile(all[i].Path) then
+        begin
+          Inc(Result);
+          Inc(Freed, all[i].Size);
+        end;
+        Continue;
+      end;
+    end;
+    if (limit = 0) or (all[i].T1 >= limit) then
+      if MaxUse <= 0 then
+        Break;
+  end;
+end;
 
 function MosaicCells(N: Integer; out Cols, Rows: Integer): Integer;
 begin

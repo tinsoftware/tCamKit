@@ -1015,7 +1015,7 @@ begin
     Err := _('Không kết nối được dịch vụ ONVIF') + ' (' + Url + ')';
     Exit;
   end;
-  if (Pos('NotAuthorized', o) > 0) or (Pos('Sender not Authorized', o) > 0) or (Pos('401', Copy(o, 1, 200)) > 0) then
+  if (Pos('NotAuthorized', o) > 0) or (Pos('Sender not Authorized', o) > 0) or (Pos('401 unauthorized', LowerCase(Copy(o, 1, 200))) > 0) then
   begin
     Err := _('Sai tài khoản hoặc mật khẩu (hoặc giờ trên camera lệch quá nhiều).');
     Exit;
@@ -1057,14 +1057,10 @@ begin
   try
     // \ và " trong mật khẩu phải thoát theo cú pháp tệp cấu hình curl
     sl.Add('user = "' + StringReplace(StringReplace(User + ':' + Pass, '\', '\\', [rfReplaceAll]), '"', '\"', [rfReplaceAll]) + '"');
-    sl.WriteBOM := False;
-    sl.SaveToFile(cfg);
+    WritePrivateFile(cfg, sl.Text);   // quyền 600 ngay khi tạo, không có lúc người khác đọc được
   finally
     sl.Free;
   end;
-  {$IFDEF UNIX}
-  FpChmod(cfg, &600);
-  {$ENDIF}
   mark := '__TCC_HTTP_CODE__';
   try
     RunCapture(CurlExe, ['-s', '-m', '8', '--anyauth', '-K', cfg, '-w', mark + '%{http_code}', Url], o, 12000);

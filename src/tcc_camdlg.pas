@@ -376,6 +376,8 @@ begin
     FCam.Pass := FOldPass;
   FCam.Url := Trim(EUrl.Text);
   FCam.UrlSub := Trim(EUrlSub.Text);
+  // tài khoản / mật khẩu dán kèm đường dẫn → tách sang ô tài khoản / mật khẩu (mật khẩu không bao giờ nằm trong đường dẫn đã lưu)
+  MoveUrlAuth(FCam);
   if FCam.Name = '' then
     FCam.Name := FCam.Host;
 end;

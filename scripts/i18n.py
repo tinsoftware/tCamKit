@@ -382,11 +382,12 @@ def pas_lit(s):
         parts.append("'" + buf.replace("'", "''") + "'")
     # ghép: các đoạn liền nhau, xuống dòng mỗi ~3 đoạn
     out, line = [], ''
+    # hai đoạn '…' liền nhau KHÔNG được ghép sát: Pascal đọc '' là dấu nháy (chuỗi dài bị chèn ' giữa chữ) → luôn nối bằng +
     for p in parts:
         if len(line) + len(p) > 220 and line:
             out.append(line)
             line = ''
-        line += p
+        line += (' + ' if line else '') + p
     out.append(line)
     return ' +\n    '.join(out)
 

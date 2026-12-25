@@ -66,6 +66,19 @@ device** (its web page / vendor app) – tCamKit only listens and never changes 
 alert type, the **Events** (bell) button turns orange and the status line shows the latest event. Click **Events** for the list (filter by type,
 listening status per device – wrong password / not supported), double-click to view the channel. Alerts are logged (`camera-events.jsonl` in
 the data folder) and appear as **red marks** on the tRec timeline. Turn off in Settings › General › Live view.
+Since 0.8 the Events dialog **filters by date range** (today, yesterday, 7 / 30 days) **and device**, **Play back recording** opens tRec at the
+event’s channel and time, and **Export CSV** (opens in Excel) saves the rows shown.
+
+**Auto-record on camera alerts (since 0.8):** Settings › General › **Recording** › *Auto-record on camera alerts*: **Person / vehicle detection**
+or **Any detection** – the alerting channel records its main stream for 1 – 10 minutes (extended on further alerts) and stops by itself;
+channels you record manually are left alone. Same place: **Delete recordings older than** 7 – 90 days (runs in the background every 30
+minutes; clips locked in tRec are kept), and a warning when the recording drive has under 5% free. **Closing the window while recording**
+→ minimises to the **system tray** and keeps recording (tray menu: Open tCamKit · Quit). **Start with the computer**: the app opens hidden
+and **resumes the channels that were recording when it last closed**.
+
+**Saved layouts & digital zoom (since 0.8):** **Grid** › *Save current layout…* stores the device / site in view + tile count + auto-tour as
+an entry you reopen with one click (*Delete layout* to remove); the app **remembers the last layout** on restart. **Scroll on a tile** to
+zoom digitally (up to ×8, around the pointer), **drag** to pan, scroll back to ×1 – read plates and faces on the main stream.
 
 **Device health & handover report (since 0.7):** the **Health** button (or right-click a device › *Check health…*) reads vendor APIs
 (Hikvision ISAPI, Dahua CGI) or ONVIF: the NVR's **hard drives** (size, free space, error / unformatted), how far the **device clock** is off
@@ -122,6 +135,7 @@ Rename channel · Hide channel from grid · Copy URL (without password) · Edit 
 - **Password-protected backup** (Export list › *.tccbak*): move the list (with camera passwords) to another computer – the file is encrypted
   with ChaCha20-Poly1305 using your password; on the new computer: Import list › pick the file › enter the password. A forgotten backup password cannot be recovered.
 - **Power-loss-safe recording**: fragmented MP4 – a sudden power cut loses only the last seconds, the file still plays.
+- **Self-resuming recording**: network drop / camera reboot → the tile shows an orange **REC** (hollow dot), the app resumes into a new file after 5 – 60 seconds and says so in the status line.
 
 **Overview (since 0.3):** the **Overview** button – number of sites, devices and channels; **devices online** (the app tries to open a connection
 to each device, main address then backups – no login); channels recording; free space on the recording drive; recent errors of the tiles being viewed.
@@ -179,6 +193,9 @@ tScan is **read-only**: it never tries passwords or changes device settings.
 - **Trim**: enter the start and length (min:sec) → a new MP4 next to it (stream copy, no re-encoding – very fast).
 - **Open other video…** / drop: open NVR exports (`.mp4`, `.dav`, `.264`, `.h265`…).
 - **Open folder**, **Delete** (asks first), **Refresh** (F5).
+- **Lock / unlock** (since 0.8): keep a clip as evidence – never auto-deleted with old recordings (app and Gateway), a manual delete needs an
+  extra confirmation; the list shows *[locked]* (marker file `<name>.lock` next to it).
+- Long NVR clip downloads (tLive) show % in the status line – **click the status line to stop**.
 
 ## 6. tTool – Camera tools
 
@@ -248,6 +265,9 @@ tRec (timeline) reads the Gateway's recordings.
    The Gateway also **checks device health** 2 minutes after start and every 6 hours – new problems (drive error, clock drift, channel offline)
    are logged and sent to Telegram.
 2. Retention: `tCamKit-cli --gateway set --keep-days 30 --max-use 90` (older than 30 days, or drive over 90% full → the oldest files go first).
+   **Pre-event recording (since 0.8):** `--gateway set --pre 10` – `--record motion` channels always keep the last 10 seconds in a buffer
+   (`.pre`), so on motion the recording **starts before the event** (you see the person approach, not just mid-frame). Recordings are
+   split into 10-second files; snapshots and Telegram run in the background – recording starts immediately without waiting on the network.
 3. Phone web: `tCamKit-cli --gateway web-pass` (password ≥ 8 characters, only a hash is stored) → open `http://<Gateway IP>:8787`.
    Remote access: install **Tailscale** (or WireGuard) on the Gateway and the phone – **do not open ports to the Internet**.
 4. Telegram alerts: create a bot with @BotFather, get the chat id, then `tCamKit-cli --gateway telegram --chat <id>` (enter the token –

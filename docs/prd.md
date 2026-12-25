@@ -19,6 +19,7 @@ tCamKit gộp lại: **một cửa sổ xem mọi camera**, kèm công cụ tìm
 | 0.4 | tCam Gateway (bản dòng lệnh chạy nền / Docker): ghi liên tục, xem từ xa qua WebRTC (go2rtc), phát hiện người / xe | ý tưởng |
 | 0.6 | Lưới nhẹ (luồng phụ, hình / giây theo số ô, GPU, tạm dừng khi ẩn) · một cửa sổ · menu chuột phải Explorer · máy chủ MCP chỉ đọc + Thêm vào mọi trợ lý AI | ✔ |
 | 0.7 | Gom cảnh báo từ camera (ONVIF events / ISAPI / Dahua) · kiểm tra sức khoẻ đầu ghi (chỉ đọc) + báo cáo bàn giao · xem lại nhiều kênh đồng bộ · sơ đồ mặt bằng · nối tNetKit / tFolderAudit | ✔ |
+| 0.8 | Gateway ghi trước sự kiện + cảnh báo chạy nền · tLive tự ghi khi camera báo người / xe, tự xoá bản ghi cũ, báo ổ đầy, bố cục đã lưu, phóng to số, khay hệ thống + khởi động cùng máy (ghi tiếp) · Sự kiện lọc ngày / thiết bị, xuất CSV, mở tRec · tRec khoá đoạn ghi · che mật khẩu trong lỗi ffmpeg, ffmpeg không mồ côi | ✔ |
 
 ## Quyết định kỹ thuật
 

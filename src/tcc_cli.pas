@@ -110,7 +110,7 @@ begin
   WriteLn('  tCamKit-cli --record <rtsp://… | tên camera> <thư mục> [--minutes N | --seconds N]');   {noi18n}
   WriteLn('  tCamKit-cli --timeline <camera | thư mục> [--date 2026-01-31] [--json]  ·  --clip <camera> --from "…" --to "…" <đoạn.mp4> [--dir <thư mục ghi>]');   {noi18n}
   WriteLn('  tCamKit-cli --gateway status | run | channel <camera> [--ch N] --record always|schedule|motion|off [--hours "1-5 08:00-18:00"] [--motion on] [--sensitivity 0.02] [--source camera|scene] [--remove]');   {noi18n}
-  WriteLn('  tCamKit-cli --gateway set [--keep-days 30] [--max-use 90] [--port 8787] [--bind 0.0.0.0] [--dir …] | web-pass | telegram --chat <id> | telegram-test | cleanup | install');   {noi18n}
+  WriteLn('  tCamKit-cli --gateway set [--keep-days 30] [--max-use 90] [--port 8787] [--bind 0.0.0.0] [--dir …] [--pre 10] | web-pass | telegram --chat <id> | telegram-test | cleanup | install');   {noi18n}
   WriteLn('  tCamKit-cli --storage [--res 0..6] [--codec h264|h264+|h265|h265+] [--fps 25] [--cams 4] [--hours 24] [--days 30] [--motion 100] [--hdd TB]');   {noi18n}
   WriteLn('  tCamKit-cli --detect <file…>  ·  --capabilities  ·  --find-app <khoá>  ·  --version');   {noi18n}
   WriteLn('  tCamKit-cli --explorer-menu on|off   (Windows: menu chuột phải t C a m K i t ▸)');   {noi18n}
@@ -256,6 +256,7 @@ begin
   // không ghi --user: dùng tài khoản mặc định của hãng (như --rtsp-url) – có mật khẩu mà thiếu tài khoản thì đường dẫn mất mật khẩu
   c.User := Opt('--user', BRANDS[BrandIndex(c.Brand)].User);
   a := LoadCamsCli;
+  c.Name := UniqueCamName(a, c.Name, c.Id);
   SetLength(a, Length(a) + 1);
   a[High(a)] := c;
   SaveCams(a);
@@ -809,6 +810,8 @@ begin
   cams := LoadCamsCli;
   WriteLn(_('Cấu hình:'), ' ', GwConfigFile);
   WriteLn(Format(_('Giữ bản ghi %d ngày · ổ dùng tối đa %d%% · thư mục %s'), [G.KeepDays, G.MaxUse, IfThen(G.OutDir <> '', G.OutDir, DefaultOutputDir)]));
+  if G.PreSec > 0 then
+    WriteLn(Format(_('Ghi trước sự kiện: %d giây (kênh ghi theo chuyển động)'), [G.PreSec]));
   if G.WebHash <> '' then
     WriteLn(Format(_('Web: cổng %d, địa chỉ nghe %s, tài khoản %s'), [G.Port, G.Bind, G.WebUser]))
   else
@@ -943,6 +946,7 @@ begin
     g.OutDir := Opt('--dir', g.OutDir);
     g.WebUser := Opt('--user', g.WebUser);
     g.Cooldown := Max(10, StrToIntDef(Opt('--cooldown', IntToStr(g.Cooldown)), g.Cooldown));
+    g.PreSec := EnsureRange(StrToIntDef(Opt('--pre', IntToStr(g.PreSec)), g.PreSec), 0, 120);
     SaveGwConfig(g);
     Exit(GwStatus(g));
   end;

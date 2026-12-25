@@ -29,6 +29,18 @@ function CfgPauseHidden: Boolean;
 procedure SetCfgPauseHidden(V: Boolean);
 function CfgCamEvents: Boolean;
 procedure SetCfgCamEvents(V: Boolean);
+{ tự ghi theo cảnh báo của camera (0 / 1 / 2) và số phút · tự xoá bản ghi cũ (ngày, 0 = không) }
+function CfgEventRec: Integer;
+function CfgEventRecMin: Integer;
+function CfgKeepDays: Integer;
+procedure SetCfgRecording(EvRec, EvMin, Keep: Integer);
+{ đóng cửa sổ khi đang ghi → thu xuống khay hệ thống (vẫn ghi) }
+function CfgTray: Boolean;
+procedure SetCfgTray(V: Boolean);
+{ khởi động cùng máy tính: Windows HKCU …\Run, Linux ~/.config/autostart – mở "--minimized" (xuống khay, ghi tiếp kênh đang ghi lần trước) }
+function AutostartSupported: Boolean;
+function AutostartOn: Boolean;
+procedure SetAutostart(V: Boolean);
 procedure ApplyLiveCfg;
 
 const
@@ -45,6 +57,7 @@ procedure ShowAbout(AOwner: TComponent; OnUpdate, OnGuide: TNotifyEvent);
 implementation
 
 uses
+  {$IFDEF WINDOWS}Windows, Registry,{$ENDIF}
   IniFiles, Math, StrUtils, Process, Forms, Controls, Graphics, StdCtrls, ExtCtrls, Dialogs, LCLIntf,
   tkit_link, tcc_brand, tcc_ui, tcc_sys, tcc_i18n, tcc_tools, tcc_media, tcc_update, tcc_license, tcc_proform,
   tcc_kitlink, tcc_stream, tcc_xmenu, tcc_mcp, tcc_mcpclients;
@@ -169,11 +182,138 @@ begin
   ApplyLiveCfg;
 end;
 
+function CfgEventRec: Integer;
+begin
+  Result := EnsureRange(StrToIntDef(ReadS('eventRec', '0'), 0), 0, 2);
+end;
+
+function CfgEventRecMin: Integer;
+begin
+  Result := EnsureRange(StrToIntDef(ReadS('eventRecMin', '2'), 2), 1, 30);
+end;
+
+function CfgKeepDays: Integer;
+begin
+  Result := EnsureRange(StrToIntDef(ReadS('keepDays', '0'), 0), 0, 3650);
+end;
+
+procedure SetCfgRecording(EvRec, EvMin, Keep: Integer);
+begin
+  WriteS('eventRec', IntToStr(EvRec));
+  WriteS('eventRecMin', IntToStr(EvMin));
+  WriteS('keepDays', IntToStr(Keep));
+  ApplyLiveCfg;
+end;
+
+function CfgTray: Boolean;
+begin
+  Result := ReadS('tray', '1') = '1';
+end;
+
+procedure SetCfgTray(V: Boolean);
+begin
+  WriteS('tray', IfThen(V, '1', '0'));
+end;
+
+function AutostartSupported: Boolean;
+begin
+  {$IF DEFINED(WINDOWS) or DEFINED(LINUX)}
+  Result := True;
+  {$ELSE}
+  Result := False;
+  {$ENDIF}
+end;
+
+{$IFDEF LINUX}
+function AutostartFile: string;
+var
+  base: string;
+begin
+  base := GetEnvironmentVariable('XDG_CONFIG_HOME');
+  if base = '' then
+    base := IncludeTrailingPathDelimiter(GetUserDir) + '.config';
+  Result := IncludeTrailingPathDelimiter(base) + 'autostart' + PathDelim + 'tcamkit.desktop';   {noi18n}
+end;
+{$ENDIF}
+
+function AutostartOn: Boolean;
+{$IFDEF WINDOWS}
+var
+  r: TRegistry;
+{$ENDIF}
+begin
+  Result := False;
+  {$IFDEF WINDOWS}
+  r := TRegistry.Create(KEY_READ);
+  try
+    r.RootKey := HKEY_CURRENT_USER;
+    if r.OpenKeyReadOnly('Software\Microsoft\Windows\CurrentVersion\Run') then   {noi18n}
+      Result := r.ValueExists('tCamKit');   {noi18n}
+  finally
+    r.Free;
+  end;
+  {$ENDIF}
+  {$IFDEF LINUX}
+  Result := FileExists(AutostartFile);
+  {$ENDIF}
+end;
+
+procedure SetAutostart(V: Boolean);
+var
+  exe: string;
+  {$IFDEF WINDOWS}
+  r: TRegistry;
+  {$ENDIF}
+  {$IFDEF LINUX}
+  L: TStringList;
+  {$ENDIF}
+begin
+  exe := ExpandFileName(ParamStr(0));
+  {$IFDEF WINDOWS}
+  r := TRegistry.Create(KEY_WRITE);
+  try
+    r.RootKey := HKEY_CURRENT_USER;
+    if r.OpenKey('Software\Microsoft\Windows\CurrentVersion\Run', True) then   {noi18n}
+    begin
+      if V then
+        r.WriteString('tCamKit', '"' + exe + '" --minimized')   {noi18n}
+      else if r.ValueExists('tCamKit') then   {noi18n}
+        r.DeleteValue('tCamKit');   {noi18n}
+    end;
+  finally
+    r.Free;
+  end;
+  {$ENDIF}
+  {$IFDEF LINUX}
+  if V then
+  begin
+    ForceDirectories(ExtractFilePath(AutostartFile));
+    L := TStringList.Create;
+    try
+      L.Add('[Desktop Entry]');   {noi18n}
+      L.Add('Type=Application');   {noi18n}
+      L.Add('Name=tCamKit');   {noi18n}
+      L.Add('Exec="' + exe + '" --minimized');   {noi18n}
+      L.Add('X-GNOME-Autostart-enabled=true');   {noi18n}
+      L.WriteBOM := False;
+      L.SaveToFile(AutostartFile);
+    finally
+      L.Free;
+    end;
+  end
+  else
+    SysUtils.DeleteFile(AutostartFile);
+  {$ENDIF}
+end;
+
 procedure ApplyLiveCfg;
 begin
   StreamHwAccel := CfgHwDecode;
   LivePauseHidden := CfgPauseHidden;
   LiveCamEvents := CfgCamEvents;
+  LiveEventRec := CfgEventRec;
+  LiveEventRecMin := CfgEventRecMin;
+  LiveKeepDays := CfgKeepDays;
 end;
 
 { đường dẫn bản dòng lệnh cho trợ lý AI chạy "--mcp" }
@@ -342,6 +482,8 @@ type
     FOnCheck, FOnRelaunch: TNotifyEvent;
     CLang, CZoom: TComboBox;
     XPromo, XUpd, XHw, XPause, XMenu, XEvents: TCheckBox;
+    CEvRec, CEvMin, CKeep: TComboBox;
+    XTray, XAuto: TCheckBox;
     LblTools, LblPro, LblClean, LblTmp: TLabel;
     LblLink: array of TLabel;
     LnkMove, LnkAbout: array of TTccButton;   // Di chuyển… – chỉ hiện khi app đó đã có trên máy (skill tkit-link mục 6c)
@@ -359,6 +501,8 @@ type
     function Combo(const Cap: string; const Items: array of string): TComboBox;
     function Check(const Cap: string): TCheckBox;
     procedure LangChange(Sender: TObject);
+    procedure RecChange(Sender: TObject);
+    procedure TrayChange(Sender: TObject);
     procedure ZoomChange(Sender: TObject);
     procedure PromoChange(Sender: TObject);
     procedure LiveChange(Sender: TObject);
@@ -384,6 +528,16 @@ type
   public
     constructor CreateDlg(AOwner: TComponent; OnCheck, OnRelaunch: TNotifyEvent);
   end;
+
+function IndexOfInt(const A: array of Integer; V: Integer): Integer;
+var
+  i: Integer;
+begin
+  for i := 0 to High(A) do
+    if A[i] = V then
+      Exit(i);
+  Result := -1;
+end;
 
 constructor TSettingsForm.CreateDlg(AOwner: TComponent; OnCheck, OnRelaunch: TNotifyEvent);
 const
@@ -446,6 +600,26 @@ begin
   XEvents.Checked := CfgCamEvents;
   XEvents.OnChange := @LiveChange;
   Note(_('Lưới nhiều ô tự dùng luồng phụ và giảm số hình / giây; phóng to một ô dùng luồng chính. GPU lỗi thì kênh đó tự chuyển sang giải mã bằng CPU.'), ClrMuted);
+  Sec(_('Ghi hình'));
+  CEvRec := Combo(_('Tự ghi khi camera báo'), [_('Tắt'), _('Phát hiện người / xe'), _('Mọi phát hiện')]);
+  CEvRec.ItemIndex := CfgEventRec;
+  CEvRec.OnChange := @RecChange;
+  CEvMin := Combo(_('Ghi trong'), ['1 ' + _('phút'), '2 ' + _('phút'), '5 ' + _('phút'), '10 ' + _('phút')]);
+  CEvMin.ItemIndex := Max(0, IndexOfInt([1, 2, 5, 10], CfgEventRecMin));
+  CEvMin.OnChange := @RecChange;
+  CKeep := Combo(_('Tự xoá bản ghi cũ hơn'), [_('Không xoá'), '7 ' + _('ngày'), '15 ' + _('ngày'), '30 ' + _('ngày'), '60 ' + _('ngày'), '90 ' + _('ngày')]);
+  CKeep.ItemIndex := Max(0, IndexOfInt([0, 7, 15, 30, 60, 90], CfgKeepDays));
+  CKeep.OnChange := @RecChange;
+  XTray := Check(_('Đóng cửa sổ khi đang ghi hình → thu xuống khay hệ thống (vẫn ghi tiếp)'));
+  XTray.Checked := CfgTray;
+  XTray.OnChange := @TrayChange;
+  if AutostartSupported then
+  begin
+    XAuto := Check(_('Khởi động cùng máy tính (xuống khay, tự ghi tiếp các kênh đang ghi lần trước)'));
+    XAuto.Checked := AutostartOn;
+    XAuto.OnChange := @TrayChange;
+  end;
+  Note(_('Tự ghi cần bật "Nhận cảnh báo do camera…" ở trên; ghi luồng chính vào thư mục ghi như khi bấm Ghi hình. Đoạn đã khoá trong tRec không bị tự xoá. Ổ ghi còn dưới 5% thì app báo ở dòng trạng thái.'), ClrMuted);
   Sec(_('Dữ liệu'));
   Note(_('Dữ liệu lưu tại: ') + DataDir + IfThen(IsPortable, _('  (portable – cạnh file exe)'), ''), ClrMuted);
   b := Btn(_('Mở thư mục dữ liệu'), 'folder-open', bkLight, S(24), @DataClick);
@@ -765,6 +939,25 @@ begin
     SetCfgPromoHidden(not XPromo.Checked);
 end;
 
+procedure TSettingsForm.RecChange(Sender: TObject);
+const
+  MINS: array[0..3] of Integer = (1, 2, 5, 10);
+  DAYS: array[0..5] of Integer = (0, 7, 15, 30, 60, 90);
+begin
+  if FLoading then
+    Exit;
+  SetCfgRecording(Max(0, CEvRec.ItemIndex), MINS[EnsureRange(CEvMin.ItemIndex, 0, 3)], DAYS[EnsureRange(CKeep.ItemIndex, 0, 5)]);
+end;
+
+procedure TSettingsForm.TrayChange(Sender: TObject);
+begin
+  if FLoading then
+    Exit;
+  SetCfgTray(XTray.Checked);
+  if XAuto <> nil then
+    SetAutostart(XAuto.Checked);
+end;
+
 procedure TSettingsForm.LiveChange(Sender: TObject);
 begin
   if FLoading then
@@ -1076,6 +1269,10 @@ type
     procedure LinkClick(Sender: TObject);
     procedure MailClick(Sender: TObject);
     procedure ProClick(Sender: TObject);
+    procedure DonateClick(Sender: TObject);
+    procedure CliGuideClick(Sender: TObject);
+    procedure PolicyClick(Sender: TObject);
+    procedure TermsClick(Sender: TObject);
   public
     constructor CreateDlg(AOwner: TComponent);
   end;
@@ -1083,8 +1280,10 @@ type
 constructor TAboutForm.CreateDlg(AOwner: TComponent);
 var
   sb: TScrollBox;
-  x, y, tw: Integer;
+  x, y, tw, y0: Integer;
   b: TTccButton;
+  box, bar: TShape;
+  lbl: TLabel;
 
   function L(const Cap: string; Bold: Boolean; Clr: TColor; H: Integer): TLabel;
   begin
@@ -1138,6 +1337,22 @@ var
     Inc(y, S(10));
   end;
 
+  { biểu tượng Lucide 16px đầu dòng, chữ bắt đầu sau đó }
+  procedure Ico(const Name: string; C: Char);
+  var
+    im: TImage;
+    pg: TPortableNetworkGraphic;
+  begin
+    im := TImage.Create(Self);
+    im.Parent := sb;
+    im.SetBounds(x, y + S(3), S(16), S(16));
+    im.Stretch := True;
+    pg := LoadIcon(Name, C, S(16));
+    if pg <> nil then
+      im.Picture.Assign(pg);
+    Inc(x, S(24));
+  end;
+
 begin
   inherited CreateShell(AOwner, _('Giới thiệu ') + AppName, '', S(600));
   BorderStyle := bsDialog;
@@ -1159,20 +1374,60 @@ begin
   LblPro := L(ProStatusText, False, ClrPrimary, S(20));
   L(_('Một app xem camera mọi hãng: tLive xem trực tiếp, tScan tìm camera, tRec ghi hình & xem lại, tTool công cụ camera. Chuẩn RTSP / ONVIF, không cần app của từng hãng.'),
     False, ClrText, S(20));
-  x := S(24);
+  // khối tác giả + Ủng hộ (tGKIT mục 7, Chuẩn tKit 12/2026): nền nhạt, viền, vạch màu thương hiệu bên trái – TShape tạo trước để nằm dưới chữ
+  Inc(y, S(4));
+  box := TShape.Create(Self);
+  box.Parent := sb;
+  box.Shape := stRoundRect;
+  box.Brush.Color := ClrSoft;
+  box.Pen.Color := ClrLine;
+  bar := TShape.Create(Self);
+  bar.Parent := sb;
+  bar.Brush.Color := ClrPrimary;
+  bar.Pen.Style := psClear;
+  y0 := y;
+  Inc(y, S(8));
+  x := S(40);
+  Ico('code-xml', 'B');
   R(_('Phát triển bởi ') + Developer, True, ClrInk, nil);
   Sep;
   R(StringReplace(DeveloperUrl, 'https://', '', []), False, ClrPrimary, @LinkClick);
   Sep;
   R(DeveloperEmail, False, ClrPrimary, @MailClick);
-  Inc(y, S(24));
+  Inc(y, S(26));
+  // Ủng hộ: đúng một dòng – không số tài khoản trong app, không nút / hộp nhắc, không liên quan Pro
+  x := S(40);
+  Ico('heart', 'R');
+  R(_('Thấy app hữu ích?'), False, ClrText, nil);
+  R(_('Ủng hộ tinsoftware'), True, ClrPrimary, @DonateClick);
+  lbl := R(_('(cà phê giúp code chạy nhanh hơn)'), False, ClrMuted, nil);
+  if lbl.Left + lbl.Width > S(24) + tw - S(8) then
+  begin
+    Inc(y, S(22));
+    lbl.SetBounds(S(40) + S(24), y, lbl.Width, lbl.Height);
+  end;
+  Inc(y, S(22) + S(8));
+  box.SetBounds(S(24), y0, tw, y - y0);
+  bar.SetBounds(S(24), y0 + S(6), S(3), y - y0 - S(12));
+  Inc(y, S(10));
+  // hướng dẫn: tiêu đề riêng, mỗi mục một dòng
+  L(_('Hướng dẫn'), True, ClrInk, S(20));
   x := S(24);
+  Ico('book-open', 'D');
   R(_('Hướng dẫn sử dụng (F1)'), False, ClrPrimary, @GuideClick);
+  Inc(x, S(20));   // hai link cùng một dòng (tGKIT mục 7)
+  Ico('square-terminal', 'D');
+  R(_('Hướng dẫn dòng lệnh'), False, ClrPrimary, @CliGuideClick);
   Inc(y, S(24));
   Gap;
   L(_('Quyền riêng tư'), True, ClrInk, S(20));
   L(_(PrivacyNote), False, ClrText, S(20));
   L(_('Dữ liệu lưu tại: ') + DataDir + IfThen(IsPortable, _('  (portable – cạnh file exe)'), ''), False, ClrMuted, S(20));
+  x := S(24);
+  R(_('Chính sách quyền riêng tư'), False, ClrPrimary, @PolicyClick);
+  Sep;
+  R(_('Điều khoản sử dụng'), False, ClrPrimary, @TermsClick);
+  Inc(y, S(24));
   Gap;
   L(_('Bản quyền nội dung'), True, ClrInk, S(20));
   L(_(RightsNote), False, ClrWarn, S(20));
@@ -1199,6 +1454,30 @@ procedure TAboutForm.GuideClick(Sender: TObject);
 begin
   if Assigned(FOnGuide) then
     FOnGuide(Self);
+end;
+
+{ trang Liên hệ & Ủng hộ chung của tinsoftware – tài khoản soạn ở Quản trị › Giới thiệu, đổi không cần phát hành lại app }
+procedure TAboutForm.DonateClick(Sender: TObject);
+begin
+  OpenURL(IfThen(CurLang = 'en', 'https://tinsoftware.net/en/about#lien-he', 'https://tinsoftware.net/gioi-thieu#lien-he'));  {noi18n}
+end;
+
+{ hướng dẫn dòng lệnh: mục 7 của hướng dẫn sử dụng trên kho phát hành }
+procedure TAboutForm.CliGuideClick(Sender: TObject);
+begin
+  OpenURL(IfThen(CurLang = 'en', 'https://github.com/tinsoftware/tCamKit-releases/blob/main/docs/user-guide.md#7-command-line',   {noi18n}
+    'https://github.com/tinsoftware/tCamKit-releases/blob/main/docs/huong-dan-su-dung.md#7-d%C3%B2ng-l%E1%BB%87nh'));   {noi18n}
+end;
+
+{ chính sách & điều khoản: trang riêng dưới trang sản phẩm (song ngữ – bản tiếng Anh ở #en) }
+procedure TAboutForm.PolicyClick(Sender: TObject);
+begin
+  OpenURL(AppPageUrl + '/privacy' + IfThen(CurLang = 'en', '#en', ''));  {noi18n}
+end;
+
+procedure TAboutForm.TermsClick(Sender: TObject);
+begin
+  OpenURL(AppPageUrl + '/terms' + IfThen(CurLang = 'en', '#en', ''));  {noi18n}
 end;
 
 procedure TAboutForm.LinkClick(Sender: TObject);

@@ -21,18 +21,24 @@ uses
 type
   THealthForm = class;
 
+  { luồng nền KHÔNG giữ con trỏ tới hộp thoại: nhận bản sao dữ liệu lúc tạo, để kết quả trong chính nó – đóng hộp thoại
+    (hoặc Kiểm tra lại) chỉ bảo dừng rồi bỏ vào GGrave, không chờ curl / chụp ảnh xong }
   THealthWorker = class(TThread)
   private
-    FForm: THealthForm;
+    FCam: TCamera;
     FIdx: Integer;
+    FTaken: Boolean;
   protected
     procedure Execute; override;
+  public
+    Res: TDevHealth;
   end;
 
   { báo cáo bàn giao: chụp ảnh từng kênh ở nền rồi ghi HTML }
   TReportWorker = class(TThread)
   private
-    FForm: THealthForm;
+    FCams: TCameras;
+    FHs: TDevHealths;
     FDst: string;
   protected
     procedure Execute; override;
@@ -71,13 +77,37 @@ type
     procedure SetResult(I: Integer; const H: TDevHealth);
   end;
 
-procedure THealthWorker.Execute;
 var
-  h: TDevHealth;
+  GGrave: array of TThread;   // luồng đã bảo dừng, giải phóng khi tự kết thúc (ReapGrave)
+
+procedure ReapGrave;
+var
+  i, n: Integer;
 begin
-  h := DeviceHealth(FForm.FCams[FIdx]);
-  if not Terminated then
-    FForm.SetResult(FIdx, h);
+  n := 0;
+  for i := 0 to High(GGrave) do
+    if GGrave[i].Finished then
+      GGrave[i].Free
+    else
+    begin
+      GGrave[n] := GGrave[i];
+      Inc(n);
+    end;
+  SetLength(GGrave, n);
+end;
+
+procedure Bury(T: TThread);
+begin
+  if T = nil then
+    Exit;
+  T.Terminate;
+  SetLength(GGrave, Length(GGrave) + 1);
+  GGrave[High(GGrave)] := T;
+end;
+
+procedure THealthWorker.Execute;
+begin
+  Res := DeviceHealth(FCam);
 end;
 
 procedure TReportWorker.Execute;
@@ -89,18 +119,13 @@ var
   cams: TCameras;
   hs: TDevHealths;
 begin
-  cams := FForm.FCams;
-  FForm.FLock.Enter;
-  try
-    hs := Copy(FForm.FRes);
-  finally
-    FForm.FLock.Leave;
-  end;
+  cams := FCams;
+  hs := FHs;
   Total := 0;
   for i := 0 to High(cams) do
     Inc(Total, ChanCount(cams[i]));
   SetLength(snaps, Length(cams));
-  tmp := IncludeTrailingPathDelimiter(GetTempDir) + 'tcc-handover-' + IntToStr(GetProcessID) + PathDelim;   {noi18n}
+  tmp := IncludeTrailingPathDelimiter(GetTempDir) + 'tcc-handover-' + IntToStr(GetProcessID) + '-' + IntToStr(GetTickCount64) + PathDelim;   {noi18n}
   ForceDirectories(tmp);
   try
     for i := 0 to High(cams) do
@@ -275,19 +300,11 @@ var
   i: Integer;
 begin
   for i := 0 to High(FWorkers) do
-    if FWorkers[i] <> nil then
-    begin
-      FWorkers[i].Terminate;
-      FWorkers[i].WaitFor;
-      FreeAndNil(FWorkers[i]);
-    end;
+    Bury(FWorkers[i]);
   FWorkers := nil;
-  if FRep <> nil then
-  begin
-    FRep.Terminate;
-    FRep.WaitFor;
-    FreeAndNil(FRep);
-  end;
+  Bury(FRep);
+  FRep := nil;
+  ReapGrave;
 end;
 
 procedure THealthForm.SetResult(I: Integer; const H: TDevHealth);
@@ -332,7 +349,7 @@ begin
   while (running < 4) and (FNext <= High(FCams)) do
   begin
     FWorkers[FNext] := THealthWorker.Create(True);
-    FWorkers[FNext].FForm := Self;
+    FWorkers[FNext].FCam := FCams[FNext];
     FWorkers[FNext].FIdx := FNext;
     FWorkers[FNext].Start;
     Inc(FNext);
@@ -383,6 +400,14 @@ var
   i, n, bad: Integer;
   d: Boolean;
 begin
+  // nhận kết quả từ luồng đã xong
+  for i := 0 to High(FWorkers) do
+    if (FWorkers[i] <> nil) and FWorkers[i].Finished and not FWorkers[i].FTaken then
+    begin
+      FWorkers[i].FTaken := True;
+      SetResult(FWorkers[i].FIdx, FWorkers[i].Res);
+    end;
+  ReapGrave;
   n := 0;
   bad := 0;
   for i := 0 to High(FDone) do
@@ -490,7 +515,13 @@ begin
     if not sd.Execute then
       Exit;
     FRep := TReportWorker.Create(True);
-    FRep.FForm := Self;
+    FRep.FCams := Copy(FCams);
+    FLock.Enter;
+    try
+      FRep.FHs := Copy(FRes);
+    finally
+      FLock.Leave;
+    end;
     FRep.FDst := sd.FileName;
     FBtnRep.Enabled := False;
     FRep.Start;

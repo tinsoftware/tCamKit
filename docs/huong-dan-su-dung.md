@@ -64,6 +64,18 @@ trên thiết bị** (trang quản trị / app của hãng) – tCamKit chỉ ng
 nút **Sự kiện** (chuông) chuyển màu cam, dòng trạng thái ghi sự kiện mới nhất. Bấm **Sự kiện** để xem danh sách (lọc theo loại, tình trạng
 nghe từng thiết bị – sai mật khẩu / không hỗ trợ), bấm đúp để xem kênh. Cảnh báo được ghi nhật ký (`camera-events.jsonl` trong thư mục dữ liệu)
 và hiện thành **vạch đỏ** trên thanh thời gian tRec. Tắt ở Cài đặt › Chung › Xem trực tiếp.
+Từ 0.8, hộp thoại Sự kiện **lọc theo khoảng ngày** (hôm nay, hôm qua, 7 / 30 ngày) **và thiết bị**, **Xem lại bản ghi** mở tRec đúng kênh và
+đúng giờ của sự kiện, **Xuất CSV** (mở bằng Excel) các dòng đang hiện.
+
+**Tự ghi khi camera báo (từ 0.8):** Cài đặt › Chung › **Ghi hình** › *Tự ghi khi camera báo*: **Phát hiện người / xe** hoặc **Mọi phát hiện** –
+kênh có cảnh báo tự ghi luồng chính 1 – 10 phút (báo tiếp thì gia hạn), tự dừng khi hết; kênh đang ghi tay giữ nguyên. Cùng chỗ:
+**Tự xoá bản ghi cũ hơn** 7 – 90 ngày (chạy nền mỗi 30 phút; đoạn đã khoá trong tRec không bị xoá), ổ ghi còn dưới 5% thì app báo.
+**Đóng cửa sổ khi đang ghi** → thu xuống **khay hệ thống**, vẫn ghi (menu biểu tượng khay: Mở tCamKit · Thoát hẳn).
+**Khởi động cùng máy tính**: app mở ẩn, tự **ghi tiếp các kênh đang ghi lúc đóng lần trước**.
+
+**Bố cục đã lưu & phóng to số (từ 0.8):** nút **Lưới** › *Lưu bố cục hiện tại…* lưu thiết bị / địa điểm đang xem + số ô + tự xoay trang thành
+một mục để mở lại bằng một cú bấm (*Xoá bố cục* để bỏ); app **nhớ bố cục lần trước** khi mở lại. **Lăn chuột trên một ô** để phóng to số
+(tới ×8, quanh con trỏ), **kéo** để dời, lăn ngược về ×1 – nhìn rõ biển số, khuôn mặt trên luồng chính.
 
 **Sức khoẻ thiết bị & báo cáo bàn giao (từ 0.7):** nút **Sức khoẻ** (hoặc chuột phải thiết bị › *Kiểm tra sức khoẻ…*) đọc qua API của hãng
 (Hikvision ISAPI, Dahua CGI) hoặc ONVIF: **ổ cứng** của đầu ghi (dung lượng, còn trống, lỗi / chưa định dạng), **giờ thiết bị** lệch bao nhiêu
@@ -119,6 +131,7 @@ có sẵn đường dẫn: **Tự nhập đường dẫn**.
 - **Sao lưu có mật khẩu** (Xuất danh sách › *.tccbak*): mang danh sách (kèm mật khẩu camera) sang máy khác – tệp mã hóa ChaCha20-Poly1305 bằng
   mật khẩu bạn đặt; máy mới: Nhập danh sách › chọn tệp › nhập mật khẩu. Quên mật khẩu sao lưu thì không mở được.
 - **Ghi hình chống mất điện**: tệp MP4 phân mảnh – mất điện / tắt máy đột ngột chỉ mất vài giây cuối, tệp vẫn xem được.
+- **Ghi hình tự nối lại**: rớt mạng / camera khởi động lại → ô hiện **REC** màu cam (chấm rỗng), app tự ghi tiếp sau 5 – 60 giây sang tệp mới và báo ở dòng trạng thái.
 
 **Tổng quan (từ 0.3):** nút **Tổng quan** – số địa điểm, thiết bị, kênh; **thiết bị trực tuyến** (app thử mở kết nối tới từng thiết bị,
 lần lượt địa chỉ chính rồi dự phòng – không đăng nhập); số kênh đang ghi; dung lượng trống của ổ ghi; lỗi gần đây của các ô đang xem.
@@ -173,6 +186,9 @@ tScan **chỉ đọc**: không thử mật khẩu, không đổi cấu hình thi
 - **Cắt đoạn**: nhập thời điểm bắt đầu và độ dài (phút:giây) → tệp MP4 mới bên cạnh (chép nguyên hình, không nén lại – rất nhanh).
 - **Mở video khác…** / kéo thả: mở video xuất từ đầu ghi (`.mp4`, `.dav`, `.264`, `.h265`…).
 - **Mở thư mục**, **Xóa** (hỏi lại), **Làm mới** (F5).
+- **Khoá / mở khoá** (từ 0.8): giữ một đoạn làm bằng chứng – không bị tự xoá khi dọn bản ghi cũ (app và Gateway), xoá tay phải xác nhận thêm;
+  danh sách ghi *[đã khoá]* (tệp đánh dấu `<tên>.lock` cạnh tệp).
+- Tải đoạn ghi từ đầu ghi (tLive) dài: dòng trạng thái hiện % – **bấm dòng trạng thái để dừng**.
 
 ## 6. tTool – Công cụ camera
 
@@ -243,6 +259,9 @@ tRec (thanh thời gian) đọc được bản ghi của Gateway.
    Gateway tự **kiểm tra sức khoẻ** các thiết bị 2 phút sau khi chạy rồi mỗi 6 giờ – có vấn đề mới (ổ cứng lỗi, giờ lệch, kênh mất kết nối)
    thì ghi nhật ký và báo Telegram.
 2. Giữ bao lâu: `tCamKit-cli --gateway set --keep-days 30 --max-use 90` (quá 30 ngày, hoặc ổ dùng quá 90% thì xoá đoạn cũ nhất trước).
+   **Ghi trước sự kiện (từ 0.8):** `--gateway set --pre 10` – kênh `--record motion` luôn giữ 10 giây gần nhất trong bộ đệm (`.pre`), có chuyển
+   động thì bản ghi **bắt đầu từ trước lúc sự kiện** (thấy người đi tới, không chỉ lúc đã ở giữa khung hình). Bản ghi chia đoạn 10 giây;
+   chụp ảnh và gửi Telegram chạy nền – ghi hình bắt đầu ngay, không chờ mạng.
 3. Web cho điện thoại: `tCamKit-cli --gateway web-pass` (mật khẩu ≥ 8 ký tự, chỉ lưu bản băm) → mở `http://<IP máy Gateway>:8787`.
    Xem từ xa: cài **Tailscale** (hoặc WireGuard) trên máy Gateway và điện thoại – **không mở cổng ra Internet**.
 4. Cảnh báo Telegram: tạo bot bằng @BotFather, lấy mã cuộc trò chuyện, rồi `tCamKit-cli --gateway telegram --chat <mã>` (nhập token –

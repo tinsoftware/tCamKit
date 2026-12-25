@@ -105,6 +105,8 @@ type
     LblStatus: TLabel;
     Promo: TTccPromo;
     FInbox: TTimer;   // hộp thư một cửa sổ (tcc_single)
+    FTray: TTrayIcon;
+    FQuitting: Boolean;
     UpdTimer: TTimer;
     UpdThread: TThread;
     UpdSilent: Boolean;
@@ -151,6 +153,11 @@ type
     procedure LayoutStatus(Sender: TObject);
     procedure AppException(Sender: TObject; E: Exception);
     procedure AddCamera(const C: TCamera);
+    procedure OpenRecAt(const Folder: string; T: TDateTime);
+    procedure TrayShow(Sender: TObject);
+    procedure TrayQuit(Sender: TObject);
+    procedure ToTray;
+    procedure ToTrayAsync(Data: PtrInt);
   public
     constructor Create(AOwner: TComponent); override;
   end;
@@ -1010,6 +1017,8 @@ begin
   // TCC_DLG=settings:N mở Cài đặt ở trang N (0 Chung · 1 Công cụ · 2 Ứng dụng liên kết · 3 Trợ lý AI · 4 Bản quyền)
   if StartsStr('settings:', GetEnvironmentVariable('TCC_DLG')) then   {noi18n}
     ShowSettings(Self, StrToIntDef(Copy(GetEnvironmentVariable('TCC_DLG'), 10, 2), 0), @CheckClick, @RelaunchApp);
+  if GetEnvironmentVariable('TCC_DLG') = 'about' then
+    AboutClick(nil);
   if GetEnvironmentVariable('TCC_DLG') = 'map' then
   begin
     OpenMode(mdLive, '');
@@ -1037,6 +1046,20 @@ begin
   SetLength(a, ArgCount);
   for i := 1 to ArgCount do
     a[i - 1] := Arg(i);
+  // khởi động cùng máy: mở tLive, ghi tiếp kênh đang ghi lần trước, xuống khay nếu có ghi
+  if (ArgCount >= 1) and (Arg(1) = '--minimized') then
+  begin
+    OpenMode(mdLive, '');
+    if ActiveView is TLiveView then
+    begin
+      TLiveView(ActiveView).ResumeRecordings;
+      if (TLiveView(ActiveView).RecordingCount > 0) and CfgTray then
+        Application.QueueAsyncCall(@ToTrayAsync, 0)   // sau khi LCL hiện xong cửa sổ (Hide trong OnShow bị gtk2 bỏ qua)
+      else
+        WindowState := wsMinimized;
+    end;
+    a := nil;
+  end;
   HandleArgs(a);
   // một cửa sổ: lần mở sau gửi tham số qua hộp thư (tcc_single) – hỏi mỗi 0,4 giây
   FInbox := TTimer.Create(Self);
@@ -1137,6 +1160,78 @@ begin
 end;
 
 { tScan / tTool › Thêm vào lưới xem → sang tLive, hộp thoại camera điền sẵn }
+procedure TMainForm.ToTray;
+var
+  m: TPopupMenu;
+  mi: TMenuItem;
+begin
+  if FTray = nil then
+  begin
+    FTray := TTrayIcon.Create(Self);
+    FTray.Icon.Assign(Application.Icon);
+    FTray.Hint := AppName;
+    m := TPopupMenu.Create(Self);
+    mi := TMenuItem.Create(m);
+    mi.Caption := _('Mở tCamKit');
+    mi.OnClick := @TrayShow;
+    m.Items.Add(mi);
+    mi := TMenuItem.Create(m);
+    mi.Caption := _('Thoát hẳn (dừng ghi)');
+    mi.OnClick := @TrayQuit;
+    m.Items.Add(mi);
+    FTray.PopUpMenu := m;
+    FTray.OnClick := @TrayShow;
+    FTray.OnDblClick := @TrayShow;
+  end;
+  FTray.Visible := True;
+  {$IFDEF WINDOWS}
+  Hide;
+  {$ELSE}
+  // Linux: GNOME gốc có thể không có khay hệ thống – thu nhỏ (vẫn mở lại được từ thanh tác vụ / Activities) thay vì ẩn hẳn
+  WindowState := wsMinimized;
+  {$ENDIF}
+  if Views[mdLive] is TLiveView then
+    FTray.BalloonHint := Format(_('tCamKit vẫn đang ghi %d kênh. Bấm biểu tượng này để mở lại.'), [TLiveView(Views[mdLive]).RecordingCount]);
+  FTray.BalloonTitle := AppName;
+  try
+    FTray.ShowBalloonHint;
+  except
+  end;
+end;
+
+procedure TMainForm.TrayShow(Sender: TObject);
+begin
+  Show;
+  WindowState := wsNormal;
+  BringToFront;
+  if FTray <> nil then
+    FTray.Visible := False;
+end;
+
+procedure TMainForm.TrayQuit(Sender: TObject);
+begin
+  FQuitting := True;
+  if FTray <> nil then
+    FTray.Visible := False;
+  // hiện lại trước khi đóng: nếu người dùng từ chối (đang có việc chạy) cửa sổ không bị ẩn mất mà không còn biểu tượng khay
+  TrayShow(nil);
+  Close;
+  if not Application.Terminated then
+    FQuitting := False;
+end;
+
+procedure TMainForm.ToTrayAsync(Data: PtrInt);
+begin
+  ToTray;
+end;
+
+procedure TMainForm.OpenRecAt(const Folder: string; T: TDateTime);
+begin
+  OpenMode(mdRec, '');
+  if ActiveView is TRecView then
+    TRecView(ActiveView).GotoTime(Folder, T);
+end;
+
 procedure TMainForm.AddCamera(const C: TCamera);
 begin
   OpenMode(mdLive, '');
@@ -1661,7 +1756,19 @@ begin
 end;
 
 procedure TMainForm.FormCloseQuery(Sender: TObject; var CanClose: Boolean);
+var
+  lv: TLiveView;
 begin
+  // đang ghi hình + bật "thu xuống khay": ẩn cửa sổ, vẫn ghi (Thoát hẳn ở menu biểu tượng khay)
+  lv := nil;
+  if Views[mdLive] is TLiveView then
+    lv := TLiveView(Views[mdLive]);
+  if not FQuitting and CfgTray and (lv <> nil) and (lv.RecordingCount > 0) then
+  begin
+    CanClose := False;
+    ToTray;
+    Exit;
+  end;
   CanClose := (ActiveView = nil) or ActiveView.CanLeave;
   if CanClose then
   begin
