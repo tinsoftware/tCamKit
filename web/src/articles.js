@@ -1654,6 +1654,1156 @@ export const ARTICLES = [
       ],
     },
   },
+  {
+    id: 'offline', topic: 'xem-camera', icon: 'circle-help', date: '2026-12-25', tools: ['tao-link-rtsp'], related: ['lag', 'find-ip', 'static-ip'],
+    vi: {
+      slug: 'camera-mat-ket-noi-offline-nguyen-nhan', name: 'Camera báo mất kết nối, offline: nguyên nhân và cách kiểm tra',
+      title: 'Camera báo mất kết nối, không có hình, offline: 10 nguyên nhân thường gặp và cách kiểm tra từng bước | tCamKit',
+      desc: 'Camera đang xem bỗng báo mất kết nối, đầu ghi báo Video Loss? Cách khoanh vùng nguyên nhân: nguồn, dây mạng, IP đổi, sai mật khẩu, RTSP tắt, mạng quá tải – kiểm tra theo thứ tự từ dễ đến khó.',
+      h1: 'Camera báo mất kết nối, offline: nguyên nhân và cách kiểm tra',
+      lead: 'Một camera không lên hình có thể do chục lý do, từ cái nguồn lỏng tới địa chỉ IP bị đổi. Kiểm tra theo thứ tự từ ngoài vào trong sẽ nhanh hơn nhiều so với đoán mò.',
+      secs: [
+        { h: 'Kiểm tra theo thứ tự', ol: [
+          'Nguồn: đèn camera / switch PoE có sáng không; camera có kêu tạch khi chuyển hồng ngoại ban đêm không.',
+          'Dây mạng: đầu bấm lỏng, dây bị chuột cắn, cắm sang cổng switch khác thử.',
+          'Địa chỉ IP: router cấp IP mới sau khi mất điện – camera chuyển sang IP khác.',
+          'Mật khẩu: ai đó vừa đổi mật khẩu, hoặc camera khoá tài khoản sau nhiều lần đăng nhập sai.',
+          'RTSP / ONVIF bị tắt sau khi cập nhật firmware hoặc đặt lại cấu hình.',
+          'Mạng quá tải: nhiều camera luồng chính qua wifi / dây mạng yếu.'] },
+        { h: 'Đọc thông báo lỗi', ul: [
+          '"Không kết nối được" – camera tắt, sai IP hoặc khác mạng (kiểm tra nguồn, dây, IP).',
+          '"Sai tài khoản hoặc mật khẩu" – nhập lại; đợi vài phút nếu camera đang khoá tài khoản.',
+          '"Từ chối kết nối" – cổng RTSP sai hoặc RTSP đang tắt trên camera.',
+          '"Sai đường dẫn luồng" – kênh / luồng không tồn tại (sai số kênh, sai mẫu đường dẫn của hãng).'] },
+        { h: 'Phòng tránh', ul: [
+          'Đặt IP tĩnh hoặc giữ IP trên router cho mọi camera, đầu ghi.',
+          'Dùng nguồn / switch PoE có lưu điện cho hệ thống quan trọng.',
+          'Kiểm tra định kỳ để phát hiện kênh mất kết nối trước khi cần xem lại.'] },
+      ],
+      app: 'tCamKit hiện lỗi dễ hiểu ngay trên ô (không kết nối được, sai mật khẩu, từ chối kết nối, sai đường dẫn) và tự kết nối lại; sai mật khẩu thì thử lại thưa để không khoá tài khoản. Tổng quan cho biết thiết bị nào không kết nối được (chỉ kiểm tra cổng, không đăng nhập). Sức khoẻ thiết bị liệt kê kênh đầu ghi mất kết nối; tScan dò lại camera để biết IP mới.',
+      faq: [
+        ['Đầu ghi vẫn có hình mà phần mềm báo mất kết nối?', 'Thường do sai mật khẩu / tài khoản không có quyền xem, sai cổng RTSP, hoặc máy tính khác mạng với đầu ghi.'],
+        ['Camera mất kết nối mỗi đêm?', 'Hay gặp khi bật hồng ngoại làm nguồn yếu bị sụt áp, hoặc nguồn PoE không đủ công suất. Thay nguồn / switch PoE mạnh hơn.'],
+      ],
+    },
+    en: {
+      slug: 'camera-offline-no-video-causes', name: 'Camera offline or disconnected: causes and how to check',
+      title: 'Camera disconnected, no video, offline: 10 common causes and a step-by-step check | tCamKit',
+      desc: 'A camera suddenly shows “disconnected” or the NVR reports video loss? Narrow it down: power, cable, changed IP, wrong password, RTSP disabled, overloaded network – checked from easiest to hardest.',
+      h1: 'Camera offline or disconnected: causes and how to check',
+      lead: 'A camera with no video can have a dozen causes, from a loose power plug to a changed IP address. Checking from the outside in is far faster than guessing.',
+      secs: [
+        { h: 'Check in this order', ol: [
+          'Power: are the camera / PoE switch lights on; does the camera click when switching to night mode?',
+          'Cable: loose connectors, chewed cable, try another switch port.',
+          'IP address: the router handed out a new IP after a power cut.',
+          'Password: someone changed it, or the camera locked the account after failed logins.',
+          'RTSP / ONVIF disabled after a firmware update or factory reset.',
+          'Network overload: many main streams over Wi-Fi or a weak link.'] },
+        { h: 'Reading the error', ul: [
+          '“Cannot connect” – camera off, wrong IP or different network (check power, cable, IP).',
+          '“Wrong username or password” – re-enter it; wait a few minutes if the camera locked the account.',
+          '“Connection refused” – wrong RTSP port or RTSP disabled on the camera.',
+          '“Wrong stream path” – the channel / stream doesn’t exist (wrong channel number or brand URL pattern).'] },
+        { h: 'Prevention', ul: [
+          'Give every camera and NVR a static IP or a DHCP reservation on the router.',
+          'Use a UPS-backed power supply / PoE switch for important systems.',
+          'Check regularly so offline channels are found before you need footage.'] },
+      ],
+      app: 'tCamKit shows a plain-language error right on the tile (cannot connect, wrong password, connection refused, wrong stream path) and reconnects automatically; wrong passwords are retried slowly so the account isn’t locked. Overview shows which devices are unreachable (port check only, no login). Device health lists offline NVR channels; tScan rediscovers cameras to find a new IP.',
+      faq: [
+        ['The NVR shows video but the software says disconnected?', 'Usually a wrong password / an account without view rights, a wrong RTSP port, or the PC being on a different network from the NVR.'],
+        ['The camera drops every night?', 'Common when infrared switches on and a weak power supply sags, or the PoE budget is too small. Use a stronger power supply / PoE switch.'],
+      ],
+    },
+  },
+  {
+    id: 'static-ip', topic: 'ket-noi', icon: 'network', date: '2026-12-25', tools: [], related: ['find-ip', 'offline', 'tailscale'],
+    vi: {
+      slug: 'dat-ip-tinh-cho-camera', name: 'Đặt IP tĩnh cho camera, đầu ghi để không mất kết nối',
+      title: 'Đặt IP tĩnh cho camera, đầu ghi (hoặc giữ IP trên router) để không mất kết nối sau khi mất điện | tCamKit',
+      desc: 'Camera dùng IP động (DHCP) dễ đổi địa chỉ sau khi router khởi động lại, làm đầu ghi và phần mềm mất kết nối. Hai cách giữ địa chỉ cố định: đặt IP tĩnh trên camera hoặc giữ IP trên router.',
+      h1: 'Đặt IP tĩnh cho camera, đầu ghi',
+      lead: 'Sáng ra cả hệ thống camera mất hình sau một đêm cúp điện – rất hay do router cấp lại địa chỉ IP khác cho camera. Cố định địa chỉ là việc nên làm ngay khi lắp.',
+      secs: [
+        { h: 'Vì sao IP bị đổi?', ul: [
+          'Mặc định camera nhận IP tự động (DHCP) từ router.',
+          'Router khởi động lại hoặc hết hạn cấp phát có thể đưa camera địa chỉ khác.',
+          'Đầu ghi / phần mềm vẫn gọi địa chỉ cũ nên báo mất kết nối.'] },
+        { h: 'Cách 1: giữ IP trên router (khuyên dùng)', ol: [
+          'Vào trang quản trị router › DHCP › Danh sách thiết bị.',
+          'Tìm camera theo địa chỉ MAC (in trên nhãn camera hoặc hiện trong công cụ dò).',
+          'Chọn "Giữ địa chỉ" / Address Reservation / Static Lease.',
+          'Khởi động lại camera để nhận đúng địa chỉ.'] },
+        { h: 'Cách 2: đặt IP tĩnh trên camera', ol: [
+          'Trang quản trị camera › Mạng › TCP/IP › bỏ DHCP.',
+          'Chọn địa chỉ cùng dải với router nhưng ngoài vùng router tự cấp (VD router cấp .100–.200 thì dùng .20–.99).',
+          'Nhập Subnet mask (thường 255.255.255.0), Gateway (IP router), DNS (IP router hoặc 8.8.8.8).',
+          'Ghi lại danh sách IP từng camera để bảo trì về sau.'] },
+      ],
+      app: 'tScan trong tCamKit dò camera trên mọi card mạng và hiện IP, MAC, số sê-ri – tiện để giữ IP trên router. Mỗi thiết bị trong tCamKit có thêm ô Địa chỉ dự phòng (DDNS, IP VPN): địa chỉ chính không kết nối được thì app tự thử địa chỉ khác.',
+      faq: [
+        ['Đặt trùng IP với thiết bị khác thì sao?', 'Hai thiết bị cùng IP sẽ chập chờn cả hai. Luôn chọn địa chỉ ngoài vùng router tự cấp và kiểm tra chưa có thiết bị nào dùng.'],
+        ['Camera nối vào đầu ghi PoE có cần đặt IP không?', 'Đầu ghi PoE thường tự cấp và quản lý IP cho camera ở mạng riêng của nó – không cần đặt tay.'],
+      ],
+    },
+    en: {
+      slug: 'set-static-ip-for-cameras', name: 'Give cameras and NVRs a static IP so they stay connected',
+      title: 'Set a static IP for cameras and NVRs (or reserve it on the router) so they stay connected after power cuts | tCamKit',
+      desc: 'Cameras on dynamic IP (DHCP) can change address after a router restart, so the NVR and software lose them. Two ways to fix the address: a static IP on the camera or a reservation on the router.',
+      h1: 'Give cameras and NVRs a static IP',
+      lead: 'The whole system shows no video after a night-time power cut – very often because the router handed cameras different IP addresses. Fixing addresses is worth doing right at installation.',
+      secs: [
+        { h: 'Why the IP changes', ul: [
+          'By default cameras get an automatic IP (DHCP) from the router.',
+          'A router restart or lease expiry can give the camera another address.',
+          'The NVR / software still calls the old address and reports disconnected.'] },
+        { h: 'Option 1: reserve the IP on the router (recommended)', ol: [
+          'Router web page › DHCP › client list.',
+          'Find the camera by MAC address (on its label or shown by a discovery tool).',
+          'Choose Address Reservation / Static Lease.',
+          'Restart the camera so it takes the reserved address.'] },
+        { h: 'Option 2: static IP on the camera', ol: [
+          'Camera web page › Network › TCP/IP › turn DHCP off.',
+          'Pick an address in the router’s range but outside its DHCP pool (e.g. pool .100–.200, use .20–.99).',
+          'Enter the subnet mask (usually 255.255.255.0), gateway (router IP), DNS (router IP or 8.8.8.8).',
+          'Keep a list of each camera’s IP for maintenance.'] },
+      ],
+      app: 'tCamKit’s tScan discovers cameras on every network adapter and shows IP, MAC and serial – handy for router reservations. Each device in tCamKit also has a Backup addresses field (DDNS, VPN IP): if the main address fails, the app tries the others automatically.',
+      faq: [
+        ['What if the IP clashes with another device?', 'Two devices on one IP both become unreliable. Always pick an address outside the DHCP pool and check nothing else uses it.'],
+        ['Do cameras on a PoE NVR need a static IP?', 'A PoE NVR usually assigns and manages camera IPs on its own internal network – no manual setup needed.'],
+      ],
+    },
+  },
+  {
+    id: 'poe', topic: 'ket-noi', icon: 'link', date: '2026-12-25', tools: [], related: ['offline', 'nvr-dvr', 'static-ip'],
+    vi: {
+      slug: 'poe-la-gi-cap-nguon-camera', name: 'PoE là gì? Cấp nguồn camera qua dây mạng',
+      title: 'PoE là gì? Cấp nguồn camera IP qua dây mạng, chọn switch PoE, đầu ghi PoE, khoảng cách tối đa | tCamKit',
+      desc: 'PoE cho phép một sợi dây mạng vừa truyền hình vừa cấp nguồn cho camera. Chuẩn 802.3af / at, công suất cần cho camera có hồng ngoại / PTZ, khoảng cách 100 m và lỗi hay gặp.',
+      h1: 'PoE là gì? Cấp nguồn camera qua dây mạng',
+      lead: 'Không phải kéo thêm dây điện tới từng camera: với PoE (Power over Ethernet), một sợi dây mạng làm cả hai việc. Đây là cách lắp camera IP gọn và bền nhất hiện nay.',
+      secs: [
+        { h: 'Các chuẩn PoE', ul: [
+          '802.3af (PoE): tối đa ~15 W mỗi cổng – đủ cho đa số camera cố định.',
+          '802.3at (PoE+): tối đa ~30 W – camera có hồng ngoại mạnh, có sưởi, PTZ nhỏ.',
+          '802.3bt (PoE++): 60–90 W – camera PTZ lớn, đèn chiếu sáng.',
+          'Tránh "PoE thụ động" 12 V / 24 V không chuẩn nếu không chắc camera hỗ trợ.'] },
+        { h: 'Chọn switch / đầu ghi PoE', ul: [
+          'Cộng công suất mọi camera, cộng thêm 20–30 % dự phòng – tổng phải nhỏ hơn "PoE budget" của switch.',
+          'Đầu ghi có cổng PoE: cắm thẳng camera, gọn, tự cấp IP.',
+          'Switch PoE + đầu ghi thường: linh hoạt khi camera ở xa đầu ghi.'] },
+        { h: 'Khoảng cách và dây', ul: [
+          'Tối đa 100 m mỗi đoạn với dây Cat5e / Cat6 lõi đồng.',
+          'Dây lõi nhôm / đồng pha nhôm giá rẻ làm sụt áp – camera chập chờn ban đêm.',
+          'Xa hơn 100 m: dùng switch PoE trung gian, bộ kéo dài PoE hoặc cáp quang.'] },
+      ],
+      app: 'tCamKit không điều khiển nguồn PoE, nhưng giúp phát hiện hậu quả: Tổng quan cho biết thiết bị nào mất kết nối, Sức khoẻ đầu ghi liệt kê kênh mất kết nối, cảnh báo "mất tín hiệu" từ đầu ghi được ghi nhật ký – thường là dấu hiệu nguồn PoE không đủ hoặc dây kém.',
+      faq: [
+        ['Camera chỉ mất hình vào ban đêm?', 'Hồng ngoại bật làm camera tốn điện hơn; switch PoE thiếu công suất hoặc dây kém sẽ làm camera khởi động lại. Kiểm tra PoE budget và chất lượng dây.'],
+        ['Camera không hỗ trợ PoE có dùng được switch PoE không?', 'Switch PoE chuẩn chỉ cấp điện khi thiết bị yêu cầu – camera không hỗ trợ vẫn dùng như cổng mạng thường. Cần nguồn riêng hoặc bộ tách PoE.'],
+      ],
+    },
+    en: {
+      slug: 'what-is-poe-power-cameras', name: 'What is PoE? Powering cameras over the network cable',
+      title: 'What is PoE? Powering IP cameras over Ethernet, choosing a PoE switch or NVR, maximum distance | tCamKit',
+      desc: 'PoE lets one network cable carry both video and power to a camera. The 802.3af / at standards, power needed for infrared / PTZ cameras, the 100 m limit and common problems.',
+      h1: 'What is PoE? Powering cameras over the network cable',
+      lead: 'No separate power run to each camera: with PoE (Power over Ethernet) one network cable does both jobs. It is the neatest and most reliable way to install IP cameras today.',
+      secs: [
+        { h: 'PoE standards', ul: [
+          '802.3af (PoE): up to ~15 W per port – enough for most fixed cameras.',
+          '802.3at (PoE+): up to ~30 W – strong infrared, heaters, small PTZ.',
+          '802.3bt (PoE++): 60–90 W – large PTZ cameras, floodlights.',
+          'Avoid non-standard “passive PoE” 12 V / 24 V unless the camera supports it.'] },
+        { h: 'Choosing a PoE switch / NVR', ul: [
+          'Add up every camera’s power plus 20–30 % headroom – it must stay below the switch’s PoE budget.',
+          'An NVR with PoE ports: plug cameras straight in, tidy, IPs assigned automatically.',
+          'PoE switch + regular NVR: flexible when cameras are far from the NVR.'] },
+        { h: 'Distance and cable', ul: [
+          'Up to 100 m per run with solid-copper Cat5e / Cat6.',
+          'Cheap copper-clad aluminium cable drops voltage – cameras flicker at night.',
+          'Beyond 100 m: an intermediate PoE switch, a PoE extender or fibre.'] },
+      ],
+      app: 'tCamKit doesn’t control PoE power, but helps spot the symptoms: Overview shows unreachable devices, NVR health lists offline channels, and “video loss” alerts from the NVR are logged – typical signs of an insufficient PoE budget or poor cable.',
+      faq: [
+        ['The camera only drops at night?', 'Infrared raises power draw; a PoE switch short on budget or poor cable makes the camera reboot. Check the PoE budget and cable quality.'],
+        ['Can a non-PoE camera use a PoE switch?', 'A standard PoE switch only supplies power when the device asks for it – a non-PoE camera works like on a normal port and needs its own supply or a PoE splitter.'],
+      ],
+    },
+  },
+  {
+    id: 'night-vision', topic: 'xem-camera', icon: 'moon', date: '2026-12-25', tools: [], related: ['placement', 'resolution', 'offline'],
+    vi: {
+      slug: 'camera-ban-dem-bi-mo-nhieu', name: 'Camera ban đêm bị mờ, nhiễu, trắng xoá: cách khắc phục',
+      title: 'Camera ban đêm bị mờ, nhiễu hạt, loá trắng, không có màu: hồng ngoại, Full Color, ColorVu – cách khắc phục | tCamKit',
+      desc: 'Ban ngày rõ mà ban đêm mờ, nhiễu hạt, loá trắng một góc? Nguyên nhân thường gặp: hồng ngoại dội vào kính / tường, mạng nhện, đèn chói, bitrate thấp – và khi nào nên chọn camera có màu ban đêm.',
+      h1: 'Camera ban đêm bị mờ, nhiễu, trắng xoá',
+      lead: 'Phần lớn sự cố cần xem lại lại xảy ra vào ban đêm – đúng lúc hình camera kém nhất. Vài chỉnh sửa nhỏ về vị trí và cài đặt cải thiện rất nhiều.',
+      secs: [
+        { h: 'Nguyên nhân thường gặp', ul: [
+          'Hồng ngoại dội ngược: camera lắp sát tường, mái hiên, hoặc nhìn qua kính cửa sổ – hình loá trắng.',
+          'Mạng nhện, côn trùng bám gần ống kính phản chiếu hồng ngoại thành đốm sáng, còn gây báo chuyển động nhầm.',
+          'Đèn chói chiếu thẳng vào camera làm vùng tối đen kịt.',
+          'Bitrate quá thấp: ban đêm hình nhiễu hạt cần nhiều bitrate hơn ban ngày.'] },
+        { h: 'Khắc phục', ul: [
+          'Dời camera ra xa tường / mái, không đặt sau kính; lau ống kính định kỳ.',
+          'Bật WDR / BLC khi có đèn chói; chỉnh độ nhạy chuyển ngày / đêm.',
+          'Tăng bitrate tối đa (VBR) để ban đêm bớt vỡ hình.',
+          'Thêm đèn chiếu sáng nhẹ ở khu vực cần nhìn màu (cổng, sân).'] },
+        { h: 'Có nên dùng camera màu ban đêm?', ul: [
+          'Camera Full Color / ColorVu dùng cảm biến nhạy sáng + đèn trắng nhẹ để có màu ban đêm – nhận dạng quần áo, xe dễ hơn.',
+          'Đèn trắng có thể làm phiền hàng xóm; nhiều mẫu cho chế độ thông minh chỉ bật đèn khi có người.',
+          'Nơi hoàn toàn tối và kín đáo vẫn nên dùng hồng ngoại.'] },
+      ],
+      app: 'Khi xem lại đoạn ban đêm trong tRec của tCamKit, dùng S để xem từng khung hình và phóng to một ô (luồng chính) để thấy rõ chi tiết; thông tin luồng trên ô cho biết độ phân giải, FPS đang nhận. Mạng nhện gây báo chuyển động nhầm? Dùng cảnh báo người / xe của camera AI thay cho chuyển động thường.',
+      faq: [
+        ['Ban đêm hình chuyển sang đen trắng là lỗi?', 'Không – camera hồng ngoại chuyển đen trắng để nhìn trong bóng tối. Muốn có màu cần camera Full Color / ColorVu hoặc đủ ánh sáng.'],
+        ['Hồng ngoại chiếu được bao xa?', 'Ghi trên thông số (VD 30 m, 50 m) là điều kiện lý tưởng; thực tế để nhận diện người nên tính khoảng một nửa.'],
+      ],
+    },
+    en: {
+      slug: 'night-camera-blurry-noisy-fix', name: 'Blurry, noisy or washed-out night video: fixes',
+      title: 'Camera night video blurry, grainy, washed out, no colour: infrared, Full Color, ColorVu – how to fix | tCamKit',
+      desc: 'Sharp by day but blurry, grainy or washed out at night? Usual causes: infrared bouncing off glass / walls, cobwebs, glare, low bitrate – and when a colour-at-night camera is worth it.',
+      h1: 'Blurry, noisy or washed-out night video',
+      lead: 'Most incidents you need to review happen at night – exactly when camera video is worst. A few small changes to placement and settings help a lot.',
+      secs: [
+        { h: 'Common causes', ul: [
+          'Infrared bounce-back: camera close to a wall or eave, or looking through a window – washed-out image.',
+          'Cobwebs and insects near the lens reflect infrared as bright blobs and trigger false motion.',
+          'Bright lights pointed at the camera make dark areas black.',
+          'Bitrate too low: grainy night images need more bitrate than daytime.'] },
+        { h: 'Fixes', ul: [
+          'Move the camera away from walls / eaves, never behind glass; clean the lens regularly.',
+          'Enable WDR / BLC against glare; adjust day / night switch sensitivity.',
+          'Raise the maximum bitrate (VBR) so night video breaks up less.',
+          'Add gentle lighting where you need colour (gate, yard).'] },
+        { h: 'Is a colour-at-night camera worth it?', ul: [
+          'Full Color / ColorVu cameras use a light-sensitive sensor plus a soft white light for colour at night – clothes and vehicles are easier to identify.',
+          'White light can bother neighbours; many models only switch it on when a person appears.',
+          'Completely dark, discreet spots are still best with infrared.'] },
+      ],
+      app: 'When reviewing night footage in tCamKit’s tRec, press S to step frame by frame and enlarge a tile (main stream) for detail; the stream info on each tile shows the resolution and FPS received. Cobwebs causing false motion alerts? Use the AI camera’s person / vehicle alerts instead of plain motion.',
+      faq: [
+        ['Night video turns black and white – is that a fault?', 'No – infrared cameras switch to black and white to see in the dark. For colour you need a Full Color / ColorVu camera or enough light.'],
+        ['How far does infrared reach?', 'The spec (e.g. 30 m, 50 m) is ideal conditions; to recognise a person, count on about half.'],
+      ],
+    },
+  },
+  {
+    id: 'wifi-weak', topic: 'ket-noi', icon: 'loader-circle', date: '2026-12-25', tools: [], related: ['lag', 'p2p', 'offline'],
+    vi: {
+      slug: 'camera-wifi-hay-mat-ket-noi', name: 'Camera wifi hay mất kết nối, giật: cách khắc phục',
+      title: 'Camera wifi hay mất kết nối, giật lag: sóng yếu, băng 2.4 GHz, kênh nhiễu, bộ kích sóng – cách khắc phục | tCamKit',
+      desc: 'Camera wifi chập chờn, rớt mạng, hình giật? Kiểm tra cường độ sóng, kênh wifi bị nhiễu, băng 2.4 GHz, số camera trên một router, và khi nào nên chuyển sang dây mạng hoặc mesh.',
+      h1: 'Camera wifi hay mất kết nối, giật',
+      lead: 'Camera wifi lắp nhanh nhưng phụ thuộc hoàn toàn vào sóng. Phần lớn camera giá rẻ chỉ dùng băng 2.4 GHz – băng đông đúc nhất – nên rất dễ chập chờn khi xa router hoặc cách tường dày.',
+      secs: [
+        { h: 'Nguyên nhân', ul: [
+          'Sóng yếu: xa router, xuyên qua tường bê tông, cửa cuốn kim loại.',
+          'Kênh 2.4 GHz trùng với wifi hàng xóm, lò vi sóng, thiết bị Bluetooth.',
+          'Router phổ thông quá tải khi nhiều camera cùng đẩy luồng chính.',
+          'Mật khẩu / tên wifi đổi, router bật chế độ chỉ 5 GHz hoặc WPA3 mà camera không hỗ trợ.'] },
+        { h: 'Khắc phục', ul: [
+          'Đặt router / bộ phát mesh gần camera, đường truyền ít tường nhất.',
+          'Chọn kênh 1, 6 hoặc 11 ít nhiễu nhất; tách tên wifi 2.4 GHz riêng nếu router gộp băng.',
+          'Giảm bitrate, độ phân giải luồng chính; xem trên phần mềm bằng luồng phụ.',
+          'Camera quan trọng hoặc xa: kéo dây mạng (PoE) – ổn định hơn hẳn.'] },
+        { h: 'Bao nhiêu camera wifi là quá nhiều?', p: ['Router gia đình thường gánh tốt 4–6 camera 2MP; nhiều hơn nên dùng router / mesh tốt hơn hoặc tách camera sang mạng riêng. Camera ghi lên thẻ nhớ vẫn nên có dây nếu cần xem liên tục.'] },
+      ],
+      app: 'tCamKit xem camera wifi qua RTSP / ONVIF nếu camera hỗ trợ: lưới nhiều ô tự dùng luồng phụ cho nhẹ mạng, tự kết nối lại khi rớt (2 → 30 giây), ô hiện "đang thử lại" thay vì treo. Camera chỉ xem được bằng app P2P của hãng thì không xem được qua RTSP.',
+      faq: [
+        ['Có nên dùng bộ kích sóng (repeater)?', 'Được nhưng băng thông giảm một nửa. Hệ thống mesh hoặc kéo một sợi dây tới điểm phát gần camera ổn định hơn.'],
+        ['Camera wifi 5 GHz có tốt hơn?', 'Ít nhiễu và nhanh hơn nhưng xuyên tường kém. Dùng tốt khi camera gần router.'],
+      ],
+    },
+    en: {
+      slug: 'wifi-camera-keeps-disconnecting', name: 'Wi-Fi camera keeps disconnecting or lagging: fixes',
+      title: 'Wi-Fi camera keeps disconnecting or lagging: weak signal, 2.4 GHz band, interference, extenders – fixes | tCamKit',
+      desc: 'Wi-Fi camera unstable, dropping off, choppy? Check signal strength, crowded Wi-Fi channels, the 2.4 GHz band, how many cameras share one router, and when to switch to cable or mesh.',
+      h1: 'Wi-Fi camera keeps disconnecting or lagging',
+      lead: 'Wi-Fi cameras install quickly but depend entirely on signal. Most budget cameras only use 2.4 GHz – the most crowded band – so they flicker easily when far from the router or behind thick walls.',
+      secs: [
+        { h: 'Causes', ul: [
+          'Weak signal: far from the router, through concrete walls or metal shutters.',
+          '2.4 GHz channel shared with neighbours’ Wi-Fi, microwaves, Bluetooth devices.',
+          'A consumer router overloaded when several cameras push main streams.',
+          'Wi-Fi name / password changed, or the router switched to 5 GHz-only or WPA3 that the camera doesn’t support.'] },
+        { h: 'Fixes', ul: [
+          'Put the router / mesh node near the camera with as few walls as possible.',
+          'Pick the least crowded of channels 1, 6 or 11; give 2.4 GHz its own network name if the router merges bands.',
+          'Lower the main stream bitrate / resolution; view with the sub stream in software.',
+          'Important or distant cameras: run a cable (PoE) – far more stable.'] },
+        { h: 'How many Wi-Fi cameras is too many?', p: ['A home router usually handles 4–6 cameras at 2MP; beyond that use a better router / mesh or put cameras on their own network. Cameras recording to SD cards still deserve a cable if you watch them continuously.'] },
+      ],
+      app: 'tCamKit views Wi-Fi cameras over RTSP / ONVIF when the camera supports it: big grids use the sub stream to spare the network, it reconnects automatically after drops (2 → 30 seconds), and the tile shows “retrying” instead of freezing. Cameras that only work with the vendor’s P2P app can’t be viewed over RTSP.',
+      faq: [
+        ['Should I use a Wi-Fi extender?', 'You can, but bandwidth halves. A mesh system or one cable run to an access point near the camera is more stable.'],
+        ['Are 5 GHz Wi-Fi cameras better?', 'Less interference and faster, but worse through walls. Good when the camera is close to the router.'],
+      ],
+    },
+  },
+  {
+    id: 'nvr-dvr', topic: 'ghi-hinh', icon: 'hard-drive', date: '2026-12-25', tools: ['tinh-o-cung-camera'], related: ['hdd-choice', 'poe', 'nvr-channels'],
+    vi: {
+      slug: 'dau-ghi-nvr-dvr-xvr-khac-nhau', name: 'Đầu ghi NVR, DVR, XVR khác nhau thế nào?',
+      title: 'Đầu ghi NVR, DVR, XVR khác nhau thế nào? Chọn loại nào cho camera IP, camera analog, hệ thống lai | tCamKit',
+      desc: 'NVR dành cho camera IP, DVR cho camera analog (cáp đồng trục), XVR / HVR nhận cả hai. So sánh dây dẫn, chất lượng hình, nâng cấp, và loại nào xem được trên máy tính qua RTSP.',
+      h1: 'Đầu ghi NVR, DVR, XVR khác nhau thế nào?',
+      lead: 'Tên gọi na ná nhau nhưng mỗi loại đầu ghi đi với một kiểu camera. Chọn sai là phải thay cả hệ thống khi muốn nâng cấp.',
+      secs: [
+        { h: 'Ba loại đầu ghi', ul: [
+          'NVR (Network Video Recorder): ghi camera IP qua mạng (dây mạng / PoE / wifi). Hình nét, dễ mở rộng, nhiều tính năng AI.',
+          'DVR (Digital Video Recorder): ghi camera analog qua cáp đồng trục (HD-TVI, HD-CVI, AHD). Rẻ, tận dụng dây cũ.',
+          'XVR / HVR (lai): nhận cả camera analog và một số camera IP – hợp khi nâng cấp dần.'] },
+        { h: 'Nên chọn loại nào?', ul: [
+          'Lắp mới: NVR + camera IP PoE – một dây cho hình và nguồn, nâng cấp từng camera dễ dàng.',
+          'Đã có sẵn dây đồng trục: XVR / DVR + camera analog HD để đỡ đi dây lại.',
+          'Cần nhận dạng người / xe, biển số: camera IP AI + NVR đời mới.'] },
+        { h: 'Xem trên máy tính', ul: [
+          'NVR, XVR, DVR Hikvision, Dahua đều có RTSP / ONVIF – xem được bằng phần mềm chung.',
+          'Mỗi kênh của đầu ghi là một đường dẫn RTSP riêng (kênh 1, 2, 3…).',
+          'Bật RTSP / ONVIF trong cấu hình mạng của đầu ghi nếu đang tắt.'] },
+      ],
+      app: 'tCamKit thêm đầu ghi (NVR / XVR / DVR) một lần rồi Dò kênh tự đọc số kênh và tên kênh (Hikvision ISAPI, Dahua CGI, ONVIF); mỗi kênh thành một ô trên lưới. Sức khoẻ thiết bị đọc ổ cứng, giờ và kênh mất kết nối của đầu ghi.',
+      faq: [
+        ['Camera IP cắm vào DVR được không?', 'DVR thuần analog thì không. XVR nhận được một số kênh IP (thường 2–8 kênh tuỳ đời).'],
+        ['Camera analog có xem được trên máy tính không?', 'Qua đầu ghi DVR / XVR thì được (RTSP của đầu ghi). Camera analog không đầu ghi thì không.'],
+      ],
+    },
+    en: {
+      slug: 'nvr-vs-dvr-vs-xvr', name: 'NVR vs DVR vs XVR: what’s the difference?',
+      title: 'NVR vs DVR vs XVR recorders: which one for IP cameras, analog cameras or hybrid systems | tCamKit',
+      desc: 'NVRs record IP cameras, DVRs record analog (coax) cameras, XVR / HVR take both. Compare cabling, image quality, upgrades, and which can be viewed on a PC over RTSP.',
+      h1: 'NVR vs DVR vs XVR: what’s the difference?',
+      lead: 'The names sound alike, but each recorder type goes with one kind of camera. Pick wrong and you replace the whole system when you upgrade.',
+      secs: [
+        { h: 'Three recorder types', ul: [
+          'NVR (Network Video Recorder): records IP cameras over the network (cable / PoE / Wi-Fi). Sharp video, easy to expand, rich AI features.',
+          'DVR (Digital Video Recorder): records analog cameras over coax (HD-TVI, HD-CVI, AHD). Cheap, reuses existing cable.',
+          'XVR / HVR (hybrid): takes analog cameras and some IP cameras – good for gradual upgrades.'] },
+        { h: 'Which to choose', ul: [
+          'New install: NVR + PoE IP cameras – one cable for video and power, cameras upgrade one by one.',
+          'Existing coax: XVR / DVR + HD analog cameras to avoid re-cabling.',
+          'Person / vehicle or plate recognition: AI IP cameras + a recent NVR.'] },
+        { h: 'Viewing on a PC', ul: [
+          'Hikvision and Dahua NVRs, XVRs and DVRs all offer RTSP / ONVIF – viewable with brand-independent software.',
+          'Each recorder channel is its own RTSP URL (channel 1, 2, 3…).',
+          'Enable RTSP / ONVIF in the recorder’s network settings if it is off.'] },
+      ],
+      app: 'tCamKit adds a recorder (NVR / XVR / DVR) once, then Detect channels reads the channel count and names (Hikvision ISAPI, Dahua CGI, ONVIF); every channel becomes a tile. Device health reads the recorder’s drives, clock and offline channels.',
+      faq: [
+        ['Can an IP camera plug into a DVR?', 'Not a pure analog DVR. An XVR accepts a few IP channels (typically 2–8 depending on model).'],
+        ['Can analog cameras be viewed on a PC?', 'Yes, through a DVR / XVR (its RTSP). An analog camera without a recorder cannot.'],
+      ],
+    },
+  },
+  {
+    id: 'placement', topic: 'xem-camera', icon: 'camera', date: '2026-12-25', tools: [], related: ['floor-plan', 'lens', 'night-vision'],
+    vi: {
+      slug: 'lap-camera-o-dau-goc-nao', name: 'Lắp camera ở đâu, góc nào cho hiệu quả?',
+      title: 'Lắp camera ở đâu, góc nào: cửa ra vào, quầy thu ngân, bãi xe, cổng – độ cao, hướng sáng, lỗi hay gặp | tCamKit',
+      desc: 'Vị trí và góc lắp quyết định camera có nhìn rõ mặt người, biển số hay không. Gợi ý cho cửa ra vào, quầy thu ngân, bãi xe, cổng, hành lang; độ cao, hướng sáng và các lỗi hay gặp.',
+      h1: 'Lắp camera ở đâu, góc nào cho hiệu quả?',
+      lead: 'Camera đắt nhưng lắp sai chỗ vẫn chỉ thấy đỉnh đầu và bóng lưng. Nguyên tắc chung: mỗi camera một nhiệm vụ rõ ràng – bao quát, nhận diện mặt, hay đọc biển số.',
+      secs: [
+        { h: 'Các vị trí quan trọng', ul: [
+          'Cửa ra vào: camera nhìn vào trong cửa, ngang tầm 2–2,5 m để thấy rõ mặt người bước vào.',
+          'Quầy thu ngân: phía trên-sau quầy, thấy tay, tiền và màn hình máy tính tiền.',
+          'Cổng, bãi xe: góc hẹp vào làn xe để đọc biển số; camera thứ hai bao quát toàn bãi.',
+          'Hành lang, cầu thang: camera dọc theo chiều dài, thấy người đi tới.'] },
+        { h: 'Độ cao và hướng sáng', ul: [
+          'Quá cao (trên 3 m) chỉ thấy đỉnh đầu; quá thấp dễ bị phá.',
+          'Tránh quay thẳng vào nắng, cửa kính sáng – dùng WDR hoặc đổi hướng.',
+          'Ngoài trời: có mái che, ống kính không hứng mưa trực tiếp.'] },
+        { h: 'Lỗi hay gặp', ul: [
+          'Một camera góc rộng cố "bao" cả nhà – thấy hết nhưng không nhận ra ai.',
+          'Bỏ quên điểm mù: cửa sau, cửa sổ tầng trệt, cầu thang lên sân thượng.',
+          'Quay vào nhà / phòng riêng của người khác – vi phạm quyền riêng tư.'] },
+      ],
+      app: 'Sơ đồ mặt bằng của tCamKit giúp nhìn lại vị trí từng camera trên bản vẽ để thấy vùng chưa có camera; đặt tên kênh theo vị trí (Cổng, Quầy, Kho…) để dễ nhận ra trên lưới và trong báo cáo bàn giao.',
+      faq: [
+        ['Camera nhận diện mặt cần đặt cách bao xa?', 'Với 2MP ống kính 2.8 mm, khoảng 3–4 m là thấy rõ mặt. Xa hơn cần độ phân giải cao hơn hoặc ống kính tele.'],
+        ['Có nên lắp camera giả?', 'Camera giả chỉ răn đe lúc đầu; kẻ gian quen mắt dễ nhận ra. Một camera thật đúng chỗ hiệu quả hơn nhiều camera giả.'],
+      ],
+    },
+    en: {
+      slug: 'where-to-mount-security-cameras', name: 'Where and at what angle to mount cameras',
+      title: 'Where to mount security cameras and at what angle: entrances, tills, car parks, gates – height, light, common mistakes | tCamKit',
+      desc: 'Placement and angle decide whether a camera sees faces or number plates. Tips for entrances, tills, car parks, gates and corridors; mounting height, light direction and common mistakes.',
+      h1: 'Where and at what angle to mount cameras',
+      lead: 'An expensive camera in the wrong place still only sees the tops of heads. Rule of thumb: give each camera one clear job – overview, face identification or plate reading.',
+      secs: [
+        { h: 'Key positions', ul: [
+          'Entrances: looking inwards at 2–2.5 m to see faces of people walking in.',
+          'Tills: above and behind the counter, seeing hands, cash and the POS screen.',
+          'Gates, car parks: a narrow view onto the lane for plates; a second camera for the whole lot.',
+          'Corridors, stairs: along the length, seeing people approach.'] },
+        { h: 'Height and light', ul: [
+          'Too high (over 3 m) shows only heads; too low invites vandalism.',
+          'Avoid facing the sun or bright glass doors – use WDR or change the angle.',
+          'Outdoors: under cover, lens out of direct rain.'] },
+        { h: 'Common mistakes', ul: [
+          'One wide camera trying to “cover” the whole house – sees everything, identifies no one.',
+          'Forgotten blind spots: back doors, ground-floor windows, roof stairs.',
+          'Pointing into neighbours’ homes or private rooms – a privacy violation.'] },
+      ],
+      app: 'tCamKit’s floor plan shows every camera’s position on a drawing so gaps in coverage stand out; name channels after locations (Gate, Till, Warehouse…) so they are obvious in the grid and in the handover report.',
+      faq: [
+        ['How far for face identification?', 'With 2MP and a 2.8 mm lens, about 3–4 m shows clear faces. Further needs higher resolution or a longer lens.'],
+        ['Are dummy cameras worth it?', 'Dummies only deter at first; regulars learn to spot them. One real camera in the right place beats several fakes.'],
+      ],
+    },
+  },
+  {
+    id: 'resolution', topic: 'xem-camera', icon: 'monitor-play', date: '2026-12-25', tools: ['tinh-o-cung-camera'], related: ['lens', 'stream-settings', 'storage'],
+    vi: {
+      slug: 'chon-camera-2mp-4mp-8mp', name: 'Camera 2MP, 4MP, 5MP, 8MP (4K): chọn độ phân giải nào?',
+      title: 'Camera 2MP, 4MP, 5MP hay 8MP (4K)? Chọn độ phân giải theo nhu cầu, ổ cứng và băng thông | tCamKit',
+      desc: 'Độ phân giải cao hơn không phải lúc nào cũng tốt hơn. So sánh 2MP, 4MP, 5MP, 8MP về độ chi tiết, ban đêm, dung lượng ổ cứng và băng thông, kèm gợi ý cho nhà ở, cửa hàng, bãi xe.',
+      h1: 'Camera 2MP, 4MP, 5MP, 8MP: chọn độ phân giải nào?',
+      lead: 'Nhiều người nghĩ cứ 4K là nét nhất. Nhưng độ phân giải cao tốn ổ cứng, băng thông và thường kém hơn ban đêm nếu cảm biến nhỏ. Chọn đúng theo nhiệm vụ của từng camera.',
+      secs: [
+        { h: 'So sánh nhanh', ul: [
+          '2MP (1080p): đủ cho phòng, hành lang, quầy gần; nhẹ ổ, nhẹ mạng.',
+          '4MP (1440p): cân bằng tốt nhất hiện nay – chi tiết hơn rõ rệt, dung lượng tăng vừa phải.',
+          '5MP: nhỉnh hơn 4MP, hay gặp ở camera analog / XVR.',
+          '8MP (4K): bao quát sân, bãi xe rộng và vẫn phóng to được; tốn ổ gấp ~2 lần 4MP.'] },
+        { h: 'Đừng chỉ nhìn số MP', ul: [
+          'Cảm biến lớn (1/1.8") cho ban đêm tốt hơn nhiều so với 8MP cảm biến nhỏ.',
+          'Ống kính quyết định góc nhìn và khoảng cách nhận diện ngang với độ phân giải.',
+          'Bitrate thấp làm hình 8MP chẳng khác gì 4MP.'] },
+        { h: 'Gợi ý', ul: [
+          'Nhà ở, cửa hàng nhỏ: 2–4MP H.265.',
+          'Sân rộng, bãi xe, nhà xưởng: 4–8MP.',
+          'Đọc biển số: độ phân giải không cần quá cao nhưng phải đúng góc, ống kính tele và tốc độ màn trập nhanh.'] },
+      ],
+      app: 'Công cụ Tính ổ cứng camera ước tính bitrate và dung lượng theo độ phân giải 1MP – 8MP, chuẩn nén và số ngày lưu. Trong tCamKit, mỗi ô hiện độ phân giải, chuẩn nén, FPS của luồng gốc; lưới tự dùng luồng phụ nên camera 8MP vẫn xem mượt nhiều ô.',
+      faq: [
+        ['Màn hình xem 1080p có cần camera 4K?', 'Có ích khi phóng to vùng nhỏ (biển số, mặt người ở xa) khi xem lại. Xem lưới thì không khác biệt.'],
+        ['Đầu ghi có ghi được camera 8MP không?', 'Xem thông số đầu ghi: độ phân giải ghi tối đa mỗi kênh và băng thông vào tổng.'],
+      ],
+    },
+    en: {
+      slug: 'choose-2mp-4mp-8mp-camera', name: '2MP, 4MP, 5MP or 8MP (4K) camera: which resolution?',
+      title: '2MP, 4MP, 5MP or 8MP (4K) camera? Choose resolution by need, storage and bandwidth | tCamKit',
+      desc: 'Higher resolution isn’t always better. Compare 2MP, 4MP, 5MP and 8MP for detail, night performance, storage and bandwidth, with suggestions for homes, shops and car parks.',
+      h1: '2MP, 4MP, 5MP or 8MP: which resolution?',
+      lead: 'Many assume 4K is always sharpest. But high resolution costs storage and bandwidth, and is often worse at night if the sensor is small. Choose per camera job.',
+      secs: [
+        { h: 'Quick comparison', ul: [
+          '2MP (1080p): enough for rooms, corridors, close tills; light on storage and network.',
+          '4MP (1440p): today’s best balance – clearly more detail, moderate extra storage.',
+          '5MP: a bit above 4MP, common on analog / XVR cameras.',
+          '8MP (4K): covers large yards and car parks and still zooms in; about 2× the storage of 4MP.'] },
+        { h: 'Don’t look at MP alone', ul: [
+          'A large sensor (1/1.8") beats an 8MP small sensor at night by far.',
+          'The lens decides field of view and identification distance as much as resolution.',
+          'Low bitrate makes 8MP look no better than 4MP.'] },
+        { h: 'Suggestions', ul: [
+          'Homes, small shops: 2–4MP H.265.',
+          'Large yards, car parks, plants: 4–8MP.',
+          'Plate reading: resolution needn’t be huge, but the angle, a tele lens and a fast shutter matter.'] },
+      ],
+      app: 'The CCTV storage calculator estimates bitrate and storage for 1MP – 8MP, codec and days kept. In tCamKit every tile shows the source resolution, codec and FPS; grids use sub streams, so 8MP cameras still play smoothly in many tiles.',
+      faq: [
+        ['Does a 1080p monitor need 4K cameras?', 'It helps when zooming into small areas (plates, distant faces) during playback. In a grid there’s no difference.'],
+        ['Can my NVR record 8MP?', 'Check the NVR specs: maximum recording resolution per channel and total incoming bandwidth.'],
+      ],
+    },
+  },
+  {
+    id: 'lens', topic: 'xem-camera', icon: 'cctv', date: '2026-12-25', tools: [], related: ['resolution', 'placement', 'ptz'],
+    vi: {
+      slug: 'ong-kinh-camera-2-8mm-4mm-6mm', name: 'Ống kính camera 2.8 mm, 4 mm, 6 mm: góc nhìn và khoảng cách',
+      title: 'Ống kính camera 2.8 mm, 4 mm, 6 mm, varifocal: góc nhìn rộng hay hẹp, nhìn rõ mặt người ở bao xa | tCamKit',
+      desc: 'Số mm của ống kính quyết định camera nhìn rộng hay nhìn xa. So sánh 2.8 mm, 4 mm, 6 mm, 8–12 mm và ống kính zoom (varifocal), cách chọn để vừa bao quát vừa nhận diện được người.',
+      h1: 'Ống kính camera 2.8 mm, 4 mm, 6 mm',
+      lead: 'Cùng một camera 4MP, ống kính 2.8 mm thấy cả căn phòng còn 6 mm chỉ thấy cái cửa – nhưng rõ mặt người ở xa hơn gấp đôi. Chọn ống kính là chọn giữa "rộng" và "xa".',
+      secs: [
+        { h: 'Góc nhìn theo tiêu cự (tham khảo)', ul: [
+          '2.8 mm: ~100–110° – phòng, cửa hàng nhỏ, sân hẹp.',
+          '4 mm: ~80–90° – cửa ra vào, hành lang, sân vừa.',
+          '6 mm: ~50–60° – cổng, lối vào ở xa.',
+          '8–12 mm trở lên: ~25–35° – biển số, điểm cố định ở rất xa.'] },
+        { h: 'Rộng hay xa?', ul: [
+          'Ống kính rộng: bao quát nhưng người ở xa chỉ còn vài điểm ảnh.',
+          'Ống kính hẹp: nhận diện tốt ở xa nhưng bỏ sót hai bên.',
+          'Kết hợp: một camera rộng bao quát + một camera hẹp nhìn vào lối đi.'] },
+        { h: 'Varifocal và PTZ', ul: [
+          'Varifocal (2.8–12 mm): chỉnh góc khi lắp, rất tiện khi chưa chắc vị trí.',
+          'Camera xoay PTZ có zoom quang: nhìn xa linh hoạt, nhưng chỉ nhìn một hướng tại một thời điểm.'] },
+      ],
+      app: 'tCamKit điều khiển camera PTZ qua ONVIF (8 hướng, zoom, vị trí đặt trước) cho camera zoom; dùng sơ đồ mặt bằng để đánh giá vùng phủ của từng ống kính. Xem lại đoạn ghi ở luồng chính và từng khung hình để kiểm tra camera có đủ chi tiết nhận diện.',
+      faq: [
+        ['Camera 4MP 2.8 mm nhìn rõ mặt ở bao xa?', 'Khoảng 4–5 m. Muốn xa hơn tăng tiêu cự (4–6 mm) hoặc độ phân giải.'],
+        ['Ống kính góc rộng có làm méo hình?', 'Có méo cong nhẹ ở rìa (hiệu ứng mắt cá) – không ảnh hưởng nhiều khi giám sát.'],
+      ],
+    },
+    en: {
+      slug: 'camera-lens-2-8mm-4mm-6mm', name: 'Camera lens 2.8 mm, 4 mm, 6 mm: field of view and distance',
+      title: 'Camera lens 2.8 mm, 4 mm, 6 mm or varifocal: wide or narrow view, how far you can identify a face | tCamKit',
+      desc: 'A lens’s focal length decides whether a camera sees wide or far. Compare 2.8 mm, 4 mm, 6 mm, 8–12 mm and varifocal lenses, and how to cover an area while still identifying people.',
+      h1: 'Camera lens 2.8 mm, 4 mm, 6 mm',
+      lead: 'On the same 4MP camera, a 2.8 mm lens sees the whole room while 6 mm only sees the door – but identifies faces twice as far. Choosing a lens means choosing between “wide” and “far”.',
+      secs: [
+        { h: 'Field of view by focal length (approx.)', ul: [
+          '2.8 mm: ~100–110° – rooms, small shops, narrow yards.',
+          '4 mm: ~80–90° – entrances, corridors, medium yards.',
+          '6 mm: ~50–60° – gates, distant entrances.',
+          '8–12 mm and up: ~25–35° – plates, fixed points far away.'] },
+        { h: 'Wide or far?', ul: [
+          'Wide lens: full coverage, but distant people are only a few pixels.',
+          'Narrow lens: good identification at distance but misses the sides.',
+          'Combine: one wide camera for overview + one narrow camera on the path.'] },
+        { h: 'Varifocal and PTZ', ul: [
+          'Varifocal (2.8–12 mm): adjust the angle at installation – handy when unsure.',
+          'PTZ cameras with optical zoom: flexible distance, but look one way at a time.'] },
+      ],
+      app: 'tCamKit controls PTZ cameras over ONVIF (8 directions, zoom, presets) for zoom cameras; use the floor plan to judge each lens’s coverage. Play back footage on the main stream frame by frame to check a camera captures enough detail to identify people.',
+      faq: [
+        ['How far does a 4MP 2.8 mm camera identify faces?', 'About 4–5 m. Further needs a longer focal length (4–6 mm) or more resolution.'],
+        ['Do wide lenses distort the image?', 'Slight barrel distortion at the edges (fisheye) – not a big deal for surveillance.'],
+      ],
+    },
+  },
+  {
+    id: 'vlc-rtsp', topic: 'ket-noi', icon: 'play', date: '2026-12-25', tools: ['tao-link-rtsp'], related: ['rtsp', 'offline', 'view-pc'],
+    vi: {
+      slug: 'xem-camera-bang-vlc-rtsp', name: 'Xem camera bằng VLC qua link RTSP',
+      title: 'Xem camera bằng VLC qua link RTSP: cách nhập đường dẫn, sửa lỗi không có hình, giảm độ trễ | tCamKit',
+      desc: 'VLC là cách nhanh nhất để thử link RTSP của camera. Hướng dẫn mở luồng mạng, ghép tài khoản mật khẩu vào link, xử lý lỗi không phát được, giật, trễ – và khi nào cần phần mềm chuyên camera.',
+      h1: 'Xem camera bằng VLC qua link RTSP',
+      lead: 'Có link RTSP mà không chắc đúng chưa? Mở thử bằng VLC – miễn phí, có trên mọi máy tính và điện thoại. Lên hình là link đúng; không lên thì thông báo lỗi cũng gợi ý nguyên nhân.',
+      secs: [
+        { h: 'Mở link trong VLC', ol: [
+          'VLC › Phương tiện (Media) › Mở luồng mạng (Open Network Stream), hoặc Ctrl+N.',
+          'Dán link dạng rtsp://admin:matkhau@192.168.1.64:554/… (mẫu theo hãng).',
+          'Mật khẩu có ký tự đặc biệt (@ # : /) phải mã hoá (VD @ thành %40) hoặc nhập riêng khi VLC hỏi.',
+          'Bấm Phát.'] },
+        { h: 'Không lên hình?', ul: [
+          'Kiểm tra máy tính cùng mạng với camera (ping IP).',
+          'Đúng cổng RTSP (thường 554) và RTSP đã bật trên camera.',
+          'Đúng mẫu đường dẫn của hãng, đúng số kênh, luồng chính / phụ.',
+          'Camera H.265: VLC bản cũ có thể không giải mã – cập nhật VLC.'] },
+        { h: 'Giảm độ trễ', ul: [
+          'Công cụ › Tuỳ chọn › Hiện tất cả › Đầu vào / Codec › giảm "Network caching" xuống 300–500 ms.',
+          'Bật RTSP qua TCP nếu hình hay vỡ trên mạng chập chờn.',
+          'VLC chỉ xem từng camera một – nhiều camera, ghi hình, xem lại thì dùng phần mềm chuyên camera.'] },
+      ],
+      app: 'Công cụ Tạo link RTSP trên trang này cho ra link đúng mẫu từng hãng (kênh, luồng chính / phụ) để thử trong VLC. Trong tCamKit, menu ô › Sao chép đường dẫn (không mật khẩu) cho ra link đã ẩn mật khẩu – thay *** bằng mật khẩu của bạn khi dán vào VLC; tTool › Kiểm tra luồng cho biết chuẩn nén, độ phân giải, FPS.',
+      faq: [
+        ['VLC trên điện thoại có xem được không?', 'Có – cùng mạng wifi với camera, hoặc qua VPN (Tailscale) khi ở xa.'],
+        ['VLC có ghi hình được không?', 'Ghi tay được (Phương tiện › Chuyển đổi / Lưu), nhưng không ghi theo lịch, không tự kết nối lại – không thay được phần mềm ghi hình.'],
+      ],
+    },
+    en: {
+      slug: 'view-camera-in-vlc-rtsp', name: 'View a camera in VLC with an RTSP URL',
+      title: 'View a camera in VLC with an RTSP URL: entering the address, fixing no video, reducing latency | tCamKit',
+      desc: 'VLC is the quickest way to test a camera’s RTSP URL. How to open a network stream, put the username and password in the URL, fix playback errors, stutter and lag – and when you need camera software instead.',
+      h1: 'View a camera in VLC with an RTSP URL',
+      lead: 'Have an RTSP URL but not sure it’s right? Try it in VLC – free on every computer and phone. Video means the URL is right; no video and the error hints at the cause.',
+      secs: [
+        { h: 'Open the URL in VLC', ol: [
+          'VLC › Media › Open Network Stream, or Ctrl+N.',
+          'Paste a URL like rtsp://admin:password@192.168.1.64:554/… (brand pattern).',
+          'Passwords with special characters (@ # : /) must be encoded (e.g. @ as %40) or entered when VLC asks.',
+          'Click Play.'] },
+        { h: 'No video?', ul: [
+          'Check the PC is on the same network as the camera (ping the IP).',
+          'Right RTSP port (usually 554) and RTSP enabled on the camera.',
+          'Right brand URL pattern, channel number, main / sub stream.',
+          'H.265 cameras: old VLC may not decode them – update VLC.'] },
+        { h: 'Reducing latency', ul: [
+          'Tools › Preferences › Show all › Input / Codecs › lower “Network caching” to 300–500 ms.',
+          'Use RTSP over TCP if video breaks up on an unstable network.',
+          'VLC shows one camera at a time – for many cameras, recording and playback use camera software.'] },
+      ],
+      app: 'The RTSP URL generator on this site builds the right URL per brand (channel, main / sub) to test in VLC. In tCamKit, tile menu › Copy URL (no password) gives the URL with the password masked – replace *** with your password when pasting into VLC; tTool › Check stream shows codec, resolution and FPS.',
+      faq: [
+        ['Does VLC on a phone work?', 'Yes – on the same Wi-Fi as the camera, or over a VPN (Tailscale) when away.'],
+        ['Can VLC record?', 'Manually (Media › Convert / Save), but without schedules or auto-reconnect – it can’t replace recording software.'],
+      ],
+    },
+  },
+  {
+    id: 'hik-pc', topic: 'xem-camera', icon: 'monitor-play', date: '2026-12-25', tools: ['tao-link-rtsp'], related: ['view-pc', 'rtsp', 'nvr-channels'],
+    vi: {
+      slug: 'xem-camera-hikvision-tren-may-tinh', name: 'Xem camera, đầu ghi Hikvision trên máy tính',
+      title: 'Xem camera, đầu ghi Hikvision (HiLook, Ezviz) trên máy tính: link RTSP, bật ISAPI / ONVIF, kênh 101 / 102 | tCamKit',
+      desc: 'Cách xem camera và đầu ghi Hikvision, HiLook trên máy tính Windows / Linux: đường dẫn RTSP /Streaming/Channels/101, luồng phụ 102, kênh đầu ghi, bật RTSP / ONVIF, thiết bị chưa kích hoạt.',
+      h1: 'Xem camera, đầu ghi Hikvision trên máy tính',
+      lead: 'Camera và đầu ghi Hikvision (gồm dòng HiLook) hỗ trợ RTSP chuẩn nên xem được bằng phần mềm chung trên máy tính – không bắt buộc dùng phần mềm của hãng. Chỉ cần đúng địa chỉ IP, tài khoản và mẫu đường dẫn.',
+      secs: [
+        { h: 'Đường dẫn RTSP Hikvision', ul: [
+          'Luồng chính kênh 1: rtsp://admin:matkhau@192.168.1.64:554/Streaming/Channels/101',
+          'Luồng phụ kênh 1: …/Streaming/Channels/102',
+          'Đầu ghi: kênh N → N01 (chính), N02 (phụ) – VD kênh 5: 501 / 502.',
+          'Cổng RTSP mặc định 554; cổng web 80; cổng SDK 8000 (không phải RTSP).'] },
+        { h: 'Chuẩn bị trên thiết bị', ol: [
+          'Kích hoạt thiết bị (đặt mật khẩu lần đầu) nếu mới mua – thiết bị chưa kích hoạt không cho xem.',
+          'Cấu hình › Mạng › Cài đặt nâng cao › Tích hợp (Integration Protocol): bật ONVIF nếu cần, tạo tài khoản ONVIF.',
+          'Kiểm tra RTSP Authentication để digest hoặc digest/basic.',
+          'Nên tạo tài khoản phụ chỉ xem cho phần mềm.'] },
+        { h: 'Lỗi hay gặp', ul: [
+          '401 – sai tài khoản, hoặc tài khoản bị khoá tạm sau nhiều lần sai (chờ 30 phút hoặc mở khoá trên đầu ghi).',
+          '404 / không có luồng – sai số kênh, kênh IP đời cũ đánh số từ 33 (3301, 3401…).',
+          'Ezviz bản gia đình: cần bật RTSP trong app / dùng mã xác minh làm mật khẩu tuỳ đời.'] },
+      ],
+      app: 'tCamKit có sẵn mẫu Hikvision / HiLook / HIKMICRO: chọn hãng, nhập IP, tài khoản là xem; tScan dò thiết bị Hikvision bằng SADP (thấy cả thiết bị chưa kích hoạt, MAC, sê-ri); Dò kênh đọc số kênh và tên kênh qua ISAPI; Sức khoẻ thiết bị đọc ổ cứng, giờ, kênh mất kết nối; cảnh báo người / xe qua ISAPI alertStream.',
+      faq: [
+        ['Có cần mở cổng 8000?', 'Không – xem trong mạng nội bộ chỉ cần cổng RTSP 554 và cổng web 80. Xem từ xa nên dùng VPN thay vì mở cổng.'],
+        ['Camera Hikvision chưa kích hoạt là gì?', 'Thiết bị mới chưa đặt mật khẩu admin. Kích hoạt bằng trang web của thiết bị hoặc công cụ chính thức của hãng rồi mới xem được.'],
+      ],
+    },
+    en: {
+      slug: 'view-hikvision-camera-on-pc', name: 'View Hikvision cameras and NVRs on a PC',
+      title: 'View Hikvision (HiLook, Ezviz) cameras and NVRs on a PC: RTSP URL, enabling ISAPI / ONVIF, channel 101 / 102 | tCamKit',
+      desc: 'How to view Hikvision and HiLook cameras and NVRs on a Windows / Linux PC: RTSP path /Streaming/Channels/101, sub stream 102, NVR channels, enabling RTSP / ONVIF, inactive devices.',
+      h1: 'View Hikvision cameras and NVRs on a PC',
+      lead: 'Hikvision cameras and NVRs (including HiLook) support standard RTSP, so brand-independent software can show them – the vendor’s own software isn’t required. You only need the IP, an account and the right URL pattern.',
+      secs: [
+        { h: 'Hikvision RTSP URLs', ul: [
+          'Channel 1 main stream: rtsp://admin:password@192.168.1.64:554/Streaming/Channels/101',
+          'Channel 1 sub stream: …/Streaming/Channels/102',
+          'NVR: channel N → N01 (main), N02 (sub) – e.g. channel 5: 501 / 502.',
+          'Default RTSP port 554; web port 80; SDK port 8000 (not RTSP).'] },
+        { h: 'Prepare the device', ol: [
+          'Activate the device (set the first password) if new – inactive devices can’t be viewed.',
+          'Configuration › Network › Advanced › Integration Protocol: enable ONVIF if needed and create an ONVIF user.',
+          'Set RTSP Authentication to digest or digest/basic.',
+          'Create a view-only secondary account for software.'] },
+        { h: 'Common errors', ul: [
+          '401 – wrong account, or the account is temporarily locked after failed logins (wait 30 minutes or unlock on the NVR).',
+          '404 / no stream – wrong channel number; old NVR IP channels start at 33 (3301, 3401…).',
+          'Ezviz consumer models: RTSP must be enabled in the app / the verification code may be the password depending on model.'] },
+      ],
+      app: 'tCamKit has Hikvision / HiLook / HIKMICRO patterns built in: pick the brand, enter the IP and account and watch; tScan finds Hikvision devices via SADP (including inactive ones, MAC, serial); Detect channels reads channel count and names over ISAPI; Device health reads drives, clock and offline channels; person / vehicle alerts via ISAPI alertStream.',
+      faq: [
+        ['Do I need port 8000 open?', 'No – on the local network you only need RTSP 554 and web 80. For remote viewing use a VPN rather than port forwarding.'],
+        ['What does an inactive Hikvision camera mean?', 'A new device without an admin password. Activate it via its web page or the vendor’s official tool before viewing.'],
+      ],
+    },
+  },
+  {
+    id: 'dahua-pc', topic: 'xem-camera', icon: 'monitor-play', date: '2026-12-25', tools: ['tao-link-rtsp', 'chuyen-danh-sach-camera'], related: ['view-pc', 'rtsp', 'hik-pc'],
+    vi: {
+      slug: 'xem-camera-dahua-kbvision-tren-may-tinh', name: 'Xem camera, đầu ghi Dahua, KBVision, Imou trên máy tính',
+      title: 'Xem camera, đầu ghi Dahua, KBVision, Imou trên máy tính: link RTSP realmonitor, subtype, kênh, cổng 37777 | tCamKit',
+      desc: 'Cách xem camera và đầu ghi Dahua, KBVision, Imou trên máy tính: đường dẫn RTSP /cam/realmonitor?channel=1&subtype=0, luồng phụ subtype=1, cổng 554 và 37777, chuyển danh sách thiết bị.',
+      h1: 'Xem camera, đầu ghi Dahua, KBVision, Imou trên máy tính',
+      lead: 'Dahua và các dòng dùng chung nền tảng (KBVision, Imou, Amcrest…) đều có RTSP chuẩn. Biết mẫu đường dẫn và cổng đúng là xem được trên máy tính bằng phần mềm chung.',
+      secs: [
+        { h: 'Đường dẫn RTSP Dahua', ul: [
+          'Luồng chính: rtsp://admin:matkhau@192.168.1.64:554/cam/realmonitor?channel=1&subtype=0',
+          'Luồng phụ: …&subtype=1',
+          'Đầu ghi: đổi channel=1, 2, 3… theo kênh.',
+          'Cổng 37777 là cổng SDK của phần mềm hãng – không phải RTSP; RTSP mặc định 554.'] },
+        { h: 'Chuẩn bị trên thiết bị', ol: [
+          'Khởi tạo thiết bị (đặt mật khẩu lần đầu) nếu mới.',
+          'Cài đặt › Mạng › Cổng: kiểm tra cổng RTSP.',
+          'Bật ONVIF (Cài đặt › Mạng › Truy cập nền tảng / Integration) nếu cần dò kênh / PTZ.',
+          'Imou bản gia đình: bật "Chế độ tương thích" / RTSP trong app tuỳ đời, mật khẩu thường là mã an toàn trên nhãn.'] },
+        { h: 'Đã có danh sách trong phần mềm hãng?', p: ['Tệp xuất danh sách thiết bị dạng .xml của phần mềm Dahua có thể chuyển sang danh sách camera chung (tên, địa chỉ, tài khoản). Mật khẩu trong tệp xuất không được đọc – bạn nhập lại mật khẩu sau khi nhập.'] },
+      ],
+      app: 'tCamKit có mẫu Dahua / KBVision / Amcrest và Imou: chọn hãng, nhập IP là xem; tScan dò thiết bị Dahua bằng DHIP; Dò kênh đọc tên kênh qua CGI; nhập tệp .xml danh sách thiết bị của phần mềm Dahua (không đọc mật khẩu); cảnh báo qua eventManager, Sức khoẻ đọc ổ cứng và giờ đầu ghi. Công cụ Chuyển danh sách camera trên trang này làm việc tương tự ngay trên trình duyệt.',
+      faq: [
+        ['Dahua báo "user locked"?', 'Đăng nhập sai nhiều lần – chờ khoảng 30 phút hoặc mở khoá trên đầu ghi. Phần mềm dùng mật khẩu sai sẽ khoá lại liên tục, nên sửa mật khẩu trong phần mềm trước.'],
+        ['subtype=2 là gì?', 'Luồng thứ ba trên một số camera Dahua (độ phân giải trung bình). Phần lớn chỉ cần 0 (chính) và 1 (phụ).'],
+      ],
+    },
+    en: {
+      slug: 'view-dahua-camera-on-pc', name: 'View Dahua, Imou and Amcrest cameras and NVRs on a PC',
+      title: 'View Dahua, Imou, Amcrest cameras and NVRs on a PC: realmonitor RTSP URL, subtype, channels, port 37777 | tCamKit',
+      desc: 'How to view Dahua, Imou and Amcrest cameras and NVRs on a PC: RTSP path /cam/realmonitor?channel=1&subtype=0, sub stream subtype=1, ports 554 and 37777, converting device lists.',
+      h1: 'View Dahua, Imou and Amcrest cameras and NVRs on a PC',
+      lead: 'Dahua and the lines built on the same platform (Imou, Amcrest…) all offer standard RTSP. With the right URL pattern and port you can view them on a PC with brand-independent software.',
+      secs: [
+        { h: 'Dahua RTSP URLs', ul: [
+          'Main stream: rtsp://admin:password@192.168.1.64:554/cam/realmonitor?channel=1&subtype=0',
+          'Sub stream: …&subtype=1',
+          'NVR: change channel=1, 2, 3… per channel.',
+          'Port 37777 is the vendor software’s SDK port – not RTSP; RTSP defaults to 554.'] },
+        { h: 'Prepare the device', ol: [
+          'Initialise the device (set the first password) if new.',
+          'Settings › Network › Port: check the RTSP port.',
+          'Enable ONVIF (Settings › Network › Platform access / Integration) if you need channel detection / PTZ.',
+          'Imou consumer models: enable compatibility mode / RTSP in the app depending on model; the password is often the safety code on the label.'] },
+        { h: 'Already have a list in the vendor software?', p: ['The .xml device list exported by Dahua software can be converted to a generic camera list (name, address, account). Passwords in the export are not read – you re-enter them after importing.'] },
+      ],
+      app: 'tCamKit has Dahua / Amcrest and Imou patterns: pick the brand, enter the IP and watch; tScan finds Dahua devices via DHIP; Detect channels reads channel names over CGI; import the Dahua software’s .xml device list (passwords are not read); alerts via eventManager, Device health reads NVR drives and clock. The camera list converter on this site does the same in the browser.',
+      faq: [
+        ['Dahua says “user locked”?', 'Too many failed logins – wait about 30 minutes or unlock it on the NVR. Software with a wrong password keeps re-locking it, so fix the password in the software first.'],
+        ['What is subtype=2?', 'A third stream on some Dahua cameras (medium resolution). Most setups only need 0 (main) and 1 (sub).'],
+      ],
+    },
+  },
+  {
+    id: 'hacked', topic: 'an-toan', icon: 'shield-alert', date: '2026-12-25', tools: [], related: ['security', 'viewer-account', 'tailscale'],
+    vi: {
+      slug: 'camera-bi-hack-dau-hieu-cach-xu-ly', name: 'Camera bị hack: dấu hiệu và cách xử lý',
+      title: 'Camera bị hack, bị người lạ xem: dấu hiệu nhận biết và các bước xử lý, phòng tránh | tCamKit',
+      desc: 'Camera tự xoay, đèn sáng lạ, mật khẩu bị đổi, xuất hiện tài khoản lạ? Dấu hiệu camera bị xâm nhập, việc cần làm ngay (ngắt mạng, đổi mật khẩu, cập nhật firmware) và cách phòng tránh lâu dài.',
+      h1: 'Camera bị hack: dấu hiệu và cách xử lý',
+      lead: 'Camera giám sát là thiết bị nối mạng chạy 24/7, thường để mật khẩu yếu và firmware cũ – mục tiêu quen thuộc của kẻ dò quét tự động. Phát hiện sớm và xử lý đúng giúp hạn chế thiệt hại.',
+      secs: [
+        { h: 'Dấu hiệu đáng ngờ', ul: [
+          'Camera PTZ tự xoay khi không ai điều khiển, nghe tiếng lạ từ loa camera.',
+          'Không đăng nhập được bằng mật khẩu cũ; xuất hiện tài khoản người dùng lạ.',
+          'Cấu hình bị đổi: tắt ghi hình, đổi DNS, mở thêm cổng, xoá bản ghi.',
+          'Mạng chậm bất thường, đầu ghi đẩy dữ liệu ra ngoài liên tục.'] },
+        { h: 'Việc cần làm ngay', ol: [
+          'Ngắt thiết bị khỏi Internet (tắt chuyển tiếp cổng / UPnP trên router).',
+          'Đặt lại mật khẩu admin mạnh, xoá mọi tài khoản lạ; không lấy lại được thì khôi phục cài đặt gốc theo hướng dẫn hãng.',
+          'Cập nhật firmware mới nhất từ trang chính thức của hãng.',
+          'Kiểm tra lại cấu hình: DNS, NTP, email / FTP gửi đi, cổng đã mở.',
+          'Đổi mật khẩu wifi / router nếu nghi ngờ mạng nội bộ cũng bị vào.'] },
+        { h: 'Phòng tránh lâu dài', ul: [
+          'Không mở cổng camera ra Internet; xem từ xa qua VPN.',
+          'Mật khẩu riêng cho từng thiết bị, tài khoản phụ chỉ xem cho phần mềm.',
+          'Tắt UPnP, P2P nếu không dùng; cập nhật firmware định kỳ.',
+          'Tách camera sang mạng / VLAN riêng nếu có thể.'] },
+      ],
+      app: 'tCamKit chỉ đọc – không đổi cấu hình thiết bị, mật khẩu camera được mã hóa trên máy và không hiện lại. Sức khoẻ thiết bị nhắc firmware cũ hơn 3 năm; tCamKit xem từ xa qua địa chỉ VPN (Tailscale) nên không cần mở cổng. Cảnh báo "che / phá camera" từ đầu ghi được ghi nhật ký.',
+      faq: [
+        ['Camera chính hãng có bị hack không?', 'Có thể, nếu để mật khẩu yếu, firmware cũ hoặc mở cổng ra Internet. Hãng lớn thường vá lỗi nhanh – cập nhật firmware là việc quan trọng.'],
+        ['Có nên dùng tính năng P2P của hãng?', 'P2P của hãng lớn tiện và tương đối an toàn khi mật khẩu mạnh; tắt nếu không dùng. VPN cho bạn kiểm soát hơn.'],
+      ],
+    },
+    en: {
+      slug: 'camera-hacked-signs-what-to-do', name: 'Hacked camera: signs and what to do',
+      title: 'Security camera hacked or watched by strangers: warning signs and steps to fix and prevent it | tCamKit',
+      desc: 'Camera moving on its own, odd lights, password changed, unknown user accounts? Signs of a compromised camera, what to do right away (disconnect, change passwords, update firmware) and long-term prevention.',
+      h1: 'Hacked camera: signs and what to do',
+      lead: 'Security cameras are always-on networked devices, often with weak passwords and old firmware – a familiar target for automated scanners. Spotting it early and responding properly limits the damage.',
+      secs: [
+        { h: 'Warning signs', ul: [
+          'A PTZ camera moving when nobody controls it, strange sounds from its speaker.',
+          'The old password no longer works; unknown user accounts appear.',
+          'Settings changed: recording off, DNS changed, ports opened, footage deleted.',
+          'Unusually slow network, the NVR constantly sending data out.'] },
+        { h: 'Do this now', ol: [
+          'Disconnect the device from the Internet (remove port forwards / UPnP on the router).',
+          'Set a strong new admin password and delete unknown accounts; if you can’t get in, factory reset following the vendor’s instructions.',
+          'Install the latest firmware from the vendor’s official site.',
+          'Recheck settings: DNS, NTP, outgoing email / FTP, open ports.',
+          'Change the Wi-Fi / router password if the local network may be compromised too.'] },
+        { h: 'Long-term prevention', ul: [
+          'Never expose camera ports to the Internet; view remotely over a VPN.',
+          'A unique password per device, a view-only secondary account for software.',
+          'Disable UPnP and P2P if unused; update firmware regularly.',
+          'Put cameras on their own network / VLAN where possible.'] },
+      ],
+      app: 'tCamKit is read-only – it never changes device settings, and camera passwords are encrypted on the PC and never shown again. Device health flags firmware older than 3 years; tCamKit views remotely over a VPN address (Tailscale), so no ports need opening. “Tamper” alerts from the NVR are logged.',
+      faq: [
+        ['Can genuine-brand cameras be hacked?', 'Yes, with weak passwords, old firmware or open ports. Big vendors patch quickly – updating firmware matters.'],
+        ['Should I use the vendor’s P2P feature?', 'A major vendor’s P2P is convenient and reasonably safe with a strong password; turn it off if unused. A VPN gives you more control.'],
+      ],
+    },
+  },
+  {
+    id: 'forgot-pass', topic: 'an-toan', icon: 'lock-keyhole', date: '2026-12-25', tools: [], related: ['viewer-account', 'hacked', 'find-ip'],
+    vi: {
+      slug: 'quen-mat-khau-camera-dau-ghi', name: 'Quên mật khẩu camera, đầu ghi: làm gì?',
+      title: 'Quên mật khẩu camera, đầu ghi: cách lấy lại đúng quy trình của hãng, phòng tránh lần sau | tCamKit',
+      desc: 'Quên mật khẩu admin đầu ghi hoặc camera? Các cách lấy lại chính thức: câu hỏi bảo mật, email khôi phục, tệp khoá, liên hệ hãng / đại lý có xác minh chủ sở hữu, khôi phục cài đặt gốc – và cách ghi nhớ an toàn.',
+      h1: 'Quên mật khẩu camera, đầu ghi',
+      lead: 'Mật khẩu admin chỉ dùng lúc cài đặt nên rất dễ quên. Các hãng đều có cách lấy lại chính thức – luôn kèm bước xác minh bạn là chủ thiết bị, để kẻ gian không lợi dụng được.',
+      secs: [
+        { h: 'Cách lấy lại chính thức', ul: [
+          'Câu hỏi bảo mật hoặc email khôi phục đã đặt lúc kích hoạt (có trên màn hình đăng nhập đầu ghi).',
+          'Tệp khoá / mã khôi phục do công cụ chính thức của hãng tạo, gửi hãng xác minh.',
+          'Liên hệ đại lý / bảo hành của hãng, kèm hoá đơn hoặc tem bảo hành để chứng minh sở hữu.',
+          'Camera rời: nút reset cứng (giữ 10–30 giây khi đang cấp nguồn) – mất toàn bộ cấu hình.'] },
+        { h: 'Sau khi lấy lại', ol: [
+          'Đặt mật khẩu mạnh mới, bật email / câu hỏi khôi phục.',
+          'Cập nhật mật khẩu trong các phần mềm đang dùng – phần mềm giữ mật khẩu cũ sẽ làm khoá tài khoản liên tục.',
+          'Ghi mật khẩu vào trình quản lý mật khẩu hoặc giấy niêm phong cất kỹ.'] },
+        { h: 'Cẩn thận', ul: [
+          'Tránh dịch vụ "bẻ khoá" không rõ nguồn – có thể cài phần mềm độc vào thiết bị.',
+          'Reset cứng đầu ghi đôi khi xoá cấu hình ghi hình, kênh; chụp lại cấu hình trước khi làm nếu còn vào được.'] },
+      ],
+      app: 'tCamKit không giúp bẻ mật khẩu và không thử mật khẩu (tScan chỉ đọc). Mật khẩu camera lưu trong tCamKit được mã hóa và không hiện lại – kể cả trong app – nên không thay được trình quản lý mật khẩu; sai mật khẩu thì app thử lại thưa để không khoá tài khoản trên thiết bị.',
+      faq: [
+        ['Có xem lại mật khẩu đã lưu trong phần mềm được không?', 'Phần mềm tốt không cho xem lại mật khẩu đã lưu, để người khác dùng máy không lấy được. Hãy ghi mật khẩu ở nơi an toàn riêng.'],
+        ['Reset đầu ghi có mất bản ghi không?', 'Thường không xoá ổ cứng, nhưng mất cấu hình (kênh, lịch ghi, mạng). Định dạng ổ mới mất bản ghi.'],
+      ],
+    },
+    en: {
+      slug: 'forgot-camera-nvr-password', name: 'Forgot your camera or NVR password: what to do',
+      title: 'Forgot the camera or NVR password: recover it the vendor-approved way and avoid it next time | tCamKit',
+      desc: 'Forgot the NVR or camera admin password? Official recovery options: security questions, recovery email, key file, vendor / dealer support with proof of ownership, factory reset – and how to store it safely.',
+      h1: 'Forgot your camera or NVR password',
+      lead: 'The admin password is only used during setup, so it’s easy to forget. Every vendor has an official recovery path – always with an ownership check so criminals can’t abuse it.',
+      secs: [
+        { h: 'Official recovery options', ul: [
+          'Security questions or recovery email set at activation (offered on the NVR login screen).',
+          'A key file / recovery code generated by the vendor’s official tool and sent to the vendor for verification.',
+          'Contact the vendor’s dealer / warranty service with an invoice or warranty sticker as proof of ownership.',
+          'Standalone cameras: hard reset button (hold 10–30 seconds while powered) – all settings are lost.'] },
+        { h: 'After recovering', ol: [
+          'Set a strong new password and enable recovery email / questions.',
+          'Update the password in every software you use – software holding the old one keeps locking the account.',
+          'Store it in a password manager or a sealed note kept safely.'] },
+        { h: 'Be careful', ul: [
+          'Avoid unknown “unlock” services – they may install malware on the device.',
+          'A hard reset may wipe recording schedules and channels; note the settings first if you can still log in.'] },
+      ],
+      app: 'tCamKit doesn’t crack or try passwords (tScan is read-only). Camera passwords saved in tCamKit are encrypted and never shown again – not even in the app – so it’s no substitute for a password manager; wrong passwords are retried slowly so the device account isn’t locked.',
+      faq: [
+        ['Can I view a password saved in software?', 'Good software won’t show saved passwords, so someone else using the PC can’t take them. Keep the password somewhere safe of your own.'],
+        ['Does resetting an NVR delete recordings?', 'Usually the drive isn’t wiped, but settings (channels, schedules, network) are lost. Formatting the drive deletes footage.'],
+      ],
+    },
+  },
+  {
+    id: 'privacy-law', topic: 'an-toan', icon: 'shield-check', date: '2026-12-25', tools: [], related: ['placement', 'security', 'audio'],
+    vi: {
+      slug: 'lap-camera-quyen-rieng-tu-quy-dinh', name: 'Lắp camera và quyền riêng tư: những điều cần biết',
+      title: 'Lắp camera giám sát và quyền riêng tư: quay sang nhà hàng xóm, nơi làm việc, ghi âm – những điều cần lưu ý | tCamKit',
+      desc: 'Hình ảnh người khác là dữ liệu cá nhân. Lưu ý khi lắp camera ở nhà, cửa hàng, công ty: thông báo có camera, không quay vào nhà hàng xóm / khu vực riêng tư, ghi âm, lưu trữ và chia sẻ video.',
+      h1: 'Lắp camera và quyền riêng tư',
+      lead: 'Camera bảo vệ tài sản nhưng cũng ghi lại hình ảnh người khác – thứ pháp luật coi là dữ liệu cá nhân. Lắp và dùng đúng cách giúp bạn vừa an toàn, vừa tránh tranh chấp.',
+      secs: [
+        { h: 'Nguyên tắc chung', ul: [
+          'Chỉ quay khu vực của mình; không chĩa vào nhà, cửa sổ, sân của hàng xóm.',
+          'Nơi công cộng trong cửa hàng, công ty: đặt biển thông báo "Khu vực có camera giám sát".',
+          'Không lắp ở nhà vệ sinh, phòng thay đồ, phòng nghỉ của nhân viên.',
+          'Tại Việt Nam, xử lý dữ liệu cá nhân chịu điều chỉnh của quy định về bảo vệ dữ liệu cá nhân – doanh nghiệp nên tham khảo văn bản hiện hành.'] },
+        { h: 'Ghi âm', ul: [
+          'Ghi âm cuộc nói chuyện của người khác nhạy cảm hơn ghi hình – nhiều nơi có quy định chặt hơn.',
+          'Chỉ bật micro khi thật cần và có thông báo rõ ràng.'] },
+        { h: 'Lưu trữ và chia sẻ', ul: [
+          'Giữ bản ghi vừa đủ thời gian cần (VD 15–30 ngày) rồi xoá tự động.',
+          'Giới hạn người được xem: tài khoản riêng, phân quyền theo kênh.',
+          'Không đăng video có mặt người khác lên mạng xã hội; đoạn ghi làm bằng chứng thì giao cho cơ quan chức năng.'] },
+      ],
+      app: 'tCamKit giữ dữ liệu trên máy của bạn: danh sách camera và mật khẩu được mã hóa, không gửi về tinsoftware; tCam Gateway tự xoá bản ghi quá số ngày đặt. Hộp Giới thiệu nhắc chỉ xem / ghi camera bạn sở hữu hoặc được phép truy cập.',
+      faq: [
+        ['Camera nhà tôi quay ra đường có sao không?', 'Quay lối đi trước cửa nhà để bảo vệ thường chấp nhận được; tránh quay thẳng vào nhà người khác. Có tranh chấp thì xoay camera hoặc che vùng (privacy mask).'],
+        ['Privacy mask là gì?', 'Tính năng che một vùng trên hình (cửa sổ nhà bên…) để camera không ghi lại vùng đó – có trên đa số camera IP.'],
+      ],
+    },
+    en: {
+      slug: 'security-cameras-privacy-rules', name: 'Security cameras and privacy: what you should know',
+      title: 'Security cameras and privacy: pointing at neighbours, workplaces, audio recording – what to keep in mind | tCamKit',
+      desc: 'Images of other people are personal data. What to watch when installing cameras at home, in shops and offices: camera notices, not filming neighbours or private areas, audio, storing and sharing footage.',
+      h1: 'Security cameras and privacy',
+      lead: 'Cameras protect property but also record other people – what the law treats as personal data. Installing and using them properly keeps you safe and out of disputes.',
+      secs: [
+        { h: 'General principles', ul: [
+          'Film only your own area; don’t point at neighbours’ homes, windows or yards.',
+          'Public areas of shops and offices: put up a “CCTV in operation” notice.',
+          'Never install in toilets, changing rooms or staff rest rooms.',
+          'Personal data processing is regulated in most countries (e.g. GDPR in Europe) – businesses should check the rules that apply to them.'] },
+        { h: 'Audio recording', ul: [
+          'Recording other people’s conversations is more sensitive than video – many places regulate it more strictly.',
+          'Only enable microphones when truly needed and clearly signposted.'] },
+        { h: 'Storing and sharing', ul: [
+          'Keep footage only as long as needed (e.g. 15–30 days), then delete automatically.',
+          'Limit who can watch: individual accounts, per-channel permissions.',
+          'Don’t post footage showing other people on social media; give evidence clips to the authorities.'] },
+      ],
+      app: 'tCamKit keeps data on your PC: the camera list and passwords are encrypted and nothing is sent to tinsoftware; tCam Gateway deletes recordings older than the days you set. The About box reminds you to only view / record cameras you own or are allowed to access.',
+      faq: [
+        ['Is it OK if my camera sees the street?', 'Covering the path in front of your door for protection is usually acceptable; avoid filming straight into other homes. In a dispute, turn the camera or use a privacy mask.'],
+        ['What is a privacy mask?', 'A feature that blanks an area of the image (a neighbour’s window…) so the camera never records it – available on most IP cameras.'],
+      ],
+    },
+  },
+  {
+    id: 'shop-setup', topic: 'xem-camera', icon: 'layout-grid', date: '2026-12-25', tools: ['tinh-o-cung-camera'], related: ['placement', 'multi-site', 'resolution'],
+    vi: {
+      slug: 'lap-camera-cho-cua-hang', name: 'Lắp camera cho cửa hàng: cần bao nhiêu camera, cấu hình thế nào?',
+      title: 'Lắp camera cho cửa hàng, quán cà phê, shop: cần bao nhiêu camera, đầu ghi, ổ cứng, xem trên điện thoại | tCamKit',
+      desc: 'Gợi ý hệ thống camera cho cửa hàng nhỏ: số camera cho quầy thu ngân, cửa ra vào, kho; chọn đầu ghi và ổ cứng lưu 30 ngày; xem trên máy tính quầy và điện thoại; quản lý nhiều chi nhánh.',
+      h1: 'Lắp camera cho cửa hàng',
+      lead: 'Cửa hàng nhỏ thường cần 4–8 camera là đủ, nếu đặt đúng chỗ. Quan trọng hơn số lượng là mỗi camera trả lời được một câu hỏi: ai vào, ai lấy gì, tiền đi đâu.',
+      secs: [
+        { h: 'Camera cần có', ul: [
+          'Cửa ra vào: nhìn rõ mặt người vào / ra.',
+          'Quầy thu ngân: thấy tay, tiền, màn hình bán hàng.',
+          'Khu trưng bày / kệ hàng giá trị cao.',
+          'Kho, cửa sau: nơi hay thất thoát nhưng ít người để ý.',
+          'Bên ngoài (vỉa hè, chỗ để xe) nếu khách để xe trước cửa.'] },
+        { h: 'Cấu hình gợi ý cho 4–8 camera', ul: [
+          'Camera IP 2–4MP H.265, có hồng ngoại; quầy thu ngân nên 4MP.',
+          'Đầu ghi PoE 8 kênh – một dây cho mỗi camera.',
+          'Ổ cứng chuyên camera 2–4 TB cho khoảng 30 ngày (tính theo cấu hình thật).',
+          'Bộ lưu điện nhỏ cho đầu ghi, switch, router.'] },
+        { h: 'Xem và quản lý', ul: [
+          'Máy tính ở quầy / văn phòng xem lưới tất cả camera.',
+          'Điện thoại xem từ xa qua app hãng hoặc VPN.',
+          'Nhiều chi nhánh: gom về một phần mềm, chia theo địa điểm.',
+          'Bàn giao: ghi lại vị trí camera, tài khoản (giữ kín), số ngày lưu.'] },
+      ],
+      app: 'tCamKit gom camera mọi hãng trên một màn hình, chia theo địa điểm (Cửa hàng 1, Cửa hàng 2…), xem lưới 4–36 ô; tRec xem lại theo thanh thời gian; Sức khoẻ thiết bị kiểm tra ổ cứng đầu ghi các chi nhánh; Báo cáo bàn giao tạo biên bản cho chủ cửa hàng (không chứa mật khẩu). Công cụ Tính ổ cứng camera giúp chọn dung lượng.',
+      faq: [
+        ['Có cần camera có micro ở quầy?', 'Có thể giúp xử lý tranh cãi với khách, nhưng ghi âm nhạy cảm về quyền riêng tư – nếu dùng nên có thông báo rõ.'],
+        ['Camera wifi có đủ cho cửa hàng?', 'Dùng được cho 1–3 camera gần router. Từ 4 camera trở lên, đầu ghi PoE ổn định và dễ quản lý hơn.'],
+      ],
+    },
+    en: {
+      slug: 'security-cameras-for-small-shop', name: 'Cameras for a small shop: how many and what setup?',
+      title: 'Security cameras for a shop, café or small store: how many cameras, NVR, storage, phone viewing | tCamKit',
+      desc: 'Camera system suggestions for small shops: how many cameras for the till, entrance and stockroom; choosing an NVR and drive for 30 days; viewing on the counter PC and phone; managing several branches.',
+      h1: 'Cameras for a small shop',
+      lead: 'A small shop usually needs 4–8 cameras if they are well placed. More important than the number is that each camera answers a question: who came in, who took what, where the money went.',
+      secs: [
+        { h: 'Cameras you need', ul: [
+          'Entrance: clear faces of people coming and going.',
+          'Till: hands, cash and the POS screen.',
+          'Display areas / high-value shelves.',
+          'Stockroom and back door: where losses happen unnoticed.',
+          'Outside (pavement, parking) if customers park in front.'] },
+        { h: 'Suggested setup for 4–8 cameras', ul: [
+          '2–4MP H.265 IP cameras with infrared; 4MP at the till.',
+          'An 8-channel PoE NVR – one cable per camera.',
+          'A 2–4 TB surveillance drive for about 30 days (size it from your real setup).',
+          'A small UPS for the NVR, switch and router.'] },
+        { h: 'Viewing and management', ul: [
+          'A PC at the counter / office shows the full grid.',
+          'Phones view remotely via the vendor app or a VPN.',
+          'Several branches: one software, grouped by site.',
+          'Handover: record camera positions, accounts (kept private), days kept.'] },
+      ],
+      app: 'tCamKit puts every brand on one screen, grouped by site (Shop 1, Shop 2…), in 4–36 tile grids; tRec plays back on a timeline; Device health checks NVR drives at every branch; the handover report gives the shop owner a summary (no passwords). The CCTV storage calculator helps choose capacity.',
+      faq: [
+        ['Do I need a microphone at the till?', 'It can help settle disputes with customers, but audio is privacy-sensitive – if used, post a clear notice.'],
+        ['Are Wi-Fi cameras enough for a shop?', 'For 1–3 cameras near the router, yes. From 4 cameras up, a PoE NVR is more stable and easier to manage.'],
+      ],
+    },
+  },
+  {
+    id: 'ups', topic: 'ghi-hinh', icon: 'triangle-alert', date: '2026-12-25', tools: [], related: ['hdd-choice', 'poe', 'ntp-time'],
+    vi: {
+      slug: 'bo-luu-dien-ups-cho-camera', name: 'Bộ lưu điện (UPS) cho camera, đầu ghi: chọn thế nào?',
+      title: 'Bộ lưu điện UPS cho camera, đầu ghi: tính công suất, thời gian lưu, chống sét, mất điện vẫn ghi hình | tCamKit',
+      desc: 'Mất điện là lúc kẻ gian hay ra tay – và cũng là lúc camera tắt. Cách tính công suất UPS cho đầu ghi, switch PoE, router; thời gian lưu cần thiết; chống sét và bảo vệ ổ cứng khi mất điện đột ngột.',
+      h1: 'Bộ lưu điện (UPS) cho camera, đầu ghi',
+      lead: 'Không có lưu điện, chỉ một lần cúp điện là cả hệ thống camera tắt – đúng lúc cần nhất. Mất điện đột ngột lặp lại còn làm hỏng ổ cứng và đồng hồ đầu ghi.',
+      secs: [
+        { h: 'Cần lưu điện cho thiết bị nào?', ul: [
+          'Đầu ghi (kèm ổ cứng): 15–40 W.',
+          'Switch PoE và camera: mỗi camera 4–12 W, camera hồng ngoại / PTZ nhiều hơn.',
+          'Router / modem nếu muốn vẫn xem từ xa và nhận cảnh báo khi mất điện.'] },
+        { h: 'Tính công suất và thời gian', ol: [
+          'Cộng công suất mọi thiết bị (VD đầu ghi 25 W + 6 camera × 6 W + router 10 W ≈ 70 W).',
+          'Chọn UPS có công suất thực (W) gấp 1,5–2 lần tổng.',
+          'Thời gian lưu phụ thuộc dung lượng ắc quy: UPS gia đình 600–1000 VA thường giữ hệ trên được 20–60 phút.',
+          'Cần lâu hơn: UPS online / ắc quy ngoài, hoặc máy phát.'] },
+        { h: 'Chống sét và bảo vệ', ul: [
+          'Camera ngoài trời dây dài: dùng thiết bị chống sét lan truyền cho đường mạng / PoE.',
+          'Nối đất đúng cho tủ thiết bị.',
+          'Mất điện quá lâu: UPS có cổng USB có thể báo cho máy tính / NAS tắt an toàn.'] },
+      ],
+      app: 'tCamKit ghi MP4 phân mảnh: mất điện máy ghi chỉ mất vài giây cuối, tệp vẫn xem được; điện về, ghi hình tLive tự chạy lại khi camera lên mạng. Sức khoẻ thiết bị phát hiện giờ đầu ghi bị lệch sau mất điện (pin CMOS yếu) và ổ cứng lỗi.',
+      faq: [
+        ['UPS loại nào hợp với camera?', 'UPS line-interactive là đủ cho gia đình / cửa hàng. Nơi điện chập chờn, sụt áp nhiều nên dùng UPS online.'],
+        ['Ắc quy UPS dùng được bao lâu?', 'Thường 2–4 năm. Kiểm tra định kỳ bằng cách rút điện thử; ắc quy phồng hoặc giữ điện ngắn hẳn thì thay.'],
+      ],
+    },
+    en: {
+      slug: 'ups-for-cameras-and-nvr', name: 'Choosing a UPS for cameras and NVRs',
+      title: 'UPS for security cameras and NVRs: sizing power, runtime, surge protection, recording through outages | tCamKit',
+      desc: 'Power cuts are when intruders strike – and when cameras switch off. How to size a UPS for the NVR, PoE switch and router; the runtime you need; surge protection and protecting drives from sudden outages.',
+      h1: 'Choosing a UPS for cameras and NVRs',
+      lead: 'Without backup power, one outage turns the whole camera system off – exactly when you need it. Repeated sudden power loss also damages drives and the NVR clock.',
+      secs: [
+        { h: 'What needs backup power?', ul: [
+          'The NVR (with drives): 15–40 W.',
+          'PoE switch and cameras: 4–12 W per camera, more for infrared / PTZ.',
+          'Router / modem if you still want remote viewing and alerts during outages.'] },
+        { h: 'Sizing power and runtime', ol: [
+          'Add up every device (e.g. NVR 25 W + 6 cameras × 6 W + router 10 W ≈ 70 W).',
+          'Pick a UPS whose real power (W) is 1.5–2× the total.',
+          'Runtime depends on battery capacity: a 600–1000 VA home UPS typically runs the above for 20–60 minutes.',
+          'Need longer: an online UPS / external batteries, or a generator.'] },
+        { h: 'Surge protection', ul: [
+          'Outdoor cameras with long cables: add surge protectors on network / PoE lines.',
+          'Ground the equipment cabinet properly.',
+          'Long outages: a UPS with USB can tell a PC / NAS to shut down safely.'] },
+      ],
+      app: 'tCamKit records fragmented MP4: a power cut on the recording PC loses only the last seconds and files still play; when power returns, tLive recording resumes automatically once cameras are back online. Device health spots an NVR clock that drifted after outages (weak CMOS battery) and failed drives.',
+      faq: [
+        ['Which UPS type suits cameras?', 'Line-interactive is enough for homes / shops. Where power is unstable with frequent sags, use an online UPS.'],
+        ['How long do UPS batteries last?', 'Usually 2–4 years. Test by unplugging regularly; replace swollen batteries or ones with much shorter runtime.'],
+      ],
+    },
+  },
+  {
+    id: 'sd-card', topic: 'ghi-hinh', icon: 'hard-drive', date: '2026-12-25', tools: ['tinh-o-cung-camera'], related: ['storage', 'wifi-weak', 'record-pc'],
+    vi: {
+      slug: 'the-nho-camera-wifi-chon-loai-nao', name: 'Thẻ nhớ cho camera wifi: chọn loại nào, ghi được bao lâu?',
+      title: 'Thẻ nhớ cho camera wifi: 32, 64, 128 GB ghi được bao nhiêu ngày, chọn thẻ High Endurance, lỗi thẻ hay gặp | tCamKit',
+      desc: 'Thẻ nhớ 64 GB ghi được mấy ngày? Vì sao thẻ thường hay hỏng trong camera, nên chọn thẻ High Endurance, định dạng thế nào, và khi nào nên ghi lên máy tính / đầu ghi thay vì thẻ nhớ.',
+      h1: 'Thẻ nhớ cho camera wifi',
+      lead: 'Camera wifi ghi lên thẻ microSD rất tiện nhưng thẻ là điểm yếu: ghi liên tục làm thẻ thường hỏng sau vài tháng, và thẻ nằm ngay trong camera – kẻ gian lấy camera là mất luôn bản ghi.',
+      secs: [
+        { h: 'Ghi được bao lâu?', ul: [
+          'Camera 2MP H.265 ghi liên tục khoảng 10–20 GB / ngày (tuỳ bitrate, cảnh động / tĩnh).',
+          '64 GB: khoảng 3–6 ngày; 128 GB: 6–12 ngày; ghi theo chuyển động lâu hơn nhiều.',
+          'Thẻ đầy thì camera tự ghi đè đoạn cũ nhất.'] },
+        { h: 'Chọn thẻ', ul: [
+          'Thẻ "High Endurance" / "chuyên camera" chịu ghi liên tục tốt hơn thẻ điện thoại.',
+          'Tốc độ U3 / V30 là thoải mái; dung lượng tối đa theo thông số camera (thường 128–256 GB).',
+          'Mua chính hãng – thẻ nhái báo dung lượng ảo, ghi đè hỏng dữ liệu.'] },
+        { h: 'Giữ thẻ khoẻ', ul: [
+          'Định dạng thẻ bằng chính camera / app khi mới lắp.',
+          'Thẻ báo lỗi, bản ghi bị mất đoạn: định dạng lại, vẫn lỗi thì thay.',
+          'Muốn lưu lâu và an toàn: ghi song song lên máy tính / đầu ghi qua RTSP.'] },
+      ],
+      app: 'Nếu camera wifi có RTSP, tCamKit ghi được lên máy tính (tRec) hoặc lên Raspberry Pi bằng tCam Gateway – lưu lâu hơn thẻ nhớ và không mất khi camera bị lấy. Công cụ Tính ổ cứng camera ước tính số ngày lưu theo dung lượng.',
+      faq: [
+        ['Xem lại bản ghi trên thẻ nhớ bằng máy tính được không?', 'Rút thẻ ra đọc được tệp nếu camera ghi định dạng phổ biến; nhiều hãng dùng định dạng riêng chỉ xem bằng app. Ghi qua RTSP lên máy tính dễ xem hơn.'],
+        ['Thẻ 256 GB có dùng được?', 'Chỉ khi camera hỗ trợ – xem thông số. Thẻ vượt mức hỗ trợ có thể không nhận hoặc định dạng sai.'],
+      ],
+    },
+    en: {
+      slug: 'sd-card-for-wifi-camera', name: 'SD cards for Wi-Fi cameras: which one, how long does it record?',
+      title: 'SD card for a Wi-Fi camera: how many days on 32, 64, 128 GB, High Endurance cards, common card failures | tCamKit',
+      desc: 'How many days does a 64 GB card record? Why ordinary cards fail in cameras, why High Endurance cards are better, how to format, and when to record to a PC / NVR instead of the card.',
+      h1: 'SD cards for Wi-Fi cameras',
+      lead: 'Recording to a microSD card is convenient, but the card is the weak point: constant writing kills ordinary cards within months, and the card sits inside the camera – steal the camera and the footage goes too.',
+      secs: [
+        { h: 'How long does it record?', ul: [
+          'A 2MP H.265 camera recording continuously uses about 10–20 GB per day (depends on bitrate, busy / quiet scene).',
+          '64 GB: about 3–6 days; 128 GB: 6–12 days; motion-only recording lasts much longer.',
+          'When full, the camera overwrites the oldest footage.'] },
+        { h: 'Choosing a card', ul: [
+          '“High Endurance” / surveillance cards handle constant writing far better than phone cards.',
+          'U3 / V30 speed is plenty; maximum size per the camera spec (often 128–256 GB).',
+          'Buy genuine – fake cards report capacity they don’t have and corrupt data when overwritten.'] },
+        { h: 'Keep the card healthy', ul: [
+          'Format it in the camera / app when installing.',
+          'Card errors or missing footage: reformat; if it persists, replace it.',
+          'For longer, safer storage: record in parallel to a PC / NVR over RTSP.'] },
+      ],
+      app: 'If the Wi-Fi camera supports RTSP, tCamKit records to a PC (tRec) or to a Raspberry Pi with tCam Gateway – longer retention than an SD card, and nothing lost if the camera is stolen. The CCTV storage calculator estimates days kept per capacity.',
+      faq: [
+        ['Can I play the SD card on a PC?', 'If the camera writes a common format, yes; many vendors use proprietary formats viewable only in their app. Recording over RTSP to a PC is easier to review.'],
+        ['Will a 256 GB card work?', 'Only if the camera supports it – check the specs. Cards above the supported size may not be recognised or format wrongly.'],
+      ],
+    },
+  },
+  {
+    id: 'audio', topic: 'ghi-hinh', icon: 'mic-vocal', date: '2026-12-25', tools: [], related: ['privacy-law', 'record-pc', 'playback'],
+    vi: {
+      slug: 'camera-co-ghi-am-thanh-khong', name: 'Camera có ghi âm thanh không? Bật micro, nghe tiếng',
+      title: 'Camera có ghi âm được không: camera có micro, bật âm thanh trên đầu ghi, nghe tiếng trên máy tính, lưu ý pháp lý | tCamKit',
+      desc: 'Không phải camera nào cũng có tiếng. Cách biết camera có micro, bật âm thanh trong cấu hình luồng (G.711, AAC), đầu ghi cần bật ghi âm từng kênh, nghe tiếng trên máy tính và lưu ý quyền riêng tư.',
+      h1: 'Camera có ghi âm thanh không?',
+      lead: 'Nhiều người lắp xong mới thấy video không có tiếng. Có ba điều kiện: camera có micro (hoặc micro rời), âm thanh được bật trong luồng, và đầu ghi / phần mềm ghi cả tiếng.',
+      secs: [
+        { h: 'Camera có micro không?', ul: [
+          'Xem thông số: "Built-in mic", "Audio in" hoặc ký hiệu micro.',
+          'Camera wifi gia đình hầu hết có micro và loa (đàm thoại hai chiều).',
+          'Camera thân trụ chuyên nghiệp thường không có micro, chỉ có cổng Audio In để gắn micro rời.'] },
+        { h: 'Bật âm thanh', ol: [
+          'Trang quản trị camera › Video / Audio › luồng chính: chọn "Video & Audio" (thay vì chỉ Video).',
+          'Chuẩn âm thanh: G.711, G.726 hoặc AAC.',
+          'Đầu ghi: bật ghi âm cho từng kênh trong cấu hình ghi.',
+          'Mở luồng thử – không có tiếng thì kiểm tra lại luồng chính đã bật âm thanh chưa.'] },
+        { h: 'Lưu ý', ul: [
+          'Ghi âm người khác nhạy cảm hơn ghi hình – nên có thông báo rõ ràng.',
+          'Âm thanh tăng dung lượng không nhiều (khoảng 64 kbps).'] },
+      ],
+      app: 'tCamKit ghi cả tiếng nếu luồng có âm thanh (chuyển sang AAC để xem được mọi nơi, hình vẫn chép nguyên); lưới xem trực tiếp không phát tiếng để tránh ồn, mở Toàn màn hình (cửa sổ riêng) để nghe. tTool › Kiểm tra luồng cho biết luồng có âm thanh không và chuẩn nén gì.',
+      faq: [
+        ['Có tiếng trên app điện thoại mà máy tính không có?', 'App có thể dùng luồng khác. Kiểm tra luồng chính / phụ mà phần mềm máy tính đang mở đã bật âm thanh chưa.'],
+        ['Camera analog có ghi âm được không?', 'Một số camera analog HD truyền âm thanh qua cáp đồng trục (Audio over Coax) nếu đầu ghi hỗ trợ; còn lại cần micro rời cắm vào đầu ghi.'],
+      ],
+    },
+    en: {
+      slug: 'do-security-cameras-record-audio', name: 'Do cameras record audio? Enabling the microphone',
+      title: 'Can security cameras record audio: cameras with microphones, enabling audio on the NVR, listening on a PC, legal notes | tCamKit',
+      desc: 'Not every camera has sound. How to tell whether a camera has a microphone, enable audio in the stream settings (G.711, AAC), turn on audio recording per NVR channel, listen on a PC, and privacy considerations.',
+      h1: 'Do cameras record audio?',
+      lead: 'Many people only notice after installation that the video has no sound. Three things are needed: a microphone (built-in or external), audio enabled in the stream, and an NVR / software that records it.',
+      secs: [
+        { h: 'Does the camera have a microphone?', ul: [
+          'Check the specs: “Built-in mic”, “Audio in” or a microphone symbol.',
+          'Most home Wi-Fi cameras have a microphone and speaker (two-way talk).',
+          'Professional bullet cameras often have no microphone, just an Audio In port for an external one.'] },
+        { h: 'Enable audio', ol: [
+          'Camera web page › Video / Audio › main stream: choose “Video & Audio” instead of Video only.',
+          'Audio codec: G.711, G.726 or AAC.',
+          'NVR: enable audio recording per channel in the recording settings.',
+          'Open the stream to test – no sound means checking the main stream audio setting again.'] },
+        { h: 'Notes', ul: [
+          'Recording other people’s voices is more sensitive than video – post a clear notice.',
+          'Audio adds little storage (about 64 kbps).'] },
+      ],
+      app: 'tCamKit records audio when the stream has it (converted to AAC so it plays everywhere, video still copied as-is); the live grid stays silent to avoid noise – open Full screen (separate window) to listen. tTool › Check stream shows whether a stream has audio and which codec.',
+      faq: [
+        ['Sound in the phone app but not on the PC?', 'The app may use another stream. Check that the main / sub stream your PC software opens has audio enabled.'],
+        ['Can analog cameras record audio?', 'Some HD analog cameras carry audio over coax if the DVR supports it; otherwise plug an external microphone into the recorder.'],
+      ],
+    },
+  },
+  {
+    id: 'cam-types', topic: 'xem-camera', icon: 'cctv', date: '2026-12-25', tools: [], related: ['lens', 'resolution', 'ptz'],
+    vi: {
+      slug: 'camera-dome-than-tru-ptz-fisheye', name: 'Camera dome, thân trụ, PTZ, fisheye: chọn loại nào?',
+      title: 'Các loại camera: dome (bán cầu), thân trụ (bullet), PTZ, fisheye 360°, mini – ưu nhược điểm, dùng ở đâu | tCamKit',
+      desc: 'So sánh camera dome, thân trụ, PTZ xoay, fisheye 360° và camera mini: ưu nhược điểm, vị trí phù hợp trong nhà / ngoài trời, chống phá, tầm nhìn xa – để chọn đúng loại cho từng chỗ.',
+      h1: 'Camera dome, thân trụ, PTZ, fisheye',
+      lead: 'Hình dáng camera không chỉ là thẩm mỹ: mỗi loại hợp với một vị trí. Chọn đúng giúp camera bền hơn, khó phá hơn và nhìn đúng thứ cần nhìn.',
+      secs: [
+        { h: 'Các loại phổ biến', ul: [
+          'Dome (bán cầu): gắn trần, kín đáo, khó đoán hướng nhìn, chống phá tốt – hợp trong nhà, cửa hàng, hành lang.',
+          'Thân trụ (bullet): dễ thấy (răn đe), hồng ngoại xa, dễ chỉnh hướng – hợp ngoài trời, cổng, sân.',
+          'Turret (eyeball): giống dome nhưng không có kính che – không bị loá hồng ngoại, dễ lắp.',
+          'PTZ (xoay, zoom): theo dõi linh hoạt, nhìn xa – hợp bãi xe, sân rộng; đắt và chỉ nhìn một hướng mỗi lúc.',
+          'Fisheye 360°: một camera thấy cả phòng – hợp cửa hàng vuông, sảnh; chi tiết ở rìa kém.'] },
+        { h: 'Chọn theo vị trí', ul: [
+          'Trong nhà / cửa hàng: dome hoặc turret 2.8 mm.',
+          'Cổng, sân, mặt tiền: thân trụ 4–6 mm, có hồng ngoại / màu ban đêm.',
+          'Bãi xe rộng: PTZ hoặc thân trụ 4–8MP.',
+          'Ngoài trời: chuẩn chống nước IP66 / IP67; nơi dễ bị phá: chuẩn chống va đập IK10.'] },
+        { h: 'Đừng quên', ul: [
+          'Cùng hình dáng nhưng khác cảm biến, ống kính – xem thông số chứ không chỉ kiểu dáng.',
+          'Dome có kính che dễ bị loá hồng ngoại khi kính bẩn / trầy – lau định kỳ.',
+          'Trộn nhiều loại trong một hệ thống là bình thường: mỗi chỗ một loại phù hợp.'] },
+      ],
+      app: 'tCamKit xem được mọi loại camera qua RTSP / ONVIF và điều khiển camera PTZ (8 hướng, zoom, vị trí đặt trước) qua ONVIF; sơ đồ mặt bằng giúp nhìn lại vị trí và vùng phủ của từng camera.',
+      faq: [
+        ['Camera fisheye có chia góc nhìn được không?', 'Nhiều camera fisheye tự "dàn phẳng" thành nhiều góc trong luồng (dewarp) hoặc để đầu ghi / phần mềm hãng làm; xem qua RTSP chung thường thấy hình tròn gốc.'],
+        ['Camera mini / ngụy trang có nên dùng?', 'Chỉ khi có lý do chính đáng và tuân thủ quy định về quyền riêng tư – không lắp ở nơi riêng tư của người khác.'],
+      ],
+    },
+    en: {
+      slug: 'dome-bullet-ptz-fisheye-cameras', name: 'Dome, bullet, PTZ or fisheye camera: which type?',
+      title: 'Camera types: dome, bullet, turret, PTZ, fisheye 360°, mini – pros, cons and where to use each | tCamKit',
+      desc: 'Compare dome, bullet, turret, PTZ, fisheye 360° and mini cameras: pros and cons, indoor / outdoor placement, vandal resistance, range – to choose the right type for each spot.',
+      h1: 'Dome, bullet, PTZ or fisheye camera',
+      lead: 'A camera’s shape isn’t just looks: each type suits a position. The right choice lasts longer, resists tampering and sees what it should.',
+      secs: [
+        { h: 'Common types', ul: [
+          'Dome: ceiling-mounted, discreet, hard to tell where it looks, vandal-resistant – indoors, shops, corridors.',
+          'Bullet: visible (deterrent), long infrared range, easy to aim – outdoors, gates, yards.',
+          'Turret (eyeball): like a dome without the bubble – no infrared glare, easy to install.',
+          'PTZ (pan, tilt, zoom): flexible tracking, long range – car parks, large yards; costly and looks one way at a time.',
+          'Fisheye 360°: one camera sees the whole room – square shops, lobbies; less detail at the edges.'] },
+        { h: 'Choose by location', ul: [
+          'Indoors / shops: dome or turret 2.8 mm.',
+          'Gates, yards, frontage: bullet 4–6 mm with infrared / colour night vision.',
+          'Large car parks: PTZ or 4–8MP bullet.',
+          'Outdoors: IP66 / IP67 waterproofing; vandal-prone spots: IK10 impact rating.'] },
+        { h: 'Don’t forget', ul: [
+          'Same shape can hide very different sensors and lenses – read the specs, not just the housing.',
+          'Domes with a bubble glare in infrared when the cover is dirty / scratched – clean it regularly.',
+          'Mixing types in one system is normal: the right type for each spot.'] },
+      ],
+      app: 'tCamKit views every camera type over RTSP / ONVIF and controls PTZ cameras (8 directions, zoom, presets) over ONVIF; the floor plan helps review each camera’s position and coverage.',
+      faq: [
+        ['Can fisheye cameras split the view?', 'Many fisheye cameras dewarp into several views in-stream, or leave it to the NVR / vendor software; generic RTSP viewing usually shows the raw circular image.'],
+        ['Should I use mini / hidden cameras?', 'Only with a legitimate reason and in line with privacy rules – never in other people’s private spaces.'],
+      ],
+    },
+  },
 ];
 
 /** đường dẫn trang tổng hợp (không có a) hoặc một bài – giống tFolderAudit: /bai-viet/<slug vi> · /en/guides/<slug en> */
