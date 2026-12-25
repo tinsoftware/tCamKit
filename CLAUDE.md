@@ -88,7 +88,7 @@ Kế hoạch và lộ trình: `docs/prd.md`.
   `LiveEventRecMin`, `FEvRec` khoá → hạn, ghi tay không bị tự dừng), `HousekeepRec` (hết hạn, `TCleanThread` mỗi 30 phút theo `LiveKeepDays`,
   ổ < 5 %), bố cục `views.json` (`last` + `views`, `ApplyView`, menu Lưới tag 1000 / 2000+i / 3000+i), phóng to số `FZoom` ("z;cx;cy" theo
   `camId#ch`, lăn chuột / kéo trên `TLiveGrid`), `recording.txt` (kênh ghi tay lúc đóng → `ResumeRecordings` khi `--minimized`). Cửa sổ
-  chính: `ToTray` (đóng khi đang ghi + `CfgTray`), `FQuitting`, `GOpenRecAt` (tcc_view) → `TRecView.GotoTime`. Gateway: `TGwAlertThread`
+  chính: `ToTray` (đóng khi đang ghi + `CfgTray`; Windows ẩn, Linux thu nhỏ – GNOME có thể không có khay; `--minimized` gọi qua `QueueAsyncCall`), `FQuitting` (Thoát hẳn bị từ chối → hiện lại cửa sổ), `GOpenRecAt` (tcc_view) → `TRecView.GotoTime`. Gateway: `TGwAlertThread`
   (chụp + nhật ký + Telegram nền), `PreSec` (`--pre`, bộ đệm `<kênh>/.pre` đoạn 10 giây – `TickPre` dời sang thư mục kênh khi đang ghi, khi đó
   không chạy `C.Rec` riêng), `FStopping` / `FBusy` (chờ yêu cầu web thoát trước khi giải phóng kênh). Sức khoẻ: luồng không giữ con trỏ hộp thoại,
   đóng = `Bury` vào `GGrave`. Tải đoạn ghi tLive = `RunFF` (bấm dòng trạng thái để dừng – `TModeView.StatusClick`).

@@ -937,7 +937,8 @@ begin
   repeat
     clash := False;
     for i := 0 to High(A) do
-      if (A[i].Id <> SelfId) and SameText(Trim(A[i].Name), Trim(Result)) then
+      // so theo tên thư mục ghi (SafeFileName, 60 ký tự) – "Cổng/1" và "Cổng_1" cùng một thư mục
+      if (A[i].Id <> SelfId) and SameText(SafeFileName(Trim(A[i].Name), 60), SafeFileName(Trim(Result), 60)) then
       begin
         clash := True;
         Break;

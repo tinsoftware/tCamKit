@@ -937,8 +937,8 @@ begin
   key := SlotKey(sl);
   r := RecOf(sl);
   k := FEvRec.IndexOfName(key);
-  if (r <> nil) and r.Running and (k < 0) then
-    Exit;   // đang ghi tay
+  if (r <> nil) and (r.Running or r.Interrupted) and (k < 0) then
+    Exit;   // đang ghi tay (kể cả đang chờ nối lại) – không biến thành bản ghi tự dừng
   if k < 0 then
     k := FEvRec.Add(key + '=0');
   FEvRec.ValueFromIndex[k] := IntToStr(GetTickCount64 + QWord(LiveEventRecMin) * 60000);
@@ -1024,9 +1024,11 @@ begin
     if anyRec and (tot > 0) and (fre >= 0) and (fre * 100 < tot * 5) then
     begin
       if not FDiskWarned then
+      begin
+        FDiskWarned := True;   // đặt trước: Info là hộp thoại modal, bộ đếm giờ vẫn chạy – không chồng thêm hộp mỗi phút
         Info(Format(_('Ổ ghi sắp đầy: còn %s (%d%%). Bật "Tự xoá bản ghi cũ" trong Cài đặt hoặc dọn bớt – ổ đầy thì ffmpeg dừng ghi.'),
           [HumanBytes(fre), fre * 100 div tot]));
-      FDiskWarned := True;
+      end;
       SetStatus(Format(_('Ổ ghi sắp đầy: còn %s'), [HumanBytes(fre)]));
     end
     else
@@ -1114,6 +1116,8 @@ begin
         Continue;
       sl.Cam := ci;
       sl.Ch := StrToIntDef(Copy(L[i], p + 1, 9), 1);
+      if FEvRec.IndexOfName(SlotKey(sl)) >= 0 then
+        FEvRec.Delete(FEvRec.IndexOfName(SlotKey(sl)));
       if (RecOf(sl) <> nil) and RecOf(sl).Running then
         Continue;
       r := TCamRecorder.Create;
@@ -1712,6 +1716,9 @@ begin
           if ChanHidden(c, sl.Ch) then
             Continue;
           r := RecOf(sl);
+          // ghi / dừng cả đầu ghi là thao tác tay → bỏ hạn tự dừng của bản ghi theo cảnh báo
+          if FEvRec.IndexOfName(SlotKey(sl)) >= 0 then
+            FEvRec.Delete(FEvRec.IndexOfName(SlotKey(sl)));
           if (Act = DA_STOPALL) and (r <> nil) then
             FRecs.Delete(FRecs.IndexOf(SlotKey(sl)))
           else if (Act = DA_RECALL) and ((r = nil) or not r.Running) then

@@ -572,6 +572,7 @@ type
     CamLast: TDateTime;
     CamKind: TEvKind;
     Pre: TCamRecorder;      // ghi trước sự kiện: luôn ghi đoạn 10 giây vào <Dir>/.pre, giữ PreSec giây gần nhất
+    PreUntil: TDateTime;    // đoạn bắt đầu trước mốc này thuộc bản ghi (đang ghi + đoạn cuối còn đang ghi dở khi hết ghi)
     destructor Destroy; override;
   end;
 
@@ -851,7 +852,9 @@ begin
     while (FBusy > 0) and (GetTickCount64 - t < 5000) do
       Sleep(50);
     if (FServerThread = nil) and (FBusy = 0) then
-      FreeAndNil(FServer);
+      FreeAndNil(FServer)
+    else
+      Exit;   // còn yêu cầu web chưa thoát (người xem chậm…): để rò kênh / khoá lúc thoát app thay vì giải phóng khi còn dùng
   end;
   for i := 0 to High(FChans) do
     FChans[i].Free;
@@ -1172,10 +1175,18 @@ var
   urls, labels: TStrArr;
 begin
   pre := IncludeTrailingPathDelimiter(C.Dir) + '.pre';
+  if Recording then
+    C.PreUntil := Now;
   if (FCfg.PreSec <= 0) or (C.Cfg.Mode <> grMotion) or not InSchedule(C.Cfg.Hours, Now) then
   begin
     if C.Pre <> nil then
+    begin
+      // hết lịch giữa lúc đang / vừa ghi: dừng ffmpeg (đóng tệp) rồi dời nốt bộ đệm
+      C.Pre.Stop;
+      if (C.PreUntil > 0) and ((Now - C.PreUntil) * SecsPerDay < 30) then
+        MovePreAll(C);
       FreeAndNil(C.Pre);
+    end;
     Exit;
   end;
   if C.Pre = nil then
@@ -1206,7 +1217,8 @@ begin
     begin
       if not ParseSegName(names[i], t) then
         Continue;
-      if Recording then
+      // thuộc bản ghi: đang ghi, hoặc đoạn bắt đầu trước lúc hết ghi (đoạn cuối đóng tệp sau khi want đã tắt)
+      if Recording or ((C.PreUntil > 0) and (t <= C.PreUntil)) then
         RenameFile(IncludeTrailingPathDelimiter(pre) + names[i], IncludeTrailingPathDelimiter(C.Dir) + names[i])
       else if (Now - t) * SecsPerDay > FCfg.PreSec + 10 then
         SysUtils.DeleteFile(IncludeTrailingPathDelimiter(pre) + names[i]);
@@ -1250,7 +1262,7 @@ begin
     if Length(Result) > 0 then
       Exit;
     Sleep(150);
-  until GetTickCount64 - t0 > QWord(WaitMs);
+  until (GetTickCount64 - t0 > QWord(WaitMs)) or FStopping;
 end;
 
 procedure TGateway.ServeMjpeg(I: Integer; ARequest: TFPHTTPConnectionRequest);

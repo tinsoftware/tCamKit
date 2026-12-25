@@ -157,6 +157,7 @@ type
     procedure TrayShow(Sender: TObject);
     procedure TrayQuit(Sender: TObject);
     procedure ToTray;
+    procedure ToTrayAsync(Data: PtrInt);
   public
     constructor Create(AOwner: TComponent); override;
   end;
@@ -1053,7 +1054,7 @@ begin
     begin
       TLiveView(ActiveView).ResumeRecordings;
       if (TLiveView(ActiveView).RecordingCount > 0) and CfgTray then
-        ToTray
+        Application.QueueAsyncCall(@ToTrayAsync, 0)   // sau khi LCL hiện xong cửa sổ (Hide trong OnShow bị gtk2 bỏ qua)
       else
         WindowState := wsMinimized;
     end;
@@ -1183,7 +1184,12 @@ begin
     FTray.OnDblClick := @TrayShow;
   end;
   FTray.Visible := True;
+  {$IFDEF WINDOWS}
   Hide;
+  {$ELSE}
+  // Linux: GNOME gốc có thể không có khay hệ thống – thu nhỏ (vẫn mở lại được từ thanh tác vụ / Activities) thay vì ẩn hẳn
+  WindowState := wsMinimized;
+  {$ENDIF}
   if Views[mdLive] is TLiveView then
     FTray.BalloonHint := Format(_('tCamKit vẫn đang ghi %d kênh. Bấm biểu tượng này để mở lại.'), [TLiveView(Views[mdLive]).RecordingCount]);
   FTray.BalloonTitle := AppName;
@@ -1207,7 +1213,16 @@ begin
   FQuitting := True;
   if FTray <> nil then
     FTray.Visible := False;
+  // hiện lại trước khi đóng: nếu người dùng từ chối (đang có việc chạy) cửa sổ không bị ẩn mất mà không còn biểu tượng khay
+  TrayShow(nil);
   Close;
+  if not Application.Terminated then
+    FQuitting := False;
+end;
+
+procedure TMainForm.ToTrayAsync(Data: PtrInt);
+begin
+  ToTray;
 end;
 
 procedure TMainForm.OpenRecAt(const Folder: string; T: TDateTime);

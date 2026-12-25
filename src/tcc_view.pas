@@ -368,7 +368,9 @@ end;
 procedure TModeView.StatusClick(Sender: TObject);
 begin
   if (FJob is TFFTask) and not TFFTask(FJob).Finished then
-    if MessageDlg(AppName, _('Dừng việc đang chạy?'), mtConfirmation, [mbYes, mbNo], 0) = mrYes then
+    // trong lúc hộp hỏi mở, Tick vẫn chạy và có thể đã giải phóng FJob (việc vừa xong) → kiểm tra lại
+    if (MessageDlg(AppName, _('Dừng việc đang chạy?'), mtConfirmation, [mbYes, mbNo], 0) = mrYes) and
+      (FJob is TFFTask) and not TFFTask(FJob).Finished then
       TFFTask(FJob).Cancel;   // Tick nhận kết thúc như bình thường (lỗi "Đã dừng.")
 end;
 
