@@ -3474,6 +3474,63 @@ export const ARTICLES = [
       ],
     },
   },
+  {
+    id: 'app-lock', topic: 'an-toan', icon: 'lock-keyhole', date: '2026-12-26', tools: [], related: ['viewer-account', 'privacy-law', 'tv-monitor'],
+    vi: {
+      slug: 'khoa-phan-mem-xem-camera-mat-khau', name: 'Khoá phần mềm xem camera bằng mật khẩu trên máy dùng chung',
+      title: 'Khoá phần mềm xem camera bằng mật khẩu trên máy dùng chung: nhân viên chỉ xem trực tiếp, không xem lại, không xoá | tCamKit',
+      desc: 'Máy tính ở quầy, lễ tân nhiều người dùng: khoá phần mềm camera để nhân viên chỉ xem trực tiếp, còn xem lại, xoá bản ghi, sửa camera, thoát app cần mật khẩu; ẩn camera riêng tư.',
+      h1: 'Khoá phần mềm xem camera bằng mật khẩu',
+      lead: 'Máy tính ở quầy thu ngân hay lễ tân thường để mở cả ngày, ai cũng ngồi được. Không khoá thì bất kỳ ai cũng xem lại, xoá đoạn ghi, tắt ghi hình hay xem camera phòng riêng của chủ.',
+      secs: [
+        { h: 'Nên khoá những gì?', ul: [
+          'Xem lại và tải đoạn ghi – tránh xem trộm hoặc xoá dấu vết.',
+          'Thêm / sửa / xoá camera, đổi cài đặt.',
+          'Dừng ghi hình, thoát phần mềm – nhân viên không tắt được camera.',
+          'Camera riêng tư (văn phòng chủ, kho tiền): chỉ hiện khi mở khoá.'] },
+        { h: 'Hai mức khoá thường dùng', ul: [
+          'Khoá cả phần mềm khi mở: hợp máy cá nhân, laptop mang đi.',
+          'Vẫn xem trực tiếp, việc khác cần mật khẩu: hợp máy ở quầy – nhân viên theo dõi lưới camera nhưng không làm gì khác được.',
+          'Tự khoá sau vài phút không thao tác, khoá khi mở lại từ khay hệ thống.'] },
+        { h: 'Lưu ý khi đặt mật khẩu', ul: [
+          'Mật khẩu khoá phần mềm khác mật khẩu camera / đầu ghi.',
+          'Phần mềm tốt không có "cửa sau" – quên mật khẩu thì phải đặt lại danh sách camera; ghi nhớ mật khẩu ở nơi an toàn.',
+          'Bật nhật ký thao tác để biết ai mở khoá, xoá đoạn ghi lúc nào.'] },
+      ],
+      app: 'tCamKit (từ 0.9): Cài đặt › Bảo mật › Đặt mật khẩu. Bản miễn phí khoá cả app khi mở; Pro: vẫn xem trực tiếp – việc khác cần mật khẩu, tự khoá sau 5–60 phút, khoá khi mở lại từ khay, thoát chế độ trưng bày cần mật khẩu, kênh riêng tư (chỉ hiện khi mở khoá, trợ lý AI không bao giờ thấy). Ghi hình vẫn chạy khi khoá; nhật ký thao tác không ghi mật khẩu.',
+      faq: [
+        ['Khoá phần mềm có làm dừng ghi hình không?', 'Không – ghi hình, tự ghi theo cảnh báo vẫn chạy; chỉ giao diện bị khoá.'],
+        ['Có thể tắt khoá bằng cách xoá tệp cài đặt?', 'Trong tCamKit cấu hình khoá nằm trong danh sách camera đã mã hóa – xoá đi thì mất luôn danh sách camera, không mở khoá được bằng cách đó.'],
+      ],
+    },
+    en: {
+      slug: 'lock-camera-software-with-password', name: 'Lock your camera software with a password on shared PCs',
+      title: 'Lock camera viewing software with a password on shared PCs: staff see live view only, no playback, no deleting | tCamKit',
+      desc: 'Counter and reception PCs are shared: lock the camera software so staff only see live view, while playback, deleting recordings, editing cameras and quitting need a password; hide private cameras.',
+      h1: 'Lock your camera software with a password',
+      lead: 'Counter and reception PCs often stay on all day and anyone can sit down. Without a lock, anyone can play back footage, delete clips, stop recording or watch the owner’s private cameras.',
+      secs: [
+        { h: 'What should be locked?', ul: [
+          'Playback and clip downloads – no snooping or covering tracks.',
+          'Adding / editing / deleting cameras, changing settings.',
+          'Stopping recording and quitting – staff can’t switch cameras off.',
+          'Private cameras (owner’s office, cash room): shown only when unlocked.'] },
+        { h: 'Two common lock levels', ul: [
+          'Lock the whole app at start: suits personal PCs and laptops.',
+          'Keep live view, everything else needs the password: suits counter PCs – staff watch the grid but can’t do anything else.',
+          'Auto-lock after a few idle minutes, lock when restored from the system tray.'] },
+        { h: 'Password tips', ul: [
+          'The software lock password is different from camera / NVR passwords.',
+          'Good software has no back door – if you forget it you reset the camera list; store the password safely.',
+          'Turn on an activity log to see who unlocked or deleted clips and when.'] },
+      ],
+      app: 'tCamKit (since 0.9): Settings › Security › Set password. The free edition locks the whole app at start; Pro adds keep-live-view locking, auto-lock after 5–60 minutes, lock on tray restore, password to leave kiosk mode, and private channels (shown only when unlocked, never visible to AI assistants). Recording keeps running while locked; the activity log never records passwords.',
+      faq: [
+        ['Does locking stop recording?', 'No – recording and alert-triggered recording keep running; only the interface is locked.'],
+        ['Can the lock be removed by deleting a settings file?', 'In tCamKit the lock lives inside the encrypted camera list – deleting it deletes the camera list too, so that doesn’t unlock anything.'],
+      ],
+    },
+  },
 ];
 
 /** đường dẫn trang tổng hợp (không có a) hoặc một bài – giống tFolderAudit: /bai-viet/<slug vi> · /en/guides/<slug en> */
