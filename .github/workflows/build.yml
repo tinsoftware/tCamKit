@@ -391,6 +391,18 @@ jobs:
           TCC_DATA=$PWD/out/mcp python3 tests/test_mcp.py ./bin/tCamKit-cli
           # extension trình duyệt tKit tinsoftware (skill tkit-link mục 7d): khung tin, tcc.open, không lộ mật khẩu, --browser-install vào HOME tạm
           python3 tests/test_nativehost.py ./bin/tCamKit-cli $PWD/out/nh
+          # 0.9: khoá app – lệnh đụng camera và MCP cần TCC_LOCK_PASS; mật khẩu không nằm ở tệp nào (chỉ băm, trong danh sách đã mã hóa)
+          TCC_DATA=$PWD/out/mcp TCC_NEW_LOCK_PASS=khoa1234 ./bin/tCamKit-cli --lock set --level live
+          TCC_DATA=$PWD/out/mcp ./bin/tCamKit-cli --lock status | grep -q 'bật'
+          ! TCC_DATA=$PWD/out/mcp ./bin/tCamKit-cli --list
+          ! TCC_DATA=$PWD/out/mcp TCC_LOCK_PASS=sai ./bin/tCamKit-cli --list
+          TCC_DATA=$PWD/out/mcp TCC_LOCK_PASS=khoa1234 ./bin/tCamKit-cli --list | grep -q 'Cong truoc'
+          TCC_DATA=$PWD/out/mcp ./bin/tCamKit-cli --brands > /dev/null
+          printf '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_devices","arguments":{}}}\n' | TCC_DATA=$PWD/out/mcp ./bin/tCamKit-cli --mcp | grep -q TCC_LOCK_PASS
+          ! grep -rq 'khoa1234' out/mcp/
+          grep -q 'cli-wrong-pass' out/mcp/activity.csv
+          TCC_DATA=$PWD/out/mcp TCC_LOCK_PASS=khoa1234 ./bin/tCamKit-cli --lock off
+          TCC_DATA=$PWD/out/mcp ./bin/tCamKit-cli --list | grep -q 'Cong truoc'
           # lỗi ffmpeg không khớp mẫu nào ("Invalid data…" khi cổng RTSP trỏ nhầm cổng web) vẫn phải che mật khẩu
           python3 -c "import socket,threading
           s=socket.socket(); s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1); s.bind(('127.0.0.1',8657)); s.listen(5)

@@ -1,0 +1,27 @@
+Free Pascal Compiler version 3.2.2+dfsg-32 [2024/01/05] for x86_64
+Copyright (c) 1993-2021 by Florian Klaempfl and others
+Target OS: Linux for x86-64
+Compiling tcccli.lpr
+Compiling ./src/tcc_cli.pas
+Compiling ./src/tcc_i18n.pas
+Compiling ./src/tcc_cams.pas
+tcc_cams.pas(170,15) Warning: Comment level 2 found
+Compiling ./src/tcc_crypto.pas
+tcc_cams.pas(766,21) Warning: function result variable of a managed type does not seem to be initialized
+Compiling ./src/tcc_onvif.pas
+Compiling ./src/tcc_stream.pas
+Compiling ./src/tcc_timeline.pas
+tcc_timeline.pas(136,3) Note: Local variable "t" not used
+tcc_timeline.pas(493,21) Warning: function result variable of a managed type does not seem to be initialized
+Compiling ./src/tcc_gateway.pas
+Compiling ./src/tcc_events.pas
+Compiling ./src/tcc_health.pas
+tcc_gateway.pas(1642,27) Note: Local variable "q" is assigned but never used
+Compiling ./src/tcc_mcp.pas
+Compiling ./src/tcc_lock.pas
+tcc_lock.pas(3,5) Warning: Comment level 2 found
+Compiling ./src/tcc_nativehost.pas
+Linking bin/tcccli
+14344 lines compiled, 1.0 sec
+4 warning(s) issued
+2 note(s) issued

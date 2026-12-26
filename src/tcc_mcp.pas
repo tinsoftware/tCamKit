@@ -25,7 +25,7 @@ implementation
 
 uses
   StrUtils, Math, DateUtils, fpjson, jsonparser, base64,
-  tcc_brand, tcc_sys, tcc_cams, tcc_stream, tcc_onvif, tcc_timeline, tcc_tools, tcc_events, tcc_health;
+  tcc_brand, tcc_sys, tcc_cams, tcc_stream, tcc_onvif, tcc_timeline, tcc_tools, tcc_events, tcc_health, tcc_lock;
 
 const
   PROTO_VERSIONS: array[0..2] of string = ('2025-06-18', '2025-03-26', '2024-11-05');   {noi18n}
@@ -168,6 +168,8 @@ begin
   for i := 0 to ChanCount(C) - 1 do
   begin
     ch := ChanNo(C, i);
+    if ChanPrivate(C, ch) then
+      Continue;   // kênh riêng tư (0.9): trợ lý AI không bao giờ thấy
     chans.Add(TJSONObject.Create(['channel', ch, 'name', ChanName(C, ch), 'hidden', ChanHidden(C, ch)]));
   end;
   Result.Add('channels', chans);
@@ -469,6 +471,8 @@ begin
   ch := JInt(Args, 'channel', 0);
   if ch <= 0 then
     ch := ChanNo(c, 0);
+  if ChanPrivate(c, ch) then
+    raise EMcpError.Create('this channel is private – not available to AI assistants');   {noi18n}
   if FFmpegExe = '' then
     raise EMcpError.Create('ffmpeg is not installed yet – open tCamKit once (Settings › Tools) to download it.');   {noi18n}
   dir := IncludeTrailingPathDelimiter(DataDir) + 'mcp-snapshots' + PathDelim;   {noi18n}
@@ -706,8 +710,15 @@ end;
 
 function CallTool(const Name: string; Args: TJSONObject; Content: TJSONArray): TJSONObject;
 var
-  img: string;
+  img, lockErr: string;
 begin
+  // khoá app: công cụ đụng tới camera / bản ghi cần TCC_LOCK_PASS trong cấu hình máy chủ MCP của trợ lý AI
+  if not ((Name = 'brands') or (Name = 'rtsp_url') or (Name = 'storage_estimate')) then
+  begin
+    LoadCams;
+    if not LockCliOk(lockErr) then
+      raise EMcpError.Create(lockErr);
+  end;
   case Name of
     'list_devices': Result := ToolListDevices(Args);
     'device_status': Result := ToolDeviceStatus(Args);

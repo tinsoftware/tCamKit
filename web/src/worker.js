@@ -66,8 +66,8 @@ export default {
         headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300', 'Content-Security-Policy': cspWith(CSP, b, z), ...SEC },
       });
     }
-    // đường dẫn lạ dưới /en → trang chủ tiếng Anh; còn lại: file tĩnh (js, phông, ảnh) hoặc 404
-    if (p.startsWith('/en/') && !p.startsWith('/en/fonts')) return Response.redirect(url.origin + '/en', 301);
+    // đường dẫn lạ dưới /en → 404 thật (301 về trang chủ là "soft 404" – công cụ tìm kiếm coi là lỗi); còn lại: file tĩnh hoặc 404
+    if (p.startsWith('/en/') && !p.startsWith('/en/fonts')) return new Response('Not found', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8', ...SEC } });
     if (env.ASSETS) return env.ASSETS.fetch(req);
     return new Response('Not found', { status: 404 });
   },

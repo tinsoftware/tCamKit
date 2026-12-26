@@ -34,6 +34,10 @@ function CfgEventRec: Integer;
 function CfgEventRecMin: Integer;
 function CfgKeepDays: Integer;
 procedure SetCfgRecording(EvRec, EvMin, Keep: Integer);
+{ khi mở app (0.9): 'home' trang chủ · 'live' tLive bố cục lần trước · 'view:<tên>' tLive bố cục đã lưu ·
+  'kiosk:' / 'kiosk:<tên>' chế độ trưng bày (toàn màn hình, chỉ lưới) với bố cục lần trước / bố cục đã lưu }
+function CfgStartup: string;
+procedure SetCfgStartup(const V: string);
 { đóng cửa sổ khi đang ghi → thu xuống khay hệ thống (vẫn ghi) }
 function CfgTray: Boolean;
 procedure SetCfgTray(V: Boolean);
@@ -48,7 +52,8 @@ const
   SP_TOOLS = 1;
   SP_LINK = 2;
   SP_AI = 3;
-  SP_PRO = 4;
+  SP_SEC = 4;
+  SP_PRO = 5;
 
 { OnCheckUpdate: kiểm tra bản mới (cửa sổ chính báo kết quả) · OnRelaunch: mở lại app để áp dụng ngôn ngữ / cỡ chữ }
 procedure ShowSettings(AOwner: TComponent; Page: Integer; OnCheckUpdate, OnRelaunch: TNotifyEvent);
@@ -60,7 +65,7 @@ uses
   {$IFDEF WINDOWS}Windows, Registry,{$ENDIF}
   IniFiles, Math, StrUtils, Process, Forms, Controls, Graphics, StdCtrls, ExtCtrls, Dialogs, LCLIntf,
   tkit_link, tcc_brand, tcc_ui, tcc_sys, tcc_i18n, tcc_tools, tcc_media, tcc_update, tcc_license, tcc_proform,
-  tcc_kitlink, tcc_stream, tcc_xmenu, tcc_mcp, tcc_mcpclients, tkit_browser, tcc_nativehost;
+  tcc_kitlink, tcc_stream, tcc_xmenu, tcc_mcp, tcc_mcpclients, tcc_cams, tcc_lock, tcc_quick, tkit_browser, tcc_nativehost;
 
 { ───────── settings.ini ───────── }
 
@@ -208,6 +213,16 @@ end;
 function CfgTray: Boolean;
 begin
   Result := ReadS('tray', '1') = '1';
+end;
+
+function CfgStartup: string;
+begin
+  Result := ReadS('startup', 'home');   {noi18n}
+end;
+
+procedure SetCfgStartup(const V: string);
+begin
+  WriteS('startup', V);
 end;
 
 procedure SetCfgTray(V: Boolean);
@@ -475,14 +490,20 @@ type
   TSettingsForm = class(TShellDlg)
   private
     FNav: TPanel;
-    FNavBtn: array[0..4] of TTccButton;
-    FPages: array[0..4] of TScrollBox;
+    FNavBtn: array[0..5] of TTccButton;
+    FPages: array[0..5] of TScrollBox;
     FCur: TScrollBox;
     FY, FW: Integer;
     FOnCheck, FOnRelaunch: TNotifyEvent;
     CLang, CZoom: TComboBox;
     XPromo, XUpd, XHw, XPause, XMenu, XEvents: TCheckBox;
     CEvRec, CEvMin, CKeep: TComboBox;
+    LblLock: TLabel;
+    CStart: TComboBox;
+    FStartKeys: TStringList;
+    BtnLockSet, BtnLockOff: TTccButton;
+    CLockLevel, CLockIdle: TComboBox;
+    XLockTray, XLockKiosk: TCheckBox;
     XTray, XAuto: TCheckBox;
     LblTools, LblPro, LblClean, LblTmp: TLabel;
     LblLink: array of TLabel;
@@ -503,6 +524,13 @@ type
     function Check(const Cap: string): TCheckBox;
     procedure LangChange(Sender: TObject);
     procedure RecChange(Sender: TObject);
+    procedure AddStart(const Key, Cap: string);
+    procedure StartChange(Sender: TObject);
+    procedure RefreshLock;
+    procedure LockSetClick(Sender: TObject);
+    procedure LockOffClick(Sender: TObject);
+    procedure LockOptChange(Sender: TObject);
+    procedure ActivityClick(Sender: TObject);
     procedure TrayChange(Sender: TObject);
     procedure ZoomChange(Sender: TObject);
     procedure PromoChange(Sender: TObject);
@@ -545,11 +573,12 @@ end;
 
 constructor TSettingsForm.CreateDlg(AOwner: TComponent; OnCheck, OnRelaunch: TNotifyEvent);
 const
-  PAGE_ICONS: array[0..4] of string = ('sliders-horizontal', 'wrench', 'link', 'bot', 'badge-check');
+  PAGE_ICONS: array[0..5] of string = ('sliders-horizontal', 'wrench', 'link', 'bot', 'shield-check', 'badge-check');
 var
   i: Integer;
   b: TTccButton;
   ka: TKitAction;
+  v: string;
 begin
   inherited CreateShell(AOwner, _('Cài đặt') + ' – ' + AppName, _('Cài đặt'), S(860));
   FOnCheck := OnCheck;
@@ -593,6 +622,20 @@ begin
     XMenu.Checked := XMenuInstalled;
     XMenu.OnChange := @MenuChange;
   end;
+  Sec(_('Khi mở app'));
+  CStart := Combo(_('Mở ra'), []);
+  FStartKeys := TStringList.Create;
+  AddStart('home', _('Trang chủ (có Xem nhanh)'));   {noi18n}
+  AddStart('live', _('tLive – bố cục lần trước'));   {noi18n}
+  for v in SavedViewNames do
+    AddStart('view:' + v, Format(_('tLive – bố cục "%s"'), [v]));   {noi18n}
+  AddStart('kiosk:', _('Trưng bày (kiosk) – bố cục lần trước'));   {noi18n}
+  for v in SavedViewNames do
+    AddStart('kiosk:' + v, Format(_('Trưng bày (kiosk) – bố cục "%s"'), [v]));   {noi18n}
+  CStart.ItemIndex := Max(0, FStartKeys.IndexOf(CfgStartup));
+  CStart.OnChange := @StartChange;
+  Note(_('Trưng bày (kiosk): toàn màn hình chỉ có lưới camera, tự xoay trang theo bố cục – hợp TV ở quầy / phòng bảo vệ. Esc để thoát (cần mật khẩu nếu bật ở Bảo mật).') + ' ' +
+    _('Ghim kênh lên trang chủ: chuột phải ô trong tLive › Ghim lên trang chủ; bố cục: Lưới › Ghim lên trang chủ.'), ClrMuted);
   Sec(_('Xem trực tiếp'));
   XHw := Check(_('Giải mã hình bằng card đồ hoạ (GPU) khi máy có – nhẹ CPU khi xem nhiều camera'));
   XHw.Checked := CfgHwDecode;
@@ -731,7 +774,33 @@ begin
   Note(_('Câu hỏi mẫu: "Liệt kê camera ở cửa hàng" · "Kiểm tra camera nào đang offline" · "Ổ 4 TB lưu được bao nhiêu ngày cho 8 camera 4MP H.265?" · "Tìm camera trong mạng".'), ClrMuted);
   EndPage;
 
-  NewPage(SP_PRO, _('Bản quyền & cập nhật'), PAGE_ICONS[4]);
+  // ── Bảo mật (0.9): khoá app bằng mật khẩu, nhật ký thao tác
+  NewPage(SP_SEC, _('Bảo mật'), PAGE_ICONS[4]);
+  Sec(_('Khoá app bằng mật khẩu'));
+  LblLock := Note('', ClrText);
+  Inc(FY, S(4));
+  BtnLockSet := Btn(_('Đặt mật khẩu…'), 'lock-keyhole', bkPrimary, S(24), @LockSetClick);
+  BtnLockOff := Btn(_('Gỡ khoá…'), 'trash-2', bkLight, BtnLockSet.Left + BtnLockSet.Width + S(10), @LockOffClick);
+  Inc(FY, S(48));
+  CLockLevel := Combo(_('Khi khoá'), [_('Khoá cả app khi mở'), _('Vẫn xem trực tiếp – việc khác cần mật khẩu (Pro)')]);
+  CLockLevel.OnChange := @LockOptChange;
+  CLockIdle := Combo(_('Tự khoá sau (Pro)'), [_('Không'), '5 ' + _('phút'), '10 ' + _('phút'), '30 ' + _('phút'), '60 ' + _('phút')]);
+  CLockIdle.OnChange := @LockOptChange;
+  XLockTray := Check(_('Khoá khi mở lại từ khay hệ thống (Pro)'));
+  XLockTray.OnChange := @LockOptChange;
+  XLockKiosk := Check(_('Thoát chế độ trưng bày (kiosk) cần mật khẩu (Pro)'));
+  XLockKiosk.OnChange := @LockOptChange;
+  Note(_('Ghi hình vẫn chạy khi app khoá. Quên mật khẩu: không có cách mở nào khác – đặt lại sẽ cất danh sách camera (bản ghi giữ nguyên). ') +
+    _('Khi đã khoá, dòng lệnh và trợ lý AI (MCP) cần biến môi trường TCC_LOCK_PASS; tCam Gateway chạy như cũ (có mật khẩu web riêng).'), ClrMuted);
+  Note(_('Kênh riêng tư (Pro): chuột phải ô › Kênh riêng tư – chỉ hiện khi app đã mở khoá (lưới, cây, sơ đồ, xem nhanh); trợ lý AI không bao giờ thấy.'), ClrMuted);
+  Sec(_('Nhật ký thao tác'));
+  Note(_('Ghi lại mở khoá / sai mật khẩu, xoá / khoá / xuất đoạn ghi, thêm / sửa / xoá camera – không bao giờ ghi mật khẩu.'), ClrText);
+  Btn(_('Mở nhật ký thao tác'), 'file-text', bkLight, S(24), @ActivityClick);
+  Inc(FY, S(48));
+  RefreshLock;
+  EndPage;
+
+  NewPage(SP_PRO, _('Bản quyền & cập nhật'), PAGE_ICONS[5]);
   Sec(_('Bản quyền Pro'));
   LblPro := Note(ProSettingsText, ClrText);
   LblPro.Height := S(44);
@@ -918,7 +987,9 @@ begin
   else if I = SP_LINK then
     RefreshLinks
   else if I = SP_AI then
-    RefreshMcp;
+    RefreshMcp
+  else if I = SP_SEC then
+    RefreshLock;
 end;
 
 procedure TSettingsForm.AskRelaunch;
@@ -965,6 +1036,129 @@ begin
   if FLoading then
     Exit;
   SetCfgRecording(Max(0, CEvRec.ItemIndex), MINS[EnsureRange(CEvMin.ItemIndex, 0, 3)], DAYS[EnsureRange(CKeep.ItemIndex, 0, 5)]);
+end;
+
+const
+  LOCK_IDLE: array[0..4] of Integer = (0, 5, 10, 30, 60);
+
+procedure TSettingsForm.AddStart(const Key, Cap: string);
+begin
+  FStartKeys.Add(Key);
+  CStart.Items.Add(Cap);
+end;
+
+procedure TSettingsForm.StartChange(Sender: TObject);
+begin
+  if not FLoading and (CStart.ItemIndex >= 0) and (CStart.ItemIndex < FStartKeys.Count) then
+    SetCfgStartup(FStartKeys[CStart.ItemIndex]);
+end;
+
+procedure TSettingsForm.RefreshLock;
+var
+  on, pro: Boolean;
+begin
+  on := LockEnabled;
+  pro := ProActive;
+  FLoading := True;
+  try
+    if not on then
+      LblLock.Caption := _('Đang tắt – ai mở máy cũng xem, sửa, xoá được mọi thứ trong tCamKit.')
+    else if LockLevel = llLive then
+      LblLock.Caption := _('Đang bật – vẫn xem trực tiếp; xem lại, sửa camera, cài đặt, thoát app cần mật khẩu.')
+    else
+      LblLock.Caption := _('Đang bật – mở app phải nhập mật khẩu.');
+    if not pro then
+      LblLock.Caption := LblLock.Caption + ' ' + _('Bản miễn phí: khoá cả app khi mở; các tuỳ chọn (Pro) cần kích hoạt Pro.');
+    BtnLockSet.Caption := IfThen(on, _('Đổi mật khẩu…'), _('Đặt mật khẩu…'));
+    BtnLockSet.FitWidth;
+    BtnLockOff.Left := BtnLockSet.Left + BtnLockSet.Width + S(10);
+    BtnLockOff.Visible := on;
+    CLockLevel.ItemIndex := Ord(LockLevelSet);
+    CLockIdle.ItemIndex := Max(0, IndexOfInt(LOCK_IDLE, LockIdleMin));
+    XLockTray.Checked := LockOnTray;
+    XLockKiosk.Checked := LockKiosk;
+    CLockLevel.Enabled := on and pro;
+    CLockIdle.Enabled := on and pro;
+    XLockTray.Enabled := on and pro;
+    XLockKiosk.Enabled := on and pro;
+  finally
+    FLoading := False;
+  end;
+end;
+
+{ đặt / đổi: đổi phải đúng mật khẩu cũ; mật khẩu mới nhập 2 lần (ít nhất 4 ký tự – mã PIN cũng được) }
+procedure TSettingsForm.LockSetClick(Sender: TObject);
+var
+  cur, p1, p2: string;
+begin
+  if LockEnabled then
+  begin
+    cur := '';
+    if not InputQuery(AppName, _('Mật khẩu hiện tại:'), True, cur) then
+      Exit;
+    if not LockVerify(cur) then
+    begin
+      LogActivity('wrong-pass', 'change');   {noi18n}
+      MessageDlg(AppName, _('Sai mật khẩu.'), mtError, [mbOK], 0);
+      Exit;
+    end;
+  end;
+  p1 := '';
+  if not InputQuery(AppName, _('Mật khẩu mới (ít nhất 4 ký tự, mã PIN cũng được):'), True, p1) then
+    Exit;
+  if Length(p1) < 4 then
+  begin
+    MessageDlg(AppName, _('Mật khẩu quá ngắn.'), mtWarning, [mbOK], 0);
+    Exit;
+  end;
+  p2 := '';
+  if not InputQuery(AppName, _('Nhập lại mật khẩu mới:'), True, p2) then
+    Exit;
+  if p1 <> p2 then
+  begin
+    MessageDlg(AppName, _('Hai lần nhập không khớp.'), mtWarning, [mbOK], 0);
+    Exit;
+  end;
+  LockApply(p1, LockLevelSet, LockIdleMin, LockOnTray, LockKiosk);
+  if CamsLocked or not LockEnabled then
+    MessageDlg(AppName, _('Không lưu được: danh sách camera chưa mở được trên máy này.'), mtError, [mbOK], 0)
+  else
+    MessageDlg(AppName, _('Đã đặt khoá app. Ghi nhớ mật khẩu – quên thì phải thêm lại danh sách camera.'), mtInformation, [mbOK], 0);
+  RefreshLock;
+end;
+
+procedure TSettingsForm.LockOffClick(Sender: TObject);
+var
+  cur: string;
+begin
+  cur := '';
+  if not InputQuery(AppName, _('Mật khẩu hiện tại:'), True, cur) then
+    Exit;
+  if not LockVerify(cur) then
+  begin
+    LogActivity('wrong-pass', 'remove');   {noi18n}
+    MessageDlg(AppName, _('Sai mật khẩu.'), mtError, [mbOK], 0);
+    Exit;
+  end;
+  LockApply('', llFull, 0, False, False);
+  RefreshLock;
+end;
+
+procedure TSettingsForm.LockOptChange(Sender: TObject);
+begin
+  if FLoading or not LockEnabled then
+    Exit;
+  LockOptions(TLockLevel(EnsureRange(CLockLevel.ItemIndex, 0, 1)), LOCK_IDLE[EnsureRange(CLockIdle.ItemIndex, 0, 4)],
+    XLockTray.Checked, XLockKiosk.Checked);
+  LogActivity('lock-options', '');   {noi18n}
+  RefreshLock;
+end;
+
+procedure TSettingsForm.ActivityClick(Sender: TObject);
+begin
+  if not FileExists(ActivityFile) then
+    LogActivity('open-log', '');   {noi18n}
+  OpenInShell(ActivityFile);
 end;
 
 procedure TSettingsForm.TrayChange(Sender: TObject);

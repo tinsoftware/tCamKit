@@ -65,6 +65,8 @@ type
   private
     FList: TListView;
     FTl: TTimeline;
+    FTlBox: TScrollBox;
+    FRoot: string;   // thư mục gốc đang xem ('' = thư mục ghi mặc định)
     FTlBar: TPanel;
     CDay, CSpeed: TTccCombo;
     LTl: TLabel;
@@ -95,6 +97,7 @@ type
     procedure SizeClick(Sender: TObject);
     procedure DelClick(Sender: TObject);
     procedure LockClick(Sender: TObject);
+    function Root: string;
     procedure OtherClick(Sender: TObject);
     procedure ListDbl(Sender: TObject);
     procedure CutDone(Ok: Boolean; const Err: string);
@@ -108,13 +111,15 @@ type
     function HandleKey(Key: Word; Shift: TShiftState): Boolean; override;
     { chọn ngày của T, hàng của thư mục ghi Folder và vạch giờ T (từ hộp thoại Sự kiện) }
     procedure GotoTime(const Folder: string; T: TDateTime);
+    { mở thư mục ghi bất kỳ (USB, ổ khác – menu Explorer / kéo thả): thư mục gốc có các thư mục camera, hoặc chính thư mục một camera }
+    procedure OpenFolder(const Dir: string);
     destructor Destroy; override;
   end;
 
 implementation
 
 uses
-  StrUtils, DateUtils, tcc_brand, tcc_i18n, tcc_sys, tcc_media, tcc_tools, tcc_recent, tcc_kitlink;
+  StrUtils, DateUtils, tcc_brand, tcc_i18n, tcc_sys, tcc_media, tcc_tools, tcc_recent, tcc_kitlink, tcc_lock;
 
 const
   SPEEDS: array[0..4] of Integer = (1, 2, 4, 8, 16);
@@ -376,6 +381,13 @@ end;
 function TTimeline.DoMouseWheel(Shift: TShiftState; WheelDelta: Integer; MousePos: TPoint): Boolean;
 begin
   Result := True;
+  // Shift + lăn chuột: cuộn danh sách camera (nhiều hơn ~10 hàng); lăn thường: phóng to / thu nhỏ giờ
+  if (ssShift in Shift) and (Parent is TScrollBox) then
+  begin
+    with TScrollBox(Parent).VertScrollBar do
+      Position := Position - Sign(WheelDelta) * S(66);
+    Exit;
+  end;
   if WheelDelta > 0 then
     Zoom(0.5, MousePos.X)
   else
@@ -460,19 +472,27 @@ begin
   LTl.Parent := FTlBar;
   LTl.ShowAccelChar := False;
   LTl.Font.Color := ClrMuted;
-  LTl.Caption := _('Bấm chọn thời điểm · bấm đúp để phát · Shift + kéo để chọn đoạn · lăn chuột để phóng to');
+  LTl.Caption := _('Bấm chọn thời điểm · bấm đúp để phát · Shift + kéo để chọn đoạn · lăn chuột để phóng to · Shift + lăn để cuộn');
   LTl.SetBounds(S(400), S(18), S(800), S(20));
+  // khung cuộn: đầu ghi 16 – 64 kênh vẫn xem / chọn được mọi hàng (thanh cuộn hoặc Shift + lăn chuột)
+  FTlBox := TScrollBox.Create(Self);
+  FTlBox.Parent := Work;
+  FTlBox.Align := alTop;
+  FTlBox.Top := FTlBar.Top + FTlBar.Height;
+  FTlBox.BorderStyle := bsNone;
+  FTlBox.HorzScrollBar.Visible := False;
+  FTlBox.VertScrollBar.Tracking := True;
+  FTlBox.BorderSpacing.Left := S(12);
+  FTlBox.BorderSpacing.Right := S(12);
   FTl := TTimeline.Create(Self);
   FTl.FView := Self;
-  FTl.Parent := Work;
+  FTl.Parent := FTlBox;
   FTl.Align := alTop;
-  FTl.Top := FTlBar.Top + FTlBar.Height;
-  FTl.BorderSpacing.Left := S(12);
-  FTl.BorderSpacing.Right := S(12);
   FTl.TabStop := True;
   FTl.ShowHint := True;
   FTl.Hint := _('Thanh xanh = đoạn đã ghi · vạch cam = ảnh chụp · vạch đỏ = cảnh báo do camera phát hiện. Bấm chọn giờ, bấm đúp để phát, lăn chuột phóng to, Shift + kéo chọn đoạn.');
   FTl.Height := FTl.PrefH;
+  FTlBox.Height := Min(FTl.PrefH, S(330));
 
   FList := TListView.Create(Self);
   FList.Parent := Work;
@@ -494,9 +514,54 @@ begin
   LoadDays;
 end;
 
+procedure SortItemsDesc(var A: array of TRecItem);
+
+  procedure QS(L, R: Integer);
+  var
+    i, j: Integer;
+    pv: TDateTime;
+    t: TRecItem;
+  begin
+    while L < R do
+    begin
+      i := L;
+      j := R;
+      pv := A[(L + R) shr 1].When;
+      repeat
+        while A[i].When > pv do
+          Inc(i);
+        while A[j].When < pv do
+          Dec(j);
+        if i <= j then
+        begin
+          t := A[i];
+          A[i] := A[j];
+          A[j] := t;
+          Inc(i);
+          Dec(j);
+        end;
+      until i > j;
+      if j - L < R - i then
+      begin
+        QS(L, j);
+        L := i;
+      end
+      else
+      begin
+        QS(i, R);
+        R := j;
+      end;
+    end;
+  end;
+
+begin
+  if Length(A) > 1 then
+    QS(0, High(A));
+end;
+
 procedure TRecView.Scan;
 var
-  root: string;
+  rdir: string;
   dirs: TSearchRec;
   files: TSearchRec;
   it: TListItem;
@@ -506,13 +571,13 @@ var
   tmp: TRecItem;
 begin
   FItems := nil;
-  root := IncludeTrailingPathDelimiter(DefaultOutputDir);
-  if FindFirst(root + '*', faDirectory, dirs) = 0 then
+  rdir := IncludeTrailingPathDelimiter(Root);
+  if FindFirst(rdir + '*', faDirectory, dirs) = 0 then
   try
     repeat
       if ((dirs.Attr and faDirectory) = 0) or (dirs.Name = '.') or (dirs.Name = '..') then
         Continue;
-      if FindFirst(root + dirs.Name + PathDelim + '*', faAnyFile, files) = 0 then
+      if FindFirst(rdir + dirs.Name + PathDelim + '*', faAnyFile, files) = 0 then
       try
         repeat
           if (files.Attr and faDirectory) <> 0 then
@@ -520,7 +585,7 @@ begin
           ext := LowerCase(ExtractFileExt(files.Name));
           if (ext <> '.mp4') and (ext <> '.jpg') and (ext <> '.mkv') then
             Continue;
-          r.Path := root + dirs.Name + PathDelim + files.Name;
+          r.Path := rdir + dirs.Name + PathDelim + files.Name;
           r.Cam := dirs.Name;
           if not ParseSegName(files.Name, r.When) then   // giờ bắt đầu ghi theo tên tệp; tệp khác: giờ sửa tệp
             r.When := FileDateToDateTime(files.Time);
@@ -536,18 +601,8 @@ begin
   finally
     FindClose(dirs);
   end;
-  // mới nhất trước (sắp xếp chèn – vài trăm tệp)
-  for i := 1 to High(FItems) do
-  begin
-    tmp := FItems[i];
-    j := i - 1;
-    while (j >= 0) and (FItems[j].When < tmp.When) do
-    begin
-      FItems[j + 1] := FItems[j];
-      Dec(j);
-    end;
-    FItems[j + 1] := tmp;
-  end;
+  // mới nhất trước (sắp xếp nhanh – hàng chục nghìn tệp đến theo thứ tự cũ → mới là trường hợp xấu nhất của sắp xếp chèn)
+  SortItemsDesc(FItems);
   FList.Items.BeginUpdate;
   try
     FList.Items.Clear;
@@ -564,7 +619,7 @@ begin
   finally
     FList.Items.EndUpdate;
   end;
-  SetStatus(Format(_('%d tệp trong %s'), [Length(FItems), DefaultOutputDir]));
+  SetStatus(Format(_('%d tệp trong %s'), [Length(FItems), Root]));
 end;
 
 function TRecView.SelItem: Integer;
@@ -609,6 +664,9 @@ end;
 
 procedure TRecView.CutDone(Ok: Boolean; const Err: string);
 begin
+  // danh sách ffconcat tạm của Xuất đoạn đã chọn
+  if SameText(ExtractFileExt(FCutSrc), '.ffconcat') then
+    SysUtils.DeleteFile(FCutSrc);
   if Ok then
   begin
     SetStatus(_('Đã cắt: ') + FCutDst);
@@ -682,10 +740,10 @@ begin
   FDays.Clear;
   FDays.Sorted := True;
   FDays.Duplicates := dupIgnore;
-  cams := CamFolders(DefaultOutputDir);
+  cams := CamFolders(Root);
   for i := 0 to High(cams) do
   begin
-    days := SegDays(IncludeTrailingPathDelimiter(DefaultOutputDir) + cams[i]);
+    days := SegDays(IncludeTrailingPathDelimiter(Root) + cams[i]);
     for k := 0 to High(days) do
       FDays.Add(days[k]);
   end;
@@ -727,17 +785,17 @@ begin
   FTl.FAt := 0;
   FTl.FSel0 := 0;
   FTl.FSel1 := 0;
-  cams := CamFolders(DefaultOutputDir);
+  cams := CamFolders(Root);
   // cảnh báo từ camera trong ngày (nhật ký tcc_events) – khớp hàng theo thư mục ghi của kênh
   evs := ReadEventLogRange(day, day + 1, 20000);
   for i := 0 to High(cams) do
   begin
-    segs := ListSegs(IncludeTrailingPathDelimiter(DefaultOutputDir) + cams[i], day);
+    segs := ListSegs(IncludeTrailingPathDelimiter(Root) + cams[i], day);
     if Length(segs) = 0 then
       Continue;
     SetLength(FTl.FRows, Length(FTl.FRows) + 1);
     FTl.FRows[High(FTl.FRows)].Cam := cams[i];
-    FTl.FRows[High(FTl.FRows)].Dir := IncludeTrailingPathDelimiter(DefaultOutputDir) + cams[i];
+    FTl.FRows[High(FTl.FRows)].Dir := IncludeTrailingPathDelimiter(Root) + cams[i];
     FTl.FRows[High(FTl.FRows)].Segs := segs;
     for k := 0 to High(evs) do
       if evs[k].Active and SameText(evs[k].Folder, cams[i]) and (evs[k].T >= day) and (evs[k].T < day + 1) then
@@ -749,7 +807,9 @@ begin
   end;
   if Length(FTl.FRows) > 0 then
     FTl.FRow := 0;
-  FTl.Height := Min(FTl.PrefH, S(330));
+  FTl.Height := FTl.PrefH;
+  FTlBox.Height := Min(FTl.PrefH, S(330));
+  FTlBox.VertScrollBar.Position := 0;
   FTl.Invalidate;
 end;
 
@@ -1042,7 +1102,10 @@ begin
   if not SysUtils.DeleteFile(FItems[i].Path) then
     Fail(_('Không xóa được (tệp đang mở?).'))
   else
+  begin
     SetSegLocked(FItems[i].Path, False);
+    LogActivity('recording-delete', FItems[i].Cam + ' / ' + ExtractFileName(FItems[i].Path));   {noi18n}
+  end;
   Scan;
 end;
 
@@ -1059,6 +1122,7 @@ begin
   end;
   v := not SegLocked(FItems[i].Path);
   SetSegLocked(FItems[i].Path, v);
+  LogActivity(IfThen(v, 'recording-lock', 'recording-unlock'), FItems[i].Cam + ' / ' + ExtractFileName(FItems[i].Path));   {noi18n}
   if v then
     SetStatus(Format(_('Đã khoá %s – không bị tự xoá'), [ExtractFileName(FItems[i].Path)]))
   else
@@ -1072,6 +1136,37 @@ var
 begin
   if AskOpen(_('Video') + '|*.mp4;*.mkv;*.mov;*.avi;*.ts;*.dav;*.264;*.h264;*.265;*.h265;*.asf|' + _('Mọi tệp') + '|*', fn) then
     PlayPath(fn);
+end;
+
+function TRecView.Root: string;
+begin
+  if FRoot <> '' then
+    Result := FRoot
+  else
+    Result := DefaultOutputDir;
+end;
+
+procedure TRecView.OpenFolder(const Dir: string);
+var
+  d, cam: string;
+begin
+  d := ExcludeTrailingPathDelimiter(ExpandFileName(Dir));
+  cam := '';
+  if Length(CamFolders(d)) = 0 then
+  begin
+    // chính thư mục một camera → gốc là thư mục cha, chọn hàng camera đó
+    cam := ExtractFileName(d);
+    d := ExtractFileDir(d);
+  end;
+  if SameFileName(IncludeTrailingPathDelimiter(d), IncludeTrailingPathDelimiter(DefaultOutputDir)) then
+    FRoot := ''
+  else
+    FRoot := d;
+  Scan;
+  LoadDays;
+  if cam <> '' then
+    GotoTime(cam, Now);
+  SetStatus(Format(_('Đang xem bản ghi trong %s'), [Root]));
 end;
 
 procedure TRecView.GotoTime(const Folder: string; T: TDateTime);
@@ -1099,6 +1194,8 @@ begin
       FTl.FRow := i;
       FTl.FAt := T;
       FTl.Invalidate;
+      if Length(FTl.FRows) > 0 then
+        FTlBox.VertScrollBar.Position := Max(0, i * FTl.PrefH div Length(FTl.FRows) - S(40));
       SetStatus(Format(_('%s · %s – bấm đúp thanh thời gian để phát'), [Folder, FormatDateTime('hh:nn:ss', T)]));
       Exit;
     end;

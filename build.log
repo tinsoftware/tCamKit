@@ -1,0 +1,314 @@
+Hint: (lazarus) Build Project: nothing to do.
+Hint: (11030) Start of reading config file /etc/fpc.cfg
+Hint: (11031) End of reading config file /etc/fpc.cfg
+Free Pascal Compiler version 3.2.2+dfsg-32 [2024/01/05] for x86_64
+Copyright (c) 1993-2021 by Florian Klaempfl and others
+(1002) Target OS: Linux for x86-64
+(3104) Compiling tcc.lpr
+(3104) Compiling ./src/tcc_cli.pas
+(3104) Compiling ./src/tcc_i18n.pas
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_i18n.pas(287,25) Hint: (4047) The left operand of the IN operator should be byte sized
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_i18n.pas(293,16) Hint: (5091) Local variable "a" of a managed type does not seem to be initialized
+(3104) Compiling ./src/tcc_cams.pas
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_cams.pas(170,15) Warning: (2005) Comment level 2 found
+(3104) Compiling ./src/tcc_crypto.pas
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_crypto.pas(42,19) Hint: (5094) Function result variable of a managed type does not seem to be initialized
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_crypto.pas(85,17) Hint: (5091) Local variable "ipad" of a managed type does not seem to be initialized
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_crypto.pas(86,17) Hint: (5091) Local variable "opad" of a managed type does not seem to be initialized
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_crypto.pas(141,35) Hint: (5057) Local variable "got" does not seem to be initialized
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_crypto.pas(313,19) Hint: (5094) Function result variable of a managed type does not seem to be initialized
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_crypto.pas(329,19) Hint: (5094) Function result variable of a managed type does not seem to be initialized
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_crypto.pas(351,16) Hint: (5091) Local variable "otk" of a managed type does not seem to be initialized
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_crypto.pas(397,14) Hint: (5091) Local variable "b" of a managed type does not seem to be initialized
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_cams.pas(270,63) Hint: (5024) Parameter "Main" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_cams.pas(766,21) Warning: (5093) function result variable of a managed type does not seem to be initialized
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_cams.pas(867,19) Hint: (5094) Function result variable of a managed type does not seem to be initialized
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_cams.pas(928,19) Hint: (5094) Function result variable of a managed type does not seem to be initialized
+(3104) Compiling ./src/tcc_onvif.pas
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_onvif.pas(255,15) Hint: (5057) Local variable "a" does not seem to be initialized
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_onvif.pas(454,16) Hint: (5091) Local variable "w" of a managed type does not seem to be initialized
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_onvif.pas(581,15) Hint: (5057) Local variable "a" does not seem to be initialized
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_onvif.pas(930,19) Hint: (5094) Function result variable of a managed type does not seem to be initialized
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_onvif.pas(943,18) Hint: (5091) Local variable "nonce" of a managed type does not seem to be initialized
+(3104) Compiling ./src/tcc_stream.pas
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_stream.pas(154,27) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_stream.pas(488,16) Hint: (5091) Local variable "f" of a managed type does not seem to be initialized
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_stream.pas(552,18) Hint: (5091) Local variable "acc" of a managed type does not seem to be initialized
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_stream.pas(560,31) Hint: (5057) Local variable "buf" does not seem to be initialized
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_stream.pas(725,33) Hint: (5057) Local variable "buf" does not seem to be initialized
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_stream.pas(873,30) Hint: (5057) Local variable "buf" does not seem to be initialized
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_stream.pas(949,16) Hint: (5091) Local variable "w" of a managed type does not seem to be initialized
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_stream.pas(145,16) Hint: (5023) Unit "BaseUnix" not used in tcc_stream
+(3104) Compiling ./src/tcc_timeline.pas
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_timeline.pas(136,3) Note: (5025) Local variable "t" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_timeline.pas(278,19) Hint: (5091) Local variable "srcIdx" of a managed type does not seem to be initialized
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_timeline.pas(493,21) Warning: (5093) function result variable of a managed type does not seem to be initialized
+(3104) Compiling ./src/tcc_gateway.pas
+(3104) Compiling ./src/tcc_events.pas
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_events.pas(740,29) Hint: (5057) Local variable "b" does not seem to be initialized
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_events.pas(95,16) Hint: (5023) Unit "BaseUnix" not used in tcc_events
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_events.pas(95,120) Hint: (5023) Unit "tcc_stream" not used in tcc_events
+(3104) Compiling ./src/tcc_health.pas
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_health.pas(478,18) Hint: (5091) Local variable "raw" of a managed type does not seem to be initialized
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_gateway.pas(513,32) Hint: (5057) Local variable "buf" does not seem to be initialized
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_gateway.pas(665,29) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_gateway.pas(1642,27) Note: (5027) Local variable "q" is assigned but never used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_gateway.pas(72,16) Hint: (5023) Unit "BaseUnix" not used in tcc_gateway
+(3104) Compiling ./src/tcc_mcp.pas
+(3104) Compiling ./src/tcc_lock.pas
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_lock.pas(3,5) Warning: (2005) Comment level 2 found
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_mcp.pas(486,18) Hint: (5091) Local variable "raw" of a managed type does not seem to be initialized
+(3104) Compiling ./src/tcc_nativehost.pas
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_cli.pas(688,18) Hint: (5091) Local variable "lists" of a managed type does not seem to be initialized
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_cli.pas(759,19) Hint: (5091) Local variable "args" of a managed type does not seem to be initialized
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_cli.pas(783,20) Hint: (5024) Parameter "Sig" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_cli.pas(1323,15) Hint: (5091) Local variable "hs" of a managed type does not seem to be initialized
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_cli.pas(1324,18) Hint: (5091) Local variable "snaps" of a managed type does not seem to be initialized
+(3104) Compiling ./src/tcc_settings.pas
+(3104) Compiling ./src/tcc_quick.pas
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_quick.pas(39,21) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_settings.pas(415,26) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_settings.pas(416,26) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_settings.pas(525,26) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_settings.pas(535,26) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_settings.pas(536,27) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_settings.pas(526,25) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_settings.pas(528,27) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_settings.pas(530,28) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_settings.pas(531,28) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_settings.pas(532,29) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_settings.pas(533,29) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_settings.pas(534,26) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_settings.pas(537,26) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_settings.pas(554,35) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_settings.pas(555,34) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_settings.pas(556,27) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_settings.pas(538,26) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_settings.pas(539,25) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_settings.pas(540,25) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_settings.pas(541,29) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_settings.pas(542,25) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_settings.pas(544,29) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_settings.pas(545,29) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_settings.pas(546,24) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_settings.pas(547,24) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_settings.pas(548,26) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_settings.pas(549,26) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_settings.pas(1515,24) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_settings.pas(1516,26) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_settings.pas(1520,27) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_settings.pas(1521,29) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_settings.pas(1522,27) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_settings.pas(1523,26) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_settings.pas(1517,25) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_settings.pas(1518,25) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_settings.pas(1519,24) Hint: (5024) Parameter "Sender" not used
+(3104) Compiling ./src/tcc_main.pas
+(3104) Compiling ./src/tcc_view.pas
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_view.pas(49,27) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_view.pas(48,25) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_view.pas(66,27) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_view.pas(47,20) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_view.pas(51,25) Hint: (5024) Parameter "Ok" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_view.pas(79,30) Hint: (5024) Parameter "FN" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_view.pas(11,58) Hint: (5023) Unit "StdCtrls" not used in tcc_view
+(3104) Compiling ./src/tcc_live.pas
+(3104) Compiling ./src/tcc_ptz.pas
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_ptz.pas(256,5) Warning: (4040) Class types "TTccButton" and "TCrack" are not related
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_ptz.pas(257,5) Warning: (4040) Class types "TTccButton" and "TCrack" are not related
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_ptz.pas(279,5) Warning: (4040) Class types "TTccButton" and "TCrack" are not related
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_ptz.pas(280,5) Warning: (4040) Class types "TTccButton" and "TCrack" are not related
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_ptz.pas(73,25) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_ptz.pas(62,62) Hint: (5024) Parameter "Shift" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_ptz.pas(62,82) Hint: (5024) Parameter "X" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_ptz.pas(62,85) Hint: (5024) Parameter "Y" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_ptz.pas(63,21) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_ptz.pas(63,38) Hint: (5024) Parameter "Button" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_ptz.pas(63,60) Hint: (5024) Parameter "Shift" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_ptz.pas(63,80) Hint: (5024) Parameter "X" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_ptz.pas(63,83) Hint: (5024) Parameter "Y" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_ptz.pas(67,24) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_ptz.pas(67,56) Hint: (5024) Parameter "Shift" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_ptz.pas(68,22) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_ptz.pas(68,54) Hint: (5024) Parameter "Shift" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_ptz.pas(64,23) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_ptz.pas(65,25) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_ptz.pas(66,20) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_ptz.pas(69,22) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_ptz.pas(11,22) Hint: (5023) Unit "Math" not used in tcc_ptz
+(3104) Compiling ./src/tcc_overview.pas
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_overview.pas(49,21) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_overview.pas(48,24) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_overview.pas(50,28) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_overview.pas(51,26) Hint: (5024) Parameter "Sender" not used
+(3104) Compiling ./src/tcc_camdlg.pas
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_camdlg.pas(67,26) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_camdlg.pas(59,23) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_camdlg.pas(61,25) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_camdlg.pas(62,26) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_camdlg.pas(63,27) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_camdlg.pas(66,20) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_camdlg.pas(64,25) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_camdlg.pas(65,27) Hint: (5024) Parameter "Sender" not used
+(3104) Compiling ./src/tcc_evdlg.pas
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_evdlg.pas(272,18) Hint: (4055) Conversion between ordinals and pointers is not portable
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_evdlg.pas(37,21) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_evdlg.pas(38,26) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_evdlg.pas(302,8) Hint: (4055) Conversion between ordinals and pointers is not portable
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_evdlg.pas(39,25) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_evdlg.pas(315,8) Hint: (4055) Conversion between ordinals and pointers is not portable
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_evdlg.pas(41,27) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_evdlg.pas(40,27) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_evdlg.pas(42,27) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_evdlg.pas(43,26) Hint: (5024) Parameter "Sender" not used
+(3104) Compiling ./src/tcc_healthdlg.pas
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_healthdlg.pas(127,18) Hint: (5091) Local variable "snaps" of a managed type does not seem to be initialized
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_healthdlg.pas(68,21) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_healthdlg.pas(69,25) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_healthdlg.pas(70,26) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_healthdlg.pas(71,27) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_healthdlg.pas(72,26) Hint: (5024) Parameter "Sender" not used
+(3104) Compiling ./src/tcc_mapdlg.pas
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_mapdlg.pas(58,24) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_mapdlg.pas(59,23) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_mapdlg.pas(59,62) Hint: (5024) Parameter "Shift" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_mapdlg.pas(60,23) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_mapdlg.pas(60,40) Hint: (5024) Parameter "Shift" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_mapdlg.pas(61,21) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_mapdlg.pas(61,38) Hint: (5024) Parameter "Button" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_mapdlg.pas(61,60) Hint: (5024) Parameter "Shift" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_mapdlg.pas(61,80) Hint: (5024) Parameter "X" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_mapdlg.pas(61,83) Hint: (5024) Parameter "Y" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_mapdlg.pas(65,27) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_mapdlg.pas(62,26) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_mapdlg.pas(63,26) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_mapdlg.pas(64,26) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_mapdlg.pas(66,26) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_mapdlg.pas(67,21) Hint: (5024) Parameter "Sender" not used
+(3104) Compiling ./src/tcc_lockdlg.pas
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_lockdlg.pas(43,21) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_lockdlg.pas(44,23) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_lockdlg.pas(44,55) Hint: (5024) Parameter "Shift" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_lockdlg.pas(40,23) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_lockdlg.pas(41,25) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_lockdlg.pas(42,27) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_live.pas(55,27) Hint: (5024) Parameter "Shift" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_live.pas(1275,13) Hint: (4055) Conversion between ordinals and pointers is not portable
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_live.pas(1286,11) Hint: (4055) Conversion between ordinals and pointers is not portable
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_live.pas(1304,11) Hint: (4055) Conversion between ordinals and pointers is not portable
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_live.pas(1388,101) Hint: (4055) Conversion between ordinals and pointers is not portable
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_live.pas(1390,91) Hint: (4055) Conversion between ordinals and pointers is not portable
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_live.pas(186,66) Hint: (5024) Parameter "State" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_live.pas(187,11) Hint: (5024) Parameter "PaintImages" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_live.pas(181,25) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_live.pas(182,23) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_live.pas(183,28) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_live.pas(183,68) Hint: (5024) Parameter "State" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_live.pas(184,28) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_live.pas(184,36) Hint: (5024) Parameter "Source" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_live.pas(1634,27) Hint: (5024) Parameter "AIcon" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_live.pas(185,27) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_live.pas(185,66) Hint: (5024) Parameter "Shift" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_live.pas(217,25) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_live.pas(130,24) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_live.pas(129,27) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_live.pas(128,27) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_live.pas(123,20) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_live.pas(175,24) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_live.pas(178,27) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_live.pas(179,27) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_live.pas(2736,15) Warning: (2005) Comment level 2 found
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_live.pas(2736,25) Warning: (2005) Comment level 3 found
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_live.pas(2736,43) Warning: (2005) Comment level 3 found
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_live.pas(192,25) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_live.pas(193,25) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_live.pas(194,25) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_live.pas(195,24) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_live.pas(196,25) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_live.pas(197,29) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_live.pas(241,29) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_live.pas(198,27) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_live.pas(3364,24) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_live.pas(3365,25) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_live.pas(3366,23) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_live.pas(3367,27) Hint: (5024) Parameter "Sender" not used
+(3104) Compiling ./src/tcc_scan.pas
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_scan.pas(64,24) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_scan.pas(65,23) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_scan.pas(66,27) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_scan.pas(30,25) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_scan.pas(29,23) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_scan.pas(31,25) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_scan.pas(37,24) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_scan.pas(396,18) Hint: (4055) Conversion between ordinals and pointers is not portable
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_scan.pas(407,13) Hint: (4055) Conversion between ordinals and pointers is not portable
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_scan.pas(32,24) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_scan.pas(33,24) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_scan.pas(11,22) Hint: (5023) Unit "Math" not used in tcc_scan
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_scan.pas(49,13) Hint: (5023) Unit "tcc_brand" not used in tcc_scan
+(3104) Compiling ./src/tcc_rec.pas
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_rec.pas(617,18) Hint: (4055) Conversion between ordinals and pointers is not portable
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_rec.pas(569,6) Note: (5025) Local variable "j" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_rec.pas(571,3) Note: (5025) Local variable "tmp" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_rec.pas(629,13) Hint: (4055) Conversion between ordinals and pointers is not portable
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_rec.pas(94,25) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_rec.pas(95,24) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_rec.pas(93,28) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_rec.pas(76,25) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_rec.pas(77,23) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_rec.pas(78,23) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_rec.pas(899,17) Hint: (5091) Local variable "args" of a managed type does not seem to be initialized
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_rec.pas(947,19) Warning: (5093) function result variable of a managed type does not seem to be initialized
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_rec.pas(80,29) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_rec.pas(81,29) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_rec.pas(79,27) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_rec.pas(84,27) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_rec.pas(97,25) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_rec.pas(96,27) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_rec.pas(98,24) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_rec.pas(99,25) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_rec.pas(101,26) Hint: (5024) Parameter "Sender" not used
+(3104) Compiling ./src/tcc_tool.pas
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_tool.pas(38,26) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_tool.pas(30,26) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_tool.pas(31,27) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_tool.pas(32,25) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_tool.pas(37,25) Hint: (5024) Parameter "Ok" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_tool.pas(33,26) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_tool.pas(34,25) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_tool.pas(35,24) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_tool.pas(49,13) Hint: (5023) Unit "tcc_brand" not used in tcc_tool
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_main.pas(128,32) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_main.pas(125,28) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_main.pas(139,26) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_main.pas(141,29) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_main.pas(1109,14) Hint: (5091) Local variable "a" of a managed type does not seem to be initialized
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_main.pas(145,29) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_main.pas(143,25) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_main.pas(166,25) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_main.pas(166,42) Hint: (5024) Parameter "Msg" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_main.pas(167,28) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_main.pas(162,24) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_main.pas(163,24) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_main.pas(165,27) Hint: (5024) Parameter "Data" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_main.pas(121,22) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_main.pas(122,23) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_main.pas(148,25) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_main.pas(150,25) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_main.pas(155,27) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_main.pas(152,25) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_main.pas(153,26) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_main.pas(154,29) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_main.pas(159,28) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_main.pas(157,25) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_main.pas(158,28) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_main.pas(131,26) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_main.pas(136,23) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/./src/tcc_main.pas(123,30) Hint: (5024) Parameter "Sender" not used
+/tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/tcc.lpr(65,15) Warning: (5044) Symbol "UpdateFormatSettings" is not portable
+(9022) Compiling resource /tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/lib/x86_64-linux/tcc.or
+(9015) Linking /tmp/claude-0/s/515746237115/scratchpad/ext3-tCamKit/bin/tCamKit
+(1008) 28295 lines compiled, 4.5 sec
+(1021) 13 warning(s) issued
+(1022) 258 hint(s) issued
+(1023) 4 note(s) issued

@@ -84,6 +84,8 @@ type
     FSolo: Integer;            // slot đang phóng to trong lưới, -1 = không
     FMainOn: TStringList;      // "camId#ch" ô được bật luồng chính
     FZoom: TStringList;        // "camId#ch" = "z;cx;cy" phóng to số (z 1–8, tâm 0..1 theo ảnh) – lăn chuột trên ô, kéo để dời
+    FSplit: TSplitter;
+    FKiosk: Boolean;
     FPaused: Boolean;          // tLive bị ẩn / cửa sổ thu nhỏ → đã ngắt luồng xem (LivePauseHidden), ghi hình vẫn chạy
     FListeners: array of TEventListener;   // nghe cảnh báo của từng thiết bị (tcc_events)
     FEvGrave: array of TEventListener;     // đã bảo dừng, chờ luồng tự kết thúc rồi mới giải phóng (không treo giao diện)
@@ -136,6 +138,13 @@ type
     procedure PollRecorders;
     procedure NameClash(var C: TCamera);
   public
+    { khoá / mở khoá đổi (kênh riêng tư hiện / ẩn) – dựng lại cây và lưới }
+    procedure LockChanged;
+    { Xem nhanh: kênh theo mã thiết bị · bố cục đã lưu theo tên }
+    procedure FocusChannelId(const CamId: string; Ch: Integer);
+    procedure ApplyViewByName(const AName: string);
+    { trưng bày: chỉ lưới (ẩn cây, thanh nút, trạng thái), menu chuột phải tắt }
+    procedure SetKiosk(V: Boolean);
     { số kênh đang ghi (kể cả đang chờ nối lại) – cửa sổ chính hỏi khi đóng (thu xuống khay) }
     function RecordingCount: Integer;
     { ghi tiếp các kênh đang ghi lúc đóng app lần trước (recording.txt) – khởi động cùng máy (--minimized) }
@@ -204,7 +213,6 @@ type
     procedure SnapDone(Ok: Boolean; const Err: string);
     procedure WorkInfo;
     procedure InfoDone(Ok: Boolean; const Err: string);
-    procedure WorkCut;
     procedure CutDone(Ok: Boolean; const Err: string);
     procedure StartLive(Sender: TObject);
     procedure UpdateButtons;
@@ -236,7 +244,7 @@ type
 implementation
 
 uses
-  StrUtils, DateUtils, Clipbrd, CheckLst, tcc_onvif, tcc_ptz, tcc_overview, tcc_brand, tcc_i18n, tcc_sys, tcc_tools, tcc_camdlg, tcc_recent, tcc_media, tcc_evdlg, tcc_healthdlg, tcc_mapdlg, tcc_timeline, tcc_nativehost, fpjson, jsonparser;
+  StrUtils, DateUtils, Clipbrd, CheckLst, tcc_onvif, tcc_ptz, tcc_overview, tcc_brand, tcc_i18n, tcc_sys, tcc_tools, tcc_camdlg, tcc_recent, tcc_media, tcc_evdlg, tcc_healthdlg, tcc_mapdlg, tcc_timeline, tcc_nativehost, fpjson, jsonparser, tcc_lock, tcc_lockdlg, tcc_quick, tcc_license;
 
 procedure LoadViews(out Last: TSavedView; out List: TSavedViews; out HasLast: Boolean); forward;
 procedure SaveViews(const Last: TSavedView; const List: TSavedViews); forward;
@@ -300,7 +308,7 @@ end;
 const
   // hành động menu ô (Tag)
   TA_FULL = 1; TA_SOLO = 2; TA_MAIN = 3; TA_SNAP = 4; TA_REC = 5; TA_PLAY = 6; TA_CUT = 7; TA_DIR = 8; TA_INFO = 9;
-  TA_RECON = 10; TA_RENAME = 11; TA_HIDE = 12; TA_COPY = 13; TA_EDIT = 14; TA_WEB = 15; TA_PTZ = 16;
+  TA_RECON = 10; TA_RENAME = 11; TA_HIDE = 12; TA_COPY = 13; TA_EDIT = 14; TA_WEB = 15; TA_PTZ = 16; TA_PIN = 17; TA_PRIV = 18;
   // hành động menu cây
   DA_VIEW = 1; DA_PICK = 2; DA_DETECT = 3; DA_RENAME = 4; DA_HIDE = 5; DA_EDIT = 6; DA_DEL = 7; DA_RECON = 8;
   DA_WEB = 9; DA_RECALL = 10; DA_STOPALL = 11; DA_UP = 12; DA_DOWN = 13; DA_SHOW = 14; DA_SITEVIEW = 15; DA_SITERENAME = 16; DA_HEALTH = 17;
@@ -776,6 +784,7 @@ begin
   FTree.OnMouseUp := @TreeMouseUp;
   FTree.OnAdvancedCustomDrawItem := @TreeDraw;
   sp := TSplitter.Create(Self);
+  FSplit := sp;
   sp.Parent := Work;
   sp.Align := alLeft;
   sp.Left := FLeft.Width + 1;
@@ -837,6 +846,9 @@ begin
   StopListeners(True);
   FAlertKeys.Free;
   StopAll;
+  // gửi q cho mọi ffmpeg trước rồi mới giải phóng – chờ song song (16 kênh không thành 16 × 5 giây)
+  for i := 0 to FRecs.Count - 1 do
+    TCamRecorder(FRecs.Objects[i]).SignalStop;
   FRecs.Free;   // TCamRecorder.Destroy dừng ghi, đóng tệp
   FRecWarned.Free;
   FEvRec.Free;
@@ -1139,6 +1151,48 @@ begin
   FGrid.Invalidate;
 end;
 
+procedure TLiveView.LockChanged;
+begin
+  FillTree;
+  Rebuild;
+end;
+
+procedure TLiveView.FocusChannelId(const CamId: string; Ch: Integer);
+var
+  ci: Integer;
+begin
+  ci := CamIndexOf(FCams, CamId);
+  if ci >= 0 then
+    FocusChannel(ci, Ch, True);
+end;
+
+procedure TLiveView.ApplyViewByName(const AName: string);
+var
+  last: TSavedView;
+  list: TSavedViews;
+  has: Boolean;
+  i: Integer;
+begin
+  LoadViews(last, list, has);
+  for i := 0 to High(list) do
+    if SameText(list[i].Name, AName) then
+    begin
+      ApplyView(list[i]);
+      Exit;
+    end;
+end;
+
+procedure TLiveView.SetKiosk(V: Boolean);
+begin
+  FKiosk := V;
+  FLeft.Visible := not V;
+  FSplit.Visible := not V;
+  SetChromeVisible(not V);
+  if V then
+    FSolo := -1;
+  Rebuild;
+end;
+
 procedure TLiveView.PollRecorders;
 var
   i, w: Integer;
@@ -1272,6 +1326,8 @@ var
     c := FCams[Ci];
     if IsNvr(c) then
       Result := FTree.Items.AddChildObject(Par, Format('%s  (%d)', [c.Name, c.Chans]), NodeCode(Ci, 0))
+    else if PrivateHidden(ChanPrivate(c, ChanNo(c, 0))) then
+      Result := FTree.Items.AddChildObject(Par, _('(kênh riêng tư)'), NodeCode(Ci, 0))
     else
       Result := FTree.Items.AddChildObject(Par, c.Name, NodeCode(Ci, 0));
     Result.ImageIndex := IfThen(IsNvr(c), 1, 2);
@@ -1283,6 +1339,8 @@ var
       for j := 0 to ChanCount(c) - 1 do
       begin
         ch := ChanNo(c, j);
+        if PrivateHidden(ChanPrivate(c, ch)) then
+          Continue;   // kênh riêng tư: không hiện cả tên khi chưa mở khoá
         cn := FTree.Items.AddChildObject(Result, ChanName(c, ch), NodeCode(Ci, ch));
         cn.ImageIndex := IfThen(ChanHidden(c, ch), 4, 3);
         cn.SelectedIndex := cn.ImageIndex;
@@ -1661,6 +1719,9 @@ var
   err: string;
   r: TCamRecorder;
 begin
+  if (Act in [DA_PICK, DA_DETECT, DA_RENAME, DA_HIDE, DA_EDIT, DA_DEL, DA_WEB, DA_STOPALL, DA_UP, DA_DOWN, DA_SITERENAME, DA_HEALTH]) and
+    not RequireAdmin(_('Việc này cần quyền quản trị tCamKit.')) then
+    Exit;
   if Act = DA_SITEVIEW then
   begin
     ShowSite(FMenuSite);
@@ -1711,6 +1772,15 @@ begin
     DA_DOWN: MoveDevice(ci, ci + 1);
     DA_RECALL, DA_STOPALL:
       begin
+        // dừng cả đầu ghi: gửi q cho mọi kênh trước (chờ song song)
+        if Act = DA_STOPALL then
+          for k := 0 to ChanCount(c) - 1 do
+          begin
+            sl.Cam := ci;
+            sl.Ch := ChanNo(c, k);
+            if RecOf(sl) <> nil then
+              RecOf(sl).SignalStop;
+          end;
         for k := 0 to ChanCount(c) - 1 do
         begin
           sl.Cam := ci;
@@ -1753,7 +1823,7 @@ var
     for k := 0 to ChanCount(FCams[Ci]) - 1 do
     begin
       ch := ChanNo(FCams[Ci], k);
-      if ChanHidden(FCams[Ci], ch) then
+      if ChanHidden(FCams[Ci], ch) or PrivateHidden(ChanPrivate(FCams[Ci], ch)) then
         Continue;
       SetLength(FSlots, n + 1);
       FSlots[n].Cam := Ci;
@@ -2316,6 +2386,9 @@ procedure TLiveView.AddPrepared(const C: TCamera);
 var
   cam: TCamera;
 begin
+  // tScan › Thêm, tKit Link --add-camera, extension --camera: khoá mức "chỉ xem" thì thêm camera cần mật khẩu như nút Thêm
+  if not RequireAdmin(_('Việc này cần quyền quản trị tCamKit.')) then
+    Exit;
   cam := C;
   if cam.Id = '' then
     cam.Id := NewCamId;
@@ -2363,6 +2436,8 @@ procedure TLiveView.AddClick(Sender: TObject);
 var
   c: TCamera;
 begin
+  if not RequireAdmin(_('Việc này cần quyền quản trị tCamKit.')) then
+    Exit;
   c := Default(TCamera);
   c.Id := NewCamId;
   c.Brand := 'hikvision';
@@ -2389,6 +2464,8 @@ var
   ci, ch: Integer;
   c: TCamera;
 begin
+  if not RequireAdmin(_('Việc này cần quyền quản trị tCamKit.')) then
+    Exit;
   // nút trên cây được ưu tiên khi bấm từ thanh nút trái
   ci := NodeCam(FTree.Selected, ch);
   if (Sender = nil) or (ci < 0) then
@@ -2414,11 +2491,14 @@ procedure TLiveView.DelClick(Sender: TObject);
 var
   ci, ch, j, k: Integer;
 begin
+  if not RequireAdmin(_('Việc này cần quyền quản trị tCamKit.')) then
+    Exit;
   ci := NodeCam(FTree.Selected, ch);
   if (Sender = nil) or (ci < 0) then
     ci := CurDevice(Self);
   if ci < 0 then
     Exit;
+  LogActivity('camera-delete-ask', FCams[ci].Name);   {noi18n}
   if MessageDlg(AppName, Format(_('Xóa "%s" khỏi danh sách? (Video đã ghi vẫn giữ.)'), [FCams[ci].Name]),
     mtConfirmation, [mbYes, mbNo], 0) <> mrYes then
     Exit;
@@ -2464,6 +2544,8 @@ procedure TLiveView.ImportClick(Sender: TObject);
 var
   fn: string;
 begin
+  if not RequireAdmin(_('Việc này cần quyền quản trị tCamKit.')) then
+    Exit;
   if AskOpen(_('Danh sách camera') + ' (*.tcc;*.tccbak;*.m3u;*.m3u8;*.csv;*.xml)|*.tcc;*.tccbak;*.m3u;*.m3u8;*.csv;*.xml|' +
     _('Mọi tệp') + '|*', fn) then
     ImportFile(fn);
@@ -2502,6 +2584,8 @@ procedure TLiveView.ExportClick(Sender: TObject);
 var
   fn, pw, pw2: string;
 begin
+  if not RequireAdmin(_('Việc này cần quyền quản trị tCamKit.')) then
+    Exit;
   if Length(FCams) = 0 then
     Exit;
   if not AskSave('cameras.tccbak', _('Sao lưu có mật khẩu (chuyển sang máy khác)') + ' (*.tccbak)|*.tccbak|' +
@@ -2599,6 +2683,18 @@ begin
   FGridMenu.Items.Add(mi);
   if Length(views) > 0 then
   begin
+    sub := TMenuItem.Create(FGridMenu);
+    sub.Caption := _('Ghim lên trang chủ');
+    FGridMenu.Items.Add(sub);
+    for i := 0 to High(views) do
+    begin
+      mi := TMenuItem.Create(FGridMenu);
+      mi.Caption := views[i].Name;
+      mi.Tag := 4000 + i;
+      mi.Checked := PinIndexView(LoadPins, views[i].Name) >= 0;
+      mi.OnClick := @ViewPick;
+      sub.Add(mi);
+    end;
     sub := TMenuItem.Create(FGridMenu);
     sub.Caption := _('Xoá bố cục');
     FGridMenu.Items.Add(sub);
@@ -2779,6 +2875,13 @@ begin
     ApplyView(list[vt - 2000]);
     SetStatus(Format(_('Bố cục: %s'), [list[vt - 2000].Name]));
   end
+  else if (vt >= 4000) and (vt - 4000 <= High(list)) then
+  begin
+    if not TogglePinView(list[vt - 4000].Name) then
+      Info(Format(_('Trang chủ ghim tối đa %d mục – bỏ bớt ghim trước.'), [MAX_PINS]))
+    else
+      SetStatus(_('Đã cập nhật Xem nhanh trên trang chủ'));
+  end
   else if (vt >= 3000) and (vt - 3000 <= High(list)) then
   begin
     nm := list[vt - 3000].Name;
@@ -2872,6 +2975,10 @@ begin
   r := RecOf(Sl);
   if (r <> nil) and r.Running then
   begin
+    // dừng ghi khi đang khoá mức "chỉ xem" cần mật khẩu (nhân viên không tắt được ghi hình)
+    if not RequireAdmin(_('Dừng ghi hình.')) then
+      Exit;
+    LogActivity('rec-stop', SlotTitle(Sl, True));   {noi18n}
     FRecs.Delete(FRecs.IndexOf(SlotKey(Sl)));
     SetStatus(Format(_('Đã dừng ghi %s'), [SlotTitle(Sl, True)]));
   end
@@ -2946,16 +3053,6 @@ begin
     Exit;
   Mins := Max(1, Min(24 * 60, StrToIntDef(Trim(v), Mins)));
   Result := True;
-end;
-
-procedure TLiveView.WorkCut;
-var
-  o: string;
-begin
-  if RunCapture(FFmpegExe, ['-hide_banner', '-loglevel', 'error', '-y', '-rtsp_transport', 'tcp', '-i', FCutUrl,
-    '-t', IntToStr(FCutSec), '-map', '0:v:0', '-map', '0:a:0?', '-c:v', 'copy', '-c:a', 'aac', '-movflags', '+faststart', FCutFile],
-    o, (FCutSec + 90) * 1000) <> 0 then
-    raise Exception.Create(FriendlyErr(o));
 end;
 
 procedure TLiveView.CutDone(Ok: Boolean; const Err: string);
@@ -3048,6 +3145,8 @@ var
   sl: TSlot;
   d: string;
 begin
+  if not RequireAdmin(_('Việc này cần quyền quản trị tCamKit.')) then
+    Exit;
   if SelSlot(sl) and DirectoryExists(SlotDir(sl)) then
     d := SlotDir(sl)
   else
@@ -3065,6 +3164,7 @@ var
   r: TCamRecorder;
   icons: array of string;
 
+
   procedure It(const Cap, AIcon: string; Act: Integer; En: Boolean = True; Chk: Boolean = False);
   var
     mi: TMenuItem;
@@ -3081,6 +3181,8 @@ var
   end;
 
 begin
+  if FKiosk then
+    Exit;
   if (I < 0) or (FTiles[I].Slot < 0) then
     Exit;
   sl := FSlots[FTiles[I].Slot];
@@ -3106,6 +3208,9 @@ begin
   It(_('Đổi tên kênh…'), 'text-cursor-input', TA_RENAME, IsNvr(c));
   It(_('Ẩn kênh khỏi lưới'), 'eye-off', TA_HIDE, IsNvr(c));
   It(_('Sao chép đường dẫn (không mật khẩu)'), 'copy', TA_COPY, FTiles[I].Url <> '');
+  It('-', '', 0);
+  It(IfThen(PinIndexChan(LoadPins, c.Id, sl.Ch) >= 0, _('Bỏ ghim khỏi trang chủ'), _('Ghim lên trang chủ')), 'pin', TA_PIN);
+  It(_('Kênh riêng tư (Pro)'), 'eye-off', TA_PRIV, True, ChanPrivate(c, sl.Ch));
   It('-', '', 0);
   It(_('Sửa thiết bị…'), 'pencil', TA_EDIT);
   It(_('Mở trang quản trị'), 'external-link', TA_WEB, c.Host <> '');
@@ -3151,7 +3256,36 @@ begin
   if ti >= 0 then
     FSel := ti;
   key := SlotKey(sl);
+  // khoá mức "chỉ xem": xem lại / tải đoạn ghi, thư mục ghi, đổi tên / ẩn / riêng tư, sửa thiết bị, trang quản trị cần mật khẩu
+  if (Act in [TA_PLAY, TA_CUT, TA_DIR, TA_RENAME, TA_HIDE, TA_COPY, TA_EDIT, TA_WEB, TA_PRIV]) and
+    not RequireAdmin(_('Việc này cần quyền quản trị tCamKit.')) then
+    Exit;
   case Act of
+    TA_PIN:
+      begin
+        if not TogglePinChan(FCams[sl.Cam].Id, sl.Ch) then
+          Info(Format(_('Trang chủ ghim tối đa %d mục – bỏ bớt ghim trước.'), [MAX_PINS]))
+        else
+          SetStatus(_('Đã cập nhật Xem nhanh trên trang chủ'));
+        Exit;
+      end;
+    TA_PRIV:
+      begin
+        if not ProActive then
+        begin
+          Info(_('Kênh riêng tư là tính năng Pro.'));
+          Exit;
+        end;
+        if not LockEnabled then
+        begin
+          Info(_('Đặt khoá app trước (Cài đặt › Bảo mật) – kênh riêng tư chỉ hiện khi đã mở khoá.'));
+          Exit;
+        end;
+        SetChanPrivate(FCams[sl.Cam], sl.Ch, not ChanPrivate(FCams[sl.Cam], sl.Ch));
+        LogActivity(IfThen(ChanPrivate(FCams[sl.Cam], sl.Ch), 'private-on', 'private-off'), SlotTitle(sl, True));   {noi18n}
+        SaveList;
+        Exit;
+      end;
     TA_FULL: OpenFull;
     TA_SOLO: ToggleSolo;
     TA_PTZ: ShowPtz(GetParentForm(Self), FCams[sl.Cam], sl.Ch, SlotTitle(sl, True));

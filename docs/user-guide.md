@@ -66,6 +66,27 @@ extension** › **CONNECT BROWSERS** (current Windows account / user only, no ad
 The extension opens no network port, does not scan the network and never receives camera passwords, RTSP URLs with passwords or tokens.
 **Move…** of the tCamKit install folder updates the path registered with the browsers.
 
+**Quick view & start-up (since 0.9):** pin up to 6 channels or layouts to the home screen – right-click a tile in tLive › **Pin to home
+screen**, layouts: **Grid › Pin to home screen**. Channel pins show light live video (1 frame / second, only while the home screen is shown);
+click to jump to that channel / layout in tLive. **Settings › General › At start-up**: Home screen · tLive last layout · tLive a saved layout ·
+**Kiosk** – full screen with only the camera grid, auto-touring per the layout, right-click menus off (ideal for a TV at the counter / guard
+room); **Esc** to leave.
+
+**App lock (since 0.9):** **Settings › Security › Set password…** (at least 4 characters, a PIN is fine – only a hash is stored, inside the
+encrypted camera list).
+- **Free:** the password is required to open the app (when started with the computer, it is asked when the window is reopened). **Lock now**
+  (padlock) button in the header.
+- **Pro:** *Keep live view – everything else needs the password* (staff see the grid; playback / clip downloads, editing / deleting cameras,
+  stopping recording, other modes, Settings and quitting ask for the password) · **Auto-lock after** 5 – 60 idle minutes · **Lock when
+  restored from the tray** · **Leaving kiosk needs the password** · **Private channels** (right-click a tile › Private channel – shown in the
+  grid, tree, floor plan and Quick view only when unlocked; AI assistants never see them).
+- Recording keeps running while locked. Wrong passwords: increasing wait before the next try. **Forgot the password:** there is no back door –
+  *Forgot password?* puts away the camera list (still encrypted) and opens the app with an empty list; recordings and settings are kept.
+- While locked, **the command line and AI assistants (MCP) need the `TCC_LOCK_PASS` environment variable**; tCam Gateway runs as before
+  (it has its own web password). `tCamKit-cli --lock status | set [--level full|live] | off`.
+- **Activity log** (Settings › Security › Open activity log – `activity.csv`): unlocks, wrong passwords, lock set / removed, deleted /
+  locked recordings, stopped recordings, private channels, kiosk – never any password.
+
 ## 3. tLive – Live view
 
 The screen is laid out like CCTV software: the **device tree** on the left, the **channel grid** in the middle.
