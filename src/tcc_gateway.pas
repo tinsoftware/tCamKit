@@ -185,7 +185,6 @@ var
   o, c: TJSONObject;
   a: TJSONArray;
   i: Integer;
-  sl: TStringList;
 begin
   o := TJSONObject.Create;
   try
@@ -216,14 +215,8 @@ begin
       a.Add(c);
     end;
     o.Add('channels', a);
-    ForceDirectories(DataDir);
-    sl := TStringList.Create;
-    try
-      sl.Text := o.FormatJSON;
-      sl.SaveToFile(GwConfigFile);
-    finally
-      sl.Free;
-    end;
+    // có mã băm mật khẩu web + token Telegram (đã mã hóa): quyền 600, ghi tạm rồi đổi tên (mất điện không mất cấu hình)
+    SaveTextFileSafe(GwConfigFile, o.FormatJSON, True);
   finally
     o.Free;
   end;
@@ -1316,7 +1309,7 @@ procedure TGateway.ServeFile(const Path: string; ARequest: TFPHTTPConnectionRequ
 var
   fs: TFileStream;
   ms: TMemoryStream;
-  rng: string;
+  rng, sa: string;
   a, b, size: Int64;
   p: Integer;
 begin
@@ -1335,31 +1328,41 @@ begin
       AResponse.ContentType := 'video/mp4';
     AResponse.SetCustomHeader('Accept-Ranges', 'bytes');
     rng := ARequest.GetFieldByName('Range');
+    if not StartsText('bytes=', rng) then
+    begin
+      // cả tệp: gửi thẳng từ đĩa – trước đây chép vào bộ nhớ (tới 512 MB mỗi yêu cầu, máy ARM nhỏ hết RAM) và cắt cụt tệp lớn
+      AResponse.ContentStream := fs;
+      AResponse.FreeContentStream := True;
+      AResponse.ContentLength := size;
+      fs := nil;
+      Exit;
+    end;
+    rng := Copy(rng, 7, MaxInt);
+    p := Pos('-', rng);
     a := 0;
     b := size - 1;
-    if StartsText('bytes=', rng) then
+    if p > 0 then
     begin
-      rng := Copy(rng, 7, MaxInt);
-      p := Pos('-', rng);
-      if p > 0 then
+      sa := Trim(Copy(rng, 1, p - 1));
+      if sa = '' then
+        a := size - StrToInt64Def(Trim(Copy(rng, p + 1, 30)), 0)   // "bytes=-N": N byte cuối
+      else
       begin
-        a := StrToInt64Def(Copy(rng, 1, p - 1), 0);
-        b := StrToInt64Def(Copy(rng, p + 1, 30), size - 1);
+        a := StrToInt64Def(sa, -1);
+        b := StrToInt64Def(Trim(Copy(rng, p + 1, 30)), size - 1);
       end;
-      b := Min(b, size - 1);
-      // tối đa 8 MB mỗi lần – trình duyệt tự hỏi tiếp
-      b := Min(b, a + 8 * 1024 * 1024 - 1);
-      if (a < 0) or (a > b) then
-      begin
-        AResponse.Code := 416;
-        AResponse.SetCustomHeader('Content-Range', 'bytes */' + IntToStr(size));
-        Exit;
-      end;
-      AResponse.Code := 206;
-      AResponse.SetCustomHeader('Content-Range', Format('bytes %d-%d/%d', [a, b, size]));
-    end
-    else if size > 512 * 1024 * 1024 then
-      b := 512 * 1024 * 1024 - 1;
+    end;
+    b := Min(b, size - 1);
+    // tối đa 8 MB mỗi lần – trình duyệt tự hỏi tiếp
+    b := Min(b, a + 8 * 1024 * 1024 - 1);
+    if (a < 0) or (a > b) then
+    begin
+      AResponse.Code := 416;
+      AResponse.SetCustomHeader('Content-Range', 'bytes */' + IntToStr(size));
+      Exit;
+    end;
+    AResponse.Code := 206;
+    AResponse.SetCustomHeader('Content-Range', Format('bytes %d-%d/%d', [a, b, size]));
     ms := TMemoryStream.Create;
     fs.Position := a;
     ms.CopyFrom(fs, b - a + 1);

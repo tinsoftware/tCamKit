@@ -831,13 +831,8 @@ begin
     if Length(sec) <> 64 then
     begin
       sec := BinToHexStr(RandomBytes(32));
-      sl.Text := sec;
-      ForceDirectories(ExtractFileDir(fn));
-      sl.WriteBOM := False;
-      sl.SaveToFile(fn);
-      {$IFDEF UNIX}
-      FpChmod(fn, &600);
-      {$ENDIF}
+      // quyền 600 ngay khi tạo (trước đây ghi xong mới chmod), ghi tạm rồi đổi tên
+      SaveTextFileSafe(fn, sec + LineEnding, True);
     end;
   finally
     sl.Free;
@@ -1239,26 +1234,22 @@ end;
 
 procedure SaveCams(const A: TCameras);
 var
-  tmp: string;
   root: TJSONObject;
 begin
   // không giải mã được tệp cũ → giữ nguyên tệp đó (đổi tên), không ghi đè
   if GLocked and FileExists(CamsFile) then
     SysUtils.RenameFile(CamsFile, CamsFile + '.locked-' + FormatDateTime('yyyymmdd-hhnnss', Now));
   GLocked := False;
-  tmp := CamsFile + '.tmp';
   root := TJSONObject.Create;
   try
     root.Add('app', 'tCamKit');
     root.Add('version', 2);
     root.Add('enc', Protect(CamsJson(A, True)));
-    WriteText(tmp, root.FormatJSON);
+    // ghi .tmp rồi đổi tên đè một bước (trước đây xoá tệp cũ rồi mới đổi tên – mất điện đúng lúc đó là mất cả danh sách)
+    SaveTextFileSafe(CamsFile, root.FormatJSON, True);
   finally
     root.Free;
   end;
-  if FileExists(CamsFile) then
-    SysUtils.DeleteFile(CamsFile);
-  SysUtils.RenameFile(tmp, CamsFile);
 end;
 
 function CamFromUrl(const Name, Url: string): TCamera;

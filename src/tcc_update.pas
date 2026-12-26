@@ -80,7 +80,7 @@ function UpdLastCheckText: string;
 implementation
 
 uses
-  StrUtils, fpjson, jsonparser, Zipper, IniFiles, DateUtils, tcc_brand, tcc_sys, tcc_i18n;
+  {$IFDEF UNIX}BaseUnix,{$ENDIF} StrUtils, fpjson, jsonparser, Zipper, IniFiles, DateUtils, tcc_brand, tcc_sys, tcc_i18n;
 
 { ---------- SHA-256 (FIPS 180-4) ---------- }
 
@@ -498,18 +498,48 @@ end;
 
 { ---------- áp dụng ---------- }
 
+{ liên kết (symlink / junction) – chỉ gỡ liên kết, KHÔNG đi vào xoá nội dung thư mục đích. FindFirst của FPC trên Unix báo
+  faDirectory theo đích của symlink (đã tái hiện: RemoveTree xoá sạch thư mục mà liên kết trỏ tới) }
+function IsLinkPath(const Path: string): Boolean;
+{$IFDEF UNIX}
+var
+  st: BaseUnix.Stat;
+begin
+  Result := (fpLStat(Path, st) = 0) and fpS_ISLNK(st.st_mode);
+end;
+{$ELSE}
+var
+  a: LongInt;
+begin
+  a := FileGetAttr(Path);
+  Result := (a <> -1) and ((a and faSymLink{%H-}) <> 0);   // Windows: điểm reparse (junction / symlink)
+end;
+{$ENDIF}
+
 procedure RemoveTree(const Dir: string);
 var
   sr: TSearchRec;
   p: string;
 begin
+  // chính Dir là liên kết: chỉ gỡ liên kết (như tdk_update của tDesKit)
+  if IsLinkPath(ExcludeTrailingPathDelimiter(Dir)) then
+  begin
+    if not DeleteFile(ExcludeTrailingPathDelimiter(Dir)) then
+      RemoveDir(ExcludeTrailingPathDelimiter(Dir));
+    Exit;
+  end;
   p := IncludeTrailingPathDelimiter(Dir);
   if FindFirst(p + '*', faAnyFile, sr) = 0 then
   try
     repeat
       if (sr.Name = '.') or (sr.Name = '..') then
         Continue;
-      if (sr.Attr and faDirectory) <> 0 then
+      if IsLinkPath(p + sr.Name) then
+      begin
+        if not DeleteFile(p + sr.Name) then
+          RemoveDir(p + sr.Name);   // Windows: junction thư mục gỡ bằng RemoveDirectory, đích không bị đụng
+      end
+      else if (sr.Attr and faDirectory) <> 0 then
         RemoveTree(p + sr.Name)
       else
         DeleteFile(p + sr.Name);

@@ -286,7 +286,6 @@ var
   all, marks: TJSONArray;
   o: TJSONObject;
   i: Integer;
-  L: TStringList;
 begin
   all := LoadAll;
   try
@@ -299,14 +298,7 @@ begin
     o := TJSONObject.Create(['site', FSite, 'image', FImgFile]);
     o.Add('marks', marks);
     all.Add(o);
-    L := TStringList.Create;
-    try
-      L.Text := all.FormatJSON;
-      ForceDirectories(DataDir);
-      L.SaveToFile(MapsFile);
-    finally
-      L.Free;
-    end;
+    SaveTextFileSafe(MapsFile, all.FormatJSON);   // ghi tạm rồi đổi tên – không mất điểm đã đặt khi ghi dở
   finally
     all.Free;
   end;
