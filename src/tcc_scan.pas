@@ -39,6 +39,7 @@ type
     function SelDev: Integer;
   public
     constructor Create(AOwner: TComponent; AMode: TMode); override;
+    destructor Destroy; override;
     function HandleKey(Key: Word; Shift: TShiftState): Boolean; override;
     property OnAddCamera: TAddCamEvent read FOnAdd write FOnAdd;
   end;
@@ -294,10 +295,18 @@ begin
   SetStatus(_('Bấm Dò camera để tìm camera và đầu ghi trong mạng nội bộ.'));
 end;
 
+{ đóng app giữa lúc dò: báo dừng trước khi TModeView.Destroy chờ luồng (không thì giao diện treo tới khi quét hết mọi dải mạng) }
+destructor TScanView.Destroy;
+begin
+  FCancel := True;
+  inherited Destroy;
+end;
+
 procedure TScanView.WorkScan;
 begin
   FFound := DiscoverAll(FPrefix, FCancel, FProg);
-  FPublicNet := WinPublicNetwork;
+  if not FCancel then
+    FPublicNet := WinPublicNetwork;   // PowerShell tới 8 giây – bỏ khi đã bấm Dừng / đóng app
 end;
 
 procedure TScanView.ScanClick(Sender: TObject);

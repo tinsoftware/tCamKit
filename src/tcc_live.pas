@@ -87,6 +87,8 @@ type
     FPaused: Boolean;          // tLive bị ẩn / cửa sổ thu nhỏ → đã ngắt luồng xem (LivePauseHidden), ghi hình vẫn chạy
     FListeners: array of TEventListener;   // nghe cảnh báo của từng thiết bị (tcc_events)
     FEvGrave: array of TEventListener;     // đã bảo dừng, chờ luồng tự kết thúc rồi mới giải phóng (không treo giao diện)
+    FViewGrave: array of TCamStream;       // luồng xem đã bảo dừng – giải phóng khi luồng kết thúc (Destroy chờ WaitFor,
+                                           // có thể tới 2,5 giây khi đang thử TCP tới camera tắt → đổi trang / lưới bị đơ)
     FEvSig: string;            // dấu của danh sách thiết bị lúc tạo luồng nghe – đổi thì tạo lại
     FEvCheckAt: QWord;
     FAlertKeys: TStringList;   // "camId#kênh" = hạn nháy viền (tick) · Objects = loại sự kiện
@@ -122,6 +124,8 @@ type
     procedure SyncListeners;
     procedure StopListeners(Final: Boolean = False);
     procedure ReapListeners;
+    procedure BuryStream(var St: TCamStream);
+    procedure ReapStreams(Final: Boolean);
     procedure PumpEvents;
     procedure EventsClick(Sender: TObject);
     procedure HealthClick(Sender: TObject);
@@ -837,6 +841,7 @@ begin
   StopListeners(True);
   FAlertKeys.Free;
   StopAll;
+  ReapStreams(True);   // đóng app: chờ các luồng xem kết thúc (đã bảo dừng cùng lúc)
   FRecs.Free;   // TCamRecorder.Destroy dừng ghi, đóng tệp
   FRecWarned.Free;
   FEvRec.Free;
@@ -1793,11 +1798,8 @@ var
   i: Integer;
 begin
   for i := 0 to High(FTiles) do
-    if FTiles[i].Stream <> nil then
-      FTiles[i].Stream.Stop;
-  for i := 0 to High(FTiles) do
   begin
-    FreeAndNil(FTiles[i].Stream);
+    BuryStream(FTiles[i].Stream);
     FreeAndNil(FTiles[i].Bmp);
   end;
   FTiles := nil;
@@ -1901,11 +1903,8 @@ begin
     end;
   end;
   for j := 0 to High(old) do
-    if old[j].Stream <> nil then
-      old[j].Stream.Stop;
-  for j := 0 to High(old) do
   begin
-    FreeAndNil(old[j].Stream);
+    BuryStream(old[j].Stream);
     FreeAndNil(old[j].Bmp);
   end;
   if FSel > High(FTiles) then
@@ -1983,6 +1982,33 @@ begin
       FEvGrave[i].Free;
     FEvGrave := nil;
   end;
+end;
+
+{ dừng luồng xem và để nó tự kết thúc ở nền – Tick giải phóng khi Finished (không WaitFor trên giao diện) }
+procedure TLiveView.BuryStream(var St: TCamStream);
+begin
+  if St = nil then
+    Exit;
+  St.Stop;
+  SetLength(FViewGrave, Length(FViewGrave) + 1);
+  FViewGrave[High(FViewGrave)] := St;
+  St := nil;
+end;
+
+procedure TLiveView.ReapStreams(Final: Boolean);
+var
+  i, n: Integer;
+begin
+  n := 0;
+  for i := 0 to High(FViewGrave) do
+    if Final or FViewGrave[i].Finished then
+      FViewGrave[i].Free
+    else
+    begin
+      FViewGrave[n] := FViewGrave[i];
+      Inc(n);
+    end;
+  SetLength(FViewGrave, n);
 end;
 
 procedure TLiveView.ReapListeners;
@@ -2178,10 +2204,7 @@ var
   i: Integer;
 begin
   for i := 0 to High(FTiles) do
-    if FTiles[i].Stream <> nil then
-      FTiles[i].Stream.Stop;
-  for i := 0 to High(FTiles) do
-    FreeAndNil(FTiles[i].Stream);
+    BuryStream(FTiles[i].Stream);
 end;
 
 procedure TLiveView.Tick(Sender: TObject);
@@ -2199,6 +2222,8 @@ begin
     ReapListeners;
     SyncListeners;
   end;
+  if FViewGrave <> nil then
+    ReapStreams(False);
   PumpEvents;
   // ghi hình: ffmpeg thoát vì rớt mạng / camera khởi động lại → tự chạy lại (kể cả khi tLive đang ẩn)
   if GetTickCount64 >= FRecCheckAt then
@@ -2687,24 +2712,19 @@ var
   o: TJSONObject;
   a: TJSONArray;
   i: Integer;
-  sl: TStringList;
 begin
   o := TJSONObject.Create;
-  sl := TStringList.Create;
   try
     o.Add('last', ViewToJson(Last));
     a := TJSONArray.Create;
     for i := 0 to High(List) do
       a.Add(ViewToJson(List[i]));
     o.Add('views', a);
-    sl.Text := o.FormatJSON;
-    sl.WriteBOM := False;
     try
-      sl.SaveToFile(ViewsFile);
+      SaveTextFileSafe(ViewsFile, o.FormatJSON);   // ghi tạm rồi đổi tên – đóng app lúc mất điện không mất bố cục đã lưu
     except
     end;
   finally
-    sl.Free;
     o.Free;
   end;
 end;
@@ -3177,9 +3197,7 @@ begin
     TA_RECON:
       if ti >= 0 then
       begin
-        if FTiles[ti].Stream <> nil then
-          FTiles[ti].Stream.Stop;
-        FreeAndNil(FTiles[ti].Stream);
+        BuryStream(FTiles[ti].Stream);
         FTiles[ti].Url := '';   // Rebuild tạo luồng mới
         Rebuild;
       end;

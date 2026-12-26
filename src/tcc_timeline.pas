@@ -79,13 +79,14 @@ begin
     SysUtils.DeleteFile(Path + '.lock');
 end;
 
+procedure SortSegs(var A: TSegs); forward;
+
 function CleanupOld(const Root: string; KeepDays, MaxUse: Integer; out Freed: Int64): Integer;
 var
   cams: TStrArr;
   all: TSegs;
   segs: TSegs;
-  i, k, j: Integer;
-  t: TSeg;
+  i, k, n: Integer;
   limit: TDateTime;
   fre, total: Int64;
   inUse: Boolean;
@@ -94,27 +95,21 @@ begin
   Freed := 0;
   all := nil;
   cams := CamFolders(Root);
+  n := 0;
   for i := 0 to High(cams) do
   begin
     segs := ListSegs(IncludeTrailingPathDelimiter(Root) + cams[i], 0);
+    if n + Length(segs) > Length(all) then
+      SetLength(all, Max(2 * Length(all), n + Length(segs)));
     for k := 0 to High(segs) do
     begin
-      SetLength(all, Length(all) + 1);
-      all[High(all)] := segs[k];
+      all[n] := segs[k];
+      Inc(n);
     end;
   end;
+  SetLength(all, n);
   // cũ nhất trước
-  for i := 1 to High(all) do
-  begin
-    t := all[i];
-    j := i - 1;
-    while (j >= 0) and (all[j].T0 > t.T0) do
-    begin
-      all[j + 1] := all[j];
-      Dec(j);
-    end;
-    all[j + 1] := t;
-  end;
+  SortSegs(all);
   limit := 0;
   if KeepDays > 0 then
     limit := Now - KeepDays;
@@ -328,22 +323,55 @@ begin
   end;
 end;
 
+{ sắp theo giờ bắt đầu – sắp trộn ổn định O(n log n). Trước đây chèn O(n²): FindFirst trên Linux trả tên lộn xộn, CleanupOld gộp mọi
+  camera (16 kênh × 30 ngày ≈ 46 000 đoạn) mất ~7 giây CPU mỗi lần dọn (máy ARM của Gateway lâu hơn nhiều) }
 procedure SortSegs(var A: TSegs);
 var
-  i, j: Integer;
-  t: TSeg;
-begin
-  for i := 1 to High(A) do
+  tmp: TSegs;
+
+  procedure MergeSort(Lo, Hi: Integer);
+  var
+    mid, i, j, k: Integer;
   begin
-    t := A[i];
-    j := i - 1;
-    while (j >= 0) and (A[j].T0 > t.T0) do
+    if Hi - Lo < 1 then
+      Exit;
+    mid := (Lo + Hi) div 2;
+    MergeSort(Lo, mid);
+    MergeSort(mid + 1, Hi);
+    if A[mid].T0 <= A[mid + 1].T0 then
+      Exit;   // đã đúng thứ tự
+    for i := Lo to mid do
+      tmp[i] := A[i];
+    i := Lo;
+    j := mid + 1;
+    k := Lo;
+    while (i <= mid) and (j <= Hi) do
     begin
-      A[j + 1] := A[j];
-      Dec(j);
+      if A[j].T0 < tmp[i].T0 then
+      begin
+        A[k] := A[j];
+        Inc(j);
+      end
+      else
+      begin
+        A[k] := tmp[i];
+        Inc(i);
+      end;
+      Inc(k);
     end;
-    A[j + 1] := t;
+    while i <= mid do
+    begin
+      A[k] := tmp[i];
+      Inc(i);
+      Inc(k);
+    end;
   end;
+
+begin
+  if Length(A) < 2 then
+    Exit;
+  SetLength(tmp, Length(A));
+  MergeSort(0, High(A));
 end;
 
 function AllSegs(const CamDir: string): TSegs;
@@ -351,10 +379,11 @@ var
   sr: TSearchRec;
   s: TSeg;
   img: Boolean;
-  i, j: Integer;
+  i, j, n: Integer;
   dir: string;
 begin
   Result := nil;
+  n := 0;
   dir := IncludeTrailingPathDelimiter(ExpandFileName(CamDir));   // ffconcat đọc đường dẫn tương đối theo vị trí tệp danh sách
   if FindFirst(dir + '*', faAnyFile, sr) = 0 then
   try
@@ -372,12 +401,15 @@ begin
         s.T1 := s.T0
       else
         s.T1 := FileDateToDateTime(sr.Time);
-      SetLength(Result, Length(Result) + 1);
-      Result[High(Result)] := s;
+      if n >= Length(Result) then
+        SetLength(Result, Max(64, 2 * n));   // tăng gấp đôi – không cấp lại mảng mỗi tệp
+      Result[n] := s;
+      Inc(n);
     until FindNext(sr) <> 0;
   finally
     FindClose(sr);
   end;
+  SetLength(Result, n);
   SortSegs(Result);
   // giờ kết thúc: mtime, nhưng không quá 1 giờ, không chồng lên đoạn video kế tiếp (tệp chép sang máy khác mất mtime gốc)
   for i := 0 to High(Result) do

@@ -892,6 +892,8 @@ begin
   for i := 0 to High(part) do
     AddFound(Result, part[i]);
   Progress := 10;
+  if Cancel then
+    Exit;
   // quét cổng: dải đã chọn, hoặc dải /24 của từng card mạng (tối đa 4 dải)
   pres := TStringList.Create;
   try

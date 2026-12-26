@@ -80,7 +80,9 @@ begin
       Exit(True);
     Sleep(100);
   end;
-  SysUtils.DeleteFile(f);   // cửa sổ kia không trả lời – không để lại lệnh cũ
+  // cửa sổ kia không trả lời – không để lại lệnh cũ; xoá không được vì tệp vừa biến mất = cửa sổ kia vừa nhận đúng lúc hết giờ
+  if not SysUtils.DeleteFile(f) then
+    Result := not FileExists(f);
 end;
 
 function SingleTake(out Args: TStringArray): Boolean;
@@ -113,7 +115,9 @@ begin
       // đang bị khoá – lần hỏi sau đọc
       Exit;
     end;
-    SysUtils.DeleteFile(f);
+    // xoá không được (Windows: phần mềm diệt virus đang giữ tệp) → lần hỏi sau thử lại; không thì cùng một lệnh mở lặp mỗi 0,4 giây
+    if not SysUtils.DeleteFile(f) and FileExists(f) then
+      Exit;
     SetLength(Args, L.Count);
     for i := 0 to L.Count - 1 do
       Args[i] := L[i];

@@ -81,6 +81,8 @@ type
     FRetryAt: QWord;
     FBackoff, FRestarts: Integer;
     FSegSec: Integer;
+    FActive: QWord;             // lần cuối ffmpeg báo ghi thêm được (out_time_us đổi) – phát hiện ffmpeg treo
+    FLastOut: string;
     function Launch(out Err: string): Boolean;
     procedure Drain;
   public
@@ -601,17 +603,17 @@ begin
           end;
         end;
       end;
+      // không ảnh 20 giây → coi như treo, nối lại (kiểm cả khi ffmpeg vẫn in lỗi liên tục ra stderr mà không ra ảnh)
+      if GetTickCount64 - FLastFrame > 20000 then
+      begin
+        p.Terminate(0);
+        errs := errs + ' timeout';
+        Break;
+      end;
       if n = 0 then
       begin
         if not p.Running then
           Break;
-        // không ảnh 20 giây → coi như treo, nối lại
-        if GetTickCount64 - FLastFrame > 20000 then
-        begin
-          p.Terminate(0);
-          errs := errs + ' timeout';
-          Break;
-        end;
         Sleep(20);
       end;
     end;
@@ -708,11 +710,15 @@ begin
   inherited Destroy;
 end;
 
+{ ffmpeg treo quá chừng này (ms) mà không ghi thêm được gì → dừng để Poll / Gateway chạy lại }
+const
+  REC_STALL_MS = 90000;
+
 procedure TCamRecorder.Drain;
 var
   buf: array[0..4095] of Byte;
-  n: Integer;
-  t: string;
+  n, p, q: Integer;
+  t, v: string;
 begin
   if (FProc = nil) or (FProc.Output = nil) then
     Exit;
@@ -723,6 +729,20 @@ begin
       if n <= 0 then
         Break;
       SetString(t, PAnsiChar(@buf[0]), n);
+      // -progress pipe:1: "out_time_us=…" tăng khi ffmpeg còn ghi được gói vào tệp
+      p := RPos('out_time_us=', t);
+      if p > 0 then
+      begin
+        q := p + 12;
+        while (q <= Length(t)) and (t[q] in ['0'..'9']) do
+          Inc(q);
+        v := Copy(t, p + 12, q - p - 12);
+        if (v <> '') and (v <> FLastOut) then
+        begin
+          FLastOut := v;
+          FActive := GetTickCount64;
+        end;
+      end;
       t := Trim(ErrLines(t));
       if t <> '' then
         FLastErr := RightStr(t, 300);
@@ -735,6 +755,15 @@ function TCamRecorder.Running: Boolean;
 begin
   Drain;
   Result := (FProc <> nil) and FProc.Running;
+  // ffmpeg còn sống nhưng không ghi thêm gì 90 giây (luồng HTTP không có thời hạn, camera giữ kết nối mà ngừng gửi hình…)
+  // → dừng hẳn; FWanted giữ nguyên nên Poll (tLive) / Gateway coi như rớt mạng và chạy lại
+  if Result and (FActive > 0) and (GetTickCount64 - FActive > REC_STALL_MS) then
+  begin
+    FLastErr := _('ffmpeg không ghi thêm được – đang kết nối lại.');
+    FProc.Terminate(0);
+    FProc.WaitOnExit(3000);
+    Result := FProc.Running;
+  end;
 end;
 
 function TCamRecorder.Interrupted: Boolean;
@@ -810,7 +839,7 @@ begin
   FProc.Parameters.AddStrings(['-map', '0:v:0', '-map', '0:a:0?', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '64k',
     '-f', 'segment', '-segment_time', IntToStr(IfThen(FSegSec > 0, FSegSec, 900)), '-reset_timestamps', '1', '-strftime', '1',
     '-segment_format', 'mp4', '-segment_format_options', 'movflags=+frag_keyframe+empty_moov+default_base_moof',
-    IncludeTrailingPathDelimiter(FDir) + '%Y-%m-%d_%H-%M-%S.mp4']);
+    '-progress', 'pipe:1', IncludeTrailingPathDelimiter(FDir) + '%Y-%m-%d_%H-%M-%S.mp4']);
   FProc.Options := [poUsePipes, poNoConsole, poStderrToOutPut];
   {$IFDEF LINUX}
   if GOrphan = nil then
@@ -831,6 +860,8 @@ begin
   GuardWinProcess(FProc.ProcessHandle);
   {$ENDIF}
   FStarted := Now;
+  FActive := GetTickCount64;
+  FLastOut := '';
   Result := True;
 end;
 
