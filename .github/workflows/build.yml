@@ -261,6 +261,21 @@ jobs:
           grep -A1 'ContinuousMove' out/onvif.log | grep -q '^Stop ch2_main'
           grep -q '^SetPreset ch2_main' out/onvif.log && grep -q '^GotoPreset ch2_main' out/onvif.log
           ./bin/tCamKit-cli --remove PTZ
+          # 1.0: ONVIF giờ camera lệch 1 giờ – thiết bị giả từ chối Created lệch > 5 s; app hỏi GetSystemDateAndTime rồi thử lại một lần
+          (timeout 60 python3 tests/onvif_fake.py 8614 out/skew.log --skew 3600 --pass matkhau &) ; sleep 1
+          ./bin/tCamKit-cli --onvif http://127.0.0.1:8614/onvif/device_service --user admin --pass matkhau | grep -q 'rtsp://127.0.0.1:8554/ch2_main'
+          set +e; ./bin/tCamKit-cli --onvif http://127.0.0.1:8614/onvif/device_service --user admin --pass sai; rc=$?; set -e; test "$rc" = 1
+          ./bin/tCamKit-cli --add SKEW --brand onvif --host 127.0.0.1:8614 --user admin --pass matkhau >/dev/null
+          ./bin/tCamKit-cli --channels SKEW 2>&1 | grep -q 'ONVIF'
+          ./bin/tCamKit-cli --ptz SKEW --ch 2 --presets | grep -q $'^2\tBãi xe'
+          ./bin/tCamKit-cli --ptz SKEW --ch 2 --move 0.5,-0.5,0 --ms 300
+          grep -q '^GetSystemDateAndTime' out/skew.log && grep -q '^AUTH-FAIL' out/skew.log
+          grep -q 'ContinuousMove ch2_main 0.5,-0.5' out/skew.log && grep -A1 'ContinuousMove' out/skew.log | grep -q '^Stop ch2_main'
+          ./bin/tCamKit-cli --remove SKEW
+          # 1.0: tay cầm PTZ – phân tích js_event Linux (vùng chết, trục zoom kiểu xpad, nút) từ chuỗi sự kiện giả
+          mkdir -p out/joy && fpc -Fusrc -FUout/joy -FEout/joy tests/joy_parse.pas >/dev/null
+          python3 tests/joy_events.py out/joy/ev.bin
+          test "$(out/joy/joy_parse out/joy/ev.bin | tr '\n' '|')" = '0.00 0.00 0.00 0|1.00 1.00 0.00 0|0.00 0.00 0.00 0|0.00 0.00 0.41 0|0.00 0.00 0.41 33|0.00 0.00 0.00 32|'
           (timeout 60 python3 tests/discovery_fake.py 50 >/dev/null 2>&1 &) ; sleep 1
           ./bin/tCamKit-cli --scan --prefix 127.0.0 --json | tee out/scan.json
           python3 - <<'PY'

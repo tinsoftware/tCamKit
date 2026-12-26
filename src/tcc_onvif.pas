@@ -71,6 +71,11 @@ function TagValue(const Xml, Name: string): string;
 function XmlEscape(const S: string): string;
 { SOAP ONVIF có WS-Security; Extra = header thêm (VD WS-Addressing), TimeoutS giây }
 function SoapEx(const Url, User, Pass, Extra, Body: string; out Resp, Err: string; TimeoutS: Integer): Boolean;
+{ giờ lệch của thiết bị (giờ UTC thiết bị − giờ UTC máy tính, giây) đã ghi nhớ cho máy của Url – False = chưa biết.
+  SoapEx tự hỏi GetSystemDateAndTime (không cần đăng nhập) khi bị từ chối xác thực rồi thử lại một lần theo giờ thiết bị. }
+function OnvifClockSkew(const Url: string; out Sec: Integer): Boolean;
+{ giờ UTC của thiết bị qua GetSystemDateAndTime không xác thực (Url bất kỳ của máy đó – hỏi dịch vụ thiết bị) }
+function OnvifDeviceUtc(const Url: string; TimeoutS: Integer; out Utc: TDateTime): Boolean;
 
 type
   TPtzTarget = record
@@ -99,7 +104,7 @@ implementation
 uses
   {$IFDEF WINDOWS}WinSock2,{$ENDIF}
   {$IFDEF UNIX}BaseUnix,{$ENDIF}
-  Math, Sockets, ssockets, StrUtils, DateUtils, base64, sha1, tcc_sys, tcc_i18n;
+  Math, Sockets, ssockets, StrUtils, DateUtils, base64, sha1, SyncObjs, tcc_sys, tcc_i18n;
 
 { ───────── tiện ích XML (không cần DOM – tiền tố namespace mỗi hãng một kiểu) ───────── }
 
@@ -931,7 +936,8 @@ begin
   Move(d[0], Result[1], SizeOf(d));
 end;
 
-function SecurityHeader(const User, Pass: string): string;
+{ OffSec: giờ lệch đã biết của thiết bị – Created = giờ UTC máy tính + OffSec (camera từ chối khi Created lệch giờ của nó) }
+function SecurityHeader(const User, Pass: string; OffSec: Integer): string;
 var
   nonce, created, digest: string;
   g: TGUID;
@@ -942,7 +948,7 @@ begin
   CreateGUID(g);
   SetLength(nonce, 16);
   Move(g, nonce[1], 16);
-  created := FormatDateTime('yyyy"-"mm"-"dd"T"hh":"nn":"ss"Z"', LocalTimeToUniversal(Now));
+  created := FormatDateTime('yyyy"-"mm"-"dd"T"hh":"nn":"ss"Z"', IncSecond(LocalTimeToUniversal(Now), OffSec)); {noi18n}
   digest := EncodeStringBase64(Sha1Raw(nonce + created + Pass));
   Result := '<s:Header><Security s:mustUnderstand="1" xmlns="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-secext-1.0.xsd">' +
     '<UsernameToken><Username>' + XmlEscape(User) + '</Username>' +
@@ -953,22 +959,168 @@ begin
     '</UsernameToken></Security></s:Header>';
 end;
 
+{ ───────── giờ lệch theo máy (cả phiên chạy, an toàn đa luồng) ───────── }
+
+var
+  GSkewLock: TCriticalSection = nil;
+  GSkew: TStringList = nil;   // "scheme://máy:cổng" = giây lệch
+
+{ "http://192.168.1.64:80/onvif/ptz" → "http://192.168.1.64:80" (khoá ghi nhớ) – '' nếu không có "://" }
+function UrlAuthority(const Url: string): string;
+var
+  p, q: Integer;
+begin
+  Result := '';
+  p := Pos('://', Url);
+  if p = 0 then
+    Exit;
+  q := PosEx('/', Url, p + 3);
+  if q = 0 then
+    q := Length(Url) + 1;
+  Result := LowerCase(Copy(Url, 1, q - 1));
+  // bỏ user:pass@ nếu có (không dùng làm khoá)
+  q := Pos('@', Result);
+  if q > 0 then
+    Result := Copy(Result, 1, p + 2) + Copy(Result, q + 1, MaxInt);
+end;
+
+function OnvifClockSkew(const Url: string; out Sec: Integer): Boolean;
+var
+  k: string;
+  i: Integer;
+begin
+  Sec := 0;
+  Result := False;
+  k := UrlAuthority(Url);
+  if (k = '') or (GSkewLock = nil) then
+    Exit;
+  GSkewLock.Enter;
+  try
+    i := GSkew.IndexOfName(k);
+    if i >= 0 then
+    begin
+      Sec := StrToIntDef(GSkew.ValueFromIndex[i], 0);
+      Result := True;
+    end;
+  finally
+    GSkewLock.Leave;
+  end;
+end;
+
+procedure RememberSkew(const Url: string; Sec: Integer);
+var
+  k: string;
+begin
+  k := UrlAuthority(Url);
+  if (k = '') or (GSkewLock = nil) then
+    Exit;
+  GSkewLock.Enter;
+  try
+    GSkew.Values[k] := IntToStr(Sec);
+  finally
+    GSkewLock.Leave;
+  end;
+end;
+
+const
+  SOAP_HEAD = '<?xml version="1.0" encoding="UTF-8"?><s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" ' + {noi18n}
+    'xmlns:tds="http://www.onvif.org/ver10/device/wsdl" xmlns:trt="http://www.onvif.org/ver10/media/wsdl" ' + {noi18n}
+    'xmlns:tt="http://www.onvif.org/ver10/schema" xmlns:tptz="http://www.onvif.org/ver20/ptz/wsdl" ' + {noi18n}
+    'xmlns:tev="http://www.onvif.org/ver10/events/wsdl" xmlns:wsa="http://www.w3.org/2005/08/addressing" ' + {noi18n}
+    'xmlns:wsnt="http://docs.oasis-open.org/wsn/b-2">'; {noi18n}
+
+{ gửi một phong bì SOAP qua curl (tệp tạm quyền 600) – Output = câu trả lời thô }
+function PostSoap(const Url, Env: string; TimeoutS: Integer; out Output: string): Boolean;
+var
+  tmp: string;
+  rc: Integer;
+begin
+  tmp := UniqueTempFile('tcc', '.xml');
+  // phong bì có WS-Security (digest + nonce của mật khẩu camera) – quyền 600 ngay khi tạo
+  WritePrivateFile(tmp, Env);
+  try
+    rc := RunCapture(CurlExe, ['-s', '-m', IntToStr(TimeoutS), '-H', 'Content-Type: application/soap+xml; charset=utf-8',
+      '--data-binary', '@' + tmp, Url], Output, (TimeoutS + 4) * 1000);
+  finally
+    SysUtils.DeleteFile(tmp);
+  end;
+  Result := (rc = 0) and (Output <> '');
+end;
+
+function IsAuthFault(const O: string): Boolean;
+begin
+  Result := (Pos('NotAuthorized', O) > 0) or (Pos('Sender not Authorized', O) > 0) or
+    (Pos('401 unauthorized', LowerCase(Copy(O, 1, 200))) > 0);
+end;
+
+{ dịch vụ thiết bị của cùng máy: Url đã là device_service thì giữ, không thì scheme://máy:cổng/onvif/device_service }
+function DeviceServiceOf(const Url: string): string;
+begin
+  if Pos('device_service', LowerCase(Url)) > 0 then
+    Result := Url
+  else
+    Result := UrlAuthority(Url) + '/onvif/device_service'; {noi18n}
+end;
+
+function ParseUtcDateTime(const R: string; out Utc: TDateTime): Boolean;
+var
+  dt, d, t: string;
+begin
+  dt := TagValue(R, 'UTCDateTime');
+  d := TagValue(dt, 'Date');
+  t := TagValue(dt, 'Time');
+  Result := (dt <> '') and TryEncodeDateTime(StrToIntDef(TagValue(d, 'Year'), 0), StrToIntDef(TagValue(d, 'Month'), 0),
+    StrToIntDef(TagValue(d, 'Day'), 0), StrToIntDef(TagValue(t, 'Hour'), 0), StrToIntDef(TagValue(t, 'Minute'), 0),
+    StrToIntDef(TagValue(t, 'Second'), 0), 0, Utc);
+end;
+
+function OnvifDeviceUtc(const Url: string; TimeoutS: Integer; out Utc: TDateTime): Boolean;
+var
+  o: string;
+begin
+  Utc := 0;
+  Result := False;
+  if UrlAuthority(Url) = '' then
+    Exit;
+  // ONVIF Core: GetSystemDateAndTime luôn trả lời không cần xác thực (để máy khách biết giờ thiết bị trước khi ký)
+  if PostSoap(DeviceServiceOf(Url), SOAP_HEAD + '<s:Body><tds:GetSystemDateAndTime/></s:Body></s:Envelope>', TimeoutS, o) and
+    (Pos(':Fault', o) = 0) then
+    Result := ParseUtcDateTime(o, Utc);
+end;
+
+{ hỏi giờ thiết bị (chờ tối đa 3 giây), ghi nhớ giờ lệch – True khi khác giá trị đang dùng (đáng thử lại) }
+function LearnSkew(const Url: string; OldSec: Integer; out NewSec: Integer): Boolean;
+var
+  t0, t1, utc: TDateTime;
+begin
+  NewSec := OldSec;
+  Result := False;
+  t0 := LocalTimeToUniversal(Now);
+  if not OnvifDeviceUtc(Url, 3, utc) then
+    Exit;
+  t1 := LocalTimeToUniversal(Now);
+  // so với giữa lúc gửi và lúc nhận (bù thời gian mạng)
+  NewSec := Round((utc - (t0 + (t1 - t0) / 2)) * SecsPerDay);
+  RememberSkew(Url, NewSec);
+  Result := Abs(NewSec - OldSec) >= 2;
+end;
 
 function Soap(const Url, User, Pass, Body: string; out Resp, Err: string): Boolean;
 begin
   Result := SoapEx(Url, User, Pass, '', Body, Resp, Err, 6);
 end;
 
-{ Extra: khối header thêm (WS-Addressing của sự kiện ONVIF) · TimeoutS: thời gian chờ trả lời (PullMessages chờ sự kiện tới 10 giây) }
-function SoapEx(const Url, User, Pass, Extra, Body: string; out Resp, Err: string; TimeoutS: Integer): Boolean;
+{ một lần gửi với giờ lệch OffSec – AuthFail = bị từ chối xác thực }
+function SoapOnce(const Url, User, Pass, Extra, Body: string; OffSec, TimeoutS: Integer; out Resp, Err: string;
+  out AuthFail: Boolean): Boolean;
 var
-  env, tmp, o, hdr: string;
-  rc: Integer;
+  o, hdr: string;
 begin
   Result := False;
+  AuthFail := False;
   Resp := '';
   Err := '';
-  hdr := SecurityHeader(User, Pass);
+  hdr := SecurityHeader(User, Pass, OffSec);
   if Extra <> '' then
   begin
     if hdr = '' then
@@ -976,28 +1128,16 @@ begin
     else
       hdr := StringReplace(hdr, '</s:Header>', Extra + '</s:Header>', []);
   end;
-  env := '<?xml version="1.0" encoding="UTF-8"?><s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" ' +
-    'xmlns:tds="http://www.onvif.org/ver10/device/wsdl" xmlns:trt="http://www.onvif.org/ver10/media/wsdl" ' +
-    'xmlns:tt="http://www.onvif.org/ver10/schema" xmlns:tptz="http://www.onvif.org/ver20/ptz/wsdl" ' +
-    'xmlns:tev="http://www.onvif.org/ver10/events/wsdl" xmlns:wsa="http://www.w3.org/2005/08/addressing" ' +
-    'xmlns:wsnt="http://docs.oasis-open.org/wsn/b-2">' + hdr + '<s:Body>' + Body + '</s:Body></s:Envelope>';
-  tmp := UniqueTempFile('tcc', '.xml');
-  // phong bì có WS-Security (digest + nonce của mật khẩu camera) – quyền 600 ngay khi tạo
-  WritePrivateFile(tmp, env);
-  try
-    rc := RunCapture(CurlExe, ['-s', '-m', IntToStr(TimeoutS), '-H', 'Content-Type: application/soap+xml; charset=utf-8',
-      '--data-binary', '@' + tmp, Url], o, (TimeoutS + 4) * 1000);
-  finally
-    SysUtils.DeleteFile(tmp);
-  end;
-  Resp := o;
-  if (rc <> 0) or (o = '') then
+  if not PostSoap(Url, SOAP_HEAD + hdr + '<s:Body>' + Body + '</s:Body></s:Envelope>', TimeoutS, o) then
   begin
+    Resp := o;
     Err := _('Không kết nối được dịch vụ ONVIF') + ' (' + Url + ')';
     Exit;
   end;
-  if (Pos('NotAuthorized', o) > 0) or (Pos('Sender not Authorized', o) > 0) or (Pos('401 unauthorized', LowerCase(Copy(o, 1, 200))) > 0) then
+  Resp := o;
+  if IsAuthFault(o) then
   begin
+    AuthFail := True;
     Err := _('Sai tài khoản hoặc mật khẩu (hoặc giờ trên camera lệch quá nhiều).');
     Exit;
   end;
@@ -1009,6 +1149,36 @@ begin
     Exit;
   end;
   Result := True;
+end;
+
+{ Extra: khối header thêm (WS-Addressing của sự kiện ONVIF) · TimeoutS: thời gian chờ trả lời (PullMessages chờ sự kiện tới 10 giây).
+  Bị từ chối xác thực → hỏi giờ thiết bị (GetSystemDateAndTime không xác thực, chờ 3 giây); giờ lệch khác giá trị đang dùng thì thử lại
+  MỘT lần với Created theo giờ thiết bị; vẫn bị từ chối → trả lỗi xác thực ban đầu. Giờ lệch ghi nhớ theo máy cho mọi lệnh sau.
+  Lỗi khác (không kết nối, Fault của lệnh) không thử lại. }
+function SoapEx(const Url, User, Pass, Extra, Body: string; out Resp, Err: string; TimeoutS: Integer): Boolean;
+var
+  off, newOff: Integer;
+  authFail, af2: Boolean;
+  r2, e2: string;
+begin
+  OnvifClockSkew(Url, off);
+  Result := SoapOnce(Url, User, Pass, Extra, Body, off, TimeoutS, Resp, Err, authFail);
+  if Result or not authFail or (User = '') then
+    Exit;
+  if not LearnSkew(Url, off, newOff) then
+    Exit;
+  if SoapOnce(Url, User, Pass, Extra, Body, newOff, TimeoutS, r2, e2, af2) then
+  begin
+    Resp := r2;
+    Err := '';
+    Result := True;
+  end
+  else if not af2 then
+  begin
+    // đã qua xác thực nhờ giờ đúng nhưng lệnh lỗi khác – trả lỗi thật của lệnh
+    Resp := r2;
+    Err := e2;
+  end;
 end;
 
 function OnvifDeviceInfo(const XAddr, User, Pass: string; out Maker, Model, Err: string): Boolean;
@@ -1410,5 +1580,13 @@ begin
   else if Err = '' then
     Err := _('Camera không trả về đường dẫn luồng.');
 end;
+
+initialization
+  GSkewLock := TCriticalSection.Create;
+  GSkew := TStringList.Create;
+
+finalization
+  FreeAndNil(GSkew);
+  FreeAndNil(GSkewLock);
 
 end.
