@@ -142,6 +142,18 @@ check('Firefox (tham số 2 = tkit@tinsoftware.net): tkit.open scan → ok', r.g
 a = wait_launch(launched)
 check('tkit.open: mở --page scan', a == ['--page', 'scan'], a)
 
+# khoá app (0.9) bật: không trả tên / hãng / số thiết bị – chỉ mở tCamKit (app tự hỏi mật khẩu)
+subprocess.run([CLI, '--lock', 'set'], env=dict(env, TCC_NEW_LOCK_PASS='khoa1234'), check=True, capture_output=True)
+reset(launched)
+r = run([{'id': 16, 'method': 'tcc.open', 'params': {'value': '192.168.1.64'}},
+         {'id': 17, 'method': 'tkit.status'}], env)
+o = json.dumps(r.get(16), ensure_ascii=False)
+check('khoá app: tcc.open vẫn mở --camera', wait_launch(launched) == ['--camera', '192.168.1.64'], r.get(16))
+check('khoá app: tcc.open không lộ tên / hãng thiết bị', 'Cổng trước' not in o and 'Hikvision' not in o and 'khoá' in o, o)
+ln = r.get(17, {}).get('result', {}).get('lines', [])
+check('khoá app: tkit.status không báo số thiết bị', len(ln) == 1 and 'khoá' in ln[0].get('text', '') and 'thiết bị' not in ln[0].get('text', ''), r.get(17))
+subprocess.run([CLI, '--lock', 'off'], env=dict(env, TCC_LOCK_PASS='khoa1234'), check=True, capture_output=True)
+
 # chưa có bản giao diện → not_found
 solo = os.path.join(T, 'solo')
 os.makedirs(solo, exist_ok=True)

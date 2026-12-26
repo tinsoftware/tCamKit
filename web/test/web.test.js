@@ -58,7 +58,7 @@ test('sitemap, robots, chính sách, đường dẫn lạ', async () => {
   assert.equal(pv.status, 302);
   assert.equal(pv.headers.get('location'), 'https://tinsoftware.net/app/tcamkit/privacy');
   assert.equal((await get('/khong-co')).status, 404);
-  assert.equal((await get('/en/khong-co')).status, 301);
+  assert.equal((await get('/en/khong-co')).status, 404);   // không "soft 404" về trang chủ
   const st = await (await get('/api/v1/status')).json();
   assert.equal(st.ok, true);
 });

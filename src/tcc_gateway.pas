@@ -412,6 +412,8 @@ type
     destructor Destroy; override;
     procedure Stop;
     function Events(out LastAt: TDateTime): Integer;
+    { lỗi mới nhất (đã che mật khẩu) rồi xoá – Gateway ghi nhật ký một lần mỗi lỗi }
+    function TakeErr: string;
   end;
 
 constructor TMotionWatch.Create(const AUrls: TStrArr; AThresh: Double);
@@ -442,6 +444,17 @@ begin
   end;
 end;
 
+function TMotionWatch.TakeErr: string;
+begin
+  FLock.Enter;
+  try
+    Result := FErr;
+    FErr := '';
+  finally
+    FLock.Leave;
+  end;
+end;
+
 function TMotionWatch.Events(out LastAt: TDateTime): Integer;
 begin
   FLock.Enter;
@@ -460,6 +473,7 @@ var
   line, acc: string;
   sc: Double;
   p0: TProcess;
+  t0: QWord;
 begin
   idx := 0;
   wait := 2;
@@ -477,6 +491,7 @@ begin
     FLock.Enter;
     FProc := p0;
     FLock.Leave;
+    t0 := GetTickCount64;
     try
       p0.Execute;
       acc := '';
@@ -511,14 +526,22 @@ begin
             end;
           end
           else if (Pos('Error', line) > 0) or (Pos('error', line) > 0) or (Pos('401', line) > 0) then
-            FErr := Trim(line);
+          begin
+            FLock.Enter;
+            FErr := FriendlyErr(line);   // che mật khẩu + câu dễ hiểu
+            FLock.Leave;
+          end;
         until False;
         if Length(acc) > 65536 then
           acc := '';
       end;
     except
       on E: Exception do
-        FErr := E.Message;
+      begin
+        FLock.Enter;
+        FErr := ScrubSecrets(E.Message);
+        FLock.Leave;
+      end;
     end;
     FLock.Enter;
     try
@@ -531,6 +554,9 @@ begin
     p0.Free;
     if FStopFlag then
       Break;
+    // chạy ổn hơn 60 giây rồi mới rớt → lần chờ tính lại từ đầu (không giữ mức 60 giây mãi sau một lần mất mạng)
+    if GetTickCount64 - t0 > 60000 then
+      wait := 2;
     // đường hỏng → đường kế (LAN → DDNS → VPN), hết vòng thì chờ tăng dần
     idx := (idx + 1) mod Max(1, Length(FUrls));
     if idx = 0 then
@@ -564,6 +590,7 @@ type
     CamEvents: Integer;     // số cảnh báo từ camera đã nhận (nguồn 'camera')
     CamLast: TDateTime;
     CamKind: TEvKind;
+    WatchErr: string;       // lỗi theo dõi chuyển động đã ghi nhật ký (không lặp)
     Pre: TCamRecorder;      // ghi trước sự kiện: luôn ghi đoạn 10 giây vào <Dir>/.pre, giữ PreSec giây gần nhất
     PreUntil: TDateTime;    // đoạn bắt đầu trước mốc này thuộc bản ghi (đang ghi + đoạn cuối còn đang ghi dở khi hết ghi)
     destructor Destroy; override;
@@ -620,9 +647,11 @@ type
     FStarted: TDateTime;
     FToken: string;
     FAlerts: TGwAlertThread;
+    FAuthOk, FAuthFail: TStringList;   // dấu tiêu đề Authorization đã đúng · địa chỉ = lần sai;tick (dưới FLock)
     FStopping: Boolean;        // đang tắt: luồng MJPEG thoát vòng lặp
     FBusy: Integer;            // số yêu cầu web đang xử lý (chờ về 0 trước khi giải phóng kênh)
     procedure TickPre(C: TGwChan; Recording: Boolean);
+    function AuthOk(const Auth, U, Pw, Ip: string): Boolean;
     procedure Log(const S: string);
     procedure AddEvent(Ch: TGwChan; const Kind, Snap: string);
     procedure TickChan(C: TGwChan);
@@ -793,6 +822,9 @@ begin
   FCfg := Cfg;
   FLock := TCriticalSection.Create;
   FEvents := TStringList.Create;
+  FAuthOk := TStringList.Create;
+  FAuthOk.Sorted := True;
+  FAuthFail := TStringList.Create;
   FRoot := Cfg.OutDir;
   if FRoot = '' then
     FRoot := DefaultOutputDir;
@@ -851,6 +883,8 @@ begin
   end;
   for i := 0 to High(FChans) do
     FChans[i].Free;
+  FAuthOk.Free;
+  FAuthFail.Free;
   FEvents.Free;
   FLock.Free;
   inherited Destroy;
@@ -1041,7 +1075,13 @@ begin
     last := C.CamLast;
   end
   else if C.Watch <> nil then
+  begin
     n := C.Watch.Events(last);
+    err := C.Watch.TakeErr;
+    if (err <> '') and (err <> C.WatchErr) then
+      Log(Format(_('Phát hiện chuyển động %s: %s'), [C.Title, err]));
+    C.WatchErr := err;
+  end;
   if n >= 0 then
   begin
     if n > C.SeenEvents then
@@ -1305,13 +1345,69 @@ begin
   end;
 end;
 
+type
+  { đọc một khoảng [Off, Off+Len) của tệp – gửi tệp lớn không nạp vào bộ nhớ (đoạn ghi 15 phút luồng chính có thể > 512 MB) }
+  TRangeStream = class(TStream)
+  private
+    FSrc: TFileStream;
+    FOff, FLen, FPos: Int64;
+  protected
+    function GetSize: Int64; override;
+  public
+    constructor Create(const FN: string; AOff, ALen: Int64);
+    destructor Destroy; override;
+    function Read(var Buffer; Count: Longint): Longint; override;
+    function Seek(const Offset: Int64; Origin: TSeekOrigin): Int64; override;
+  end;
+
+constructor TRangeStream.Create(const FN: string; AOff, ALen: Int64);
+begin
+  inherited Create;
+  FSrc := TFileStream.Create(FN, fmOpenRead or fmShareDenyNone);
+  FOff := AOff;
+  FLen := ALen;
+  FPos := 0;
+end;
+
+destructor TRangeStream.Destroy;
+begin
+  FSrc.Free;
+  inherited Destroy;
+end;
+
+function TRangeStream.GetSize: Int64;
+begin
+  Result := FLen;
+end;
+
+function TRangeStream.Read(var Buffer; Count: Longint): Longint;
+begin
+  if FPos >= FLen then
+    Exit(0);
+  if Count > FLen - FPos then
+    Count := FLen - FPos;
+  FSrc.Position := FOff + FPos;
+  Result := FSrc.Read(Buffer, Count);
+  Inc(FPos, Result);
+end;
+
+function TRangeStream.Seek(const Offset: Int64; Origin: TSeekOrigin): Int64;
+begin
+  case Origin of
+    soBeginning: FPos := Offset;
+    soCurrent: FPos := FPos + Offset;
+    soEnd: FPos := FLen + Offset;
+  end;
+  FPos := Max(0, Min(FPos, FLen));
+  Result := FPos;
+end;
+
 procedure TGateway.ServeFile(const Path: string; ARequest: TFPHTTPConnectionRequest; AResponse: TFPHTTPConnectionResponse);
 var
-  fs: TFileStream;
-  ms: TMemoryStream;
-  rng, sa: string;
+  rng: string;
   a, b, size: Int64;
   p: Integer;
+  st: TRangeStream;
 begin
   if not FileExists(Path) then
   begin
@@ -1319,42 +1415,31 @@ begin
     AResponse.Content := 'Not found';
     Exit;
   end;
-  fs := TFileStream.Create(Path, fmOpenRead or fmShareDenyNone);
-  try
-    size := fs.Size;
-    if LowerCase(ExtractFileExt(Path)) = '.jpg' then
-      AResponse.ContentType := 'image/jpeg'
-    else
-      AResponse.ContentType := 'video/mp4';
-    AResponse.SetCustomHeader('Accept-Ranges', 'bytes');
-    rng := ARequest.GetFieldByName('Range');
-    if not StartsText('bytes=', rng) then
-    begin
-      // cả tệp: gửi thẳng từ đĩa – trước đây chép vào bộ nhớ (tới 512 MB mỗi yêu cầu, máy ARM nhỏ hết RAM) và cắt cụt tệp lớn
-      AResponse.ContentStream := fs;
-      AResponse.FreeContentStream := True;
-      AResponse.ContentLength := size;
-      fs := nil;
-      Exit;
-    end;
-    rng := Copy(rng, 7, MaxInt);
+  size := FileSizeOf(Path);
+  if LowerCase(ExtractFileExt(Path)) = '.jpg' then
+    AResponse.ContentType := 'image/jpeg'
+  else
+    AResponse.ContentType := 'video/mp4';
+  AResponse.SetCustomHeader('Accept-Ranges', 'bytes');
+  rng := ARequest.GetFieldByName('Range');
+  a := 0;
+  b := size - 1;
+  if StartsText('bytes=', rng) then
+  begin
+    rng := Trim(Copy(rng, 7, MaxInt));
     p := Pos('-', rng);
-    a := 0;
-    b := size - 1;
-    if p > 0 then
+    if p = 1 then
     begin
-      sa := Trim(Copy(rng, 1, p - 1));
-      if sa = '' then
-        a := size - StrToInt64Def(Trim(Copy(rng, p + 1, 30)), 0)   // "bytes=-N": N byte cuối
-      else
-      begin
-        a := StrToInt64Def(sa, -1);
-        b := StrToInt64Def(Trim(Copy(rng, p + 1, 30)), size - 1);
-      end;
+      // "bytes=-N": N byte cuối
+      a := Max(0, size - StrToInt64Def(Copy(rng, 2, 30), 0));
+      b := size - 1;
+    end
+    else if p > 0 then
+    begin
+      a := StrToInt64Def(Copy(rng, 1, p - 1), 0);
+      b := StrToInt64Def(Copy(rng, p + 1, 30), size - 1);
     end;
     b := Min(b, size - 1);
-    // tối đa 8 MB mỗi lần – trình duyệt tự hỏi tiếp
-    b := Min(b, a + 8 * 1024 * 1024 - 1);
     if (a < 0) or (a > b) then
     begin
       AResponse.Code := 416;
@@ -1363,16 +1448,11 @@ begin
     end;
     AResponse.Code := 206;
     AResponse.SetCustomHeader('Content-Range', Format('bytes %d-%d/%d', [a, b, size]));
-    ms := TMemoryStream.Create;
-    fs.Position := a;
-    ms.CopyFrom(fs, b - a + 1);
-    ms.Position := 0;
-    AResponse.ContentStream := ms;
-    AResponse.FreeContentStream := True;
-    AResponse.ContentLength := ms.Size;
-  finally
-    fs.Free;
   end;
+  st := TRangeStream.Create(Path, a, b - a + 1);
+  AResponse.ContentStream := st;
+  AResponse.FreeContentStream := True;
+  AResponse.ContentLength := st.Size;
 end;
 
 const
@@ -1494,6 +1574,62 @@ begin
   end;
 end;
 
+function TGateway.AuthOk(const Auth, U, Pw, Ip: string): Boolean;
+var
+  tag: string;
+  k, n: Integer;
+  since: QWord;
+begin
+  Result := False;
+  if Auth = '' then
+    Exit;
+  tag := BinToHexStr(Sha256Raw('tcc-gw|' + Auth));   {noi18n}
+  FLock.Enter;
+  try
+    if FAuthOk.IndexOf(tag) >= 0 then
+      Exit(True);
+    // giới hạn lần sai theo địa chỉ: "ip=lần;tick đầu"
+    k := FAuthFail.IndexOfName(Ip);
+    if k >= 0 then
+    begin
+      n := StrToIntDef(ExtractWord(1, FAuthFail.ValueFromIndex[k], [';']), 0);
+      since := StrToQWordDef(ExtractWord(2, FAuthFail.ValueFromIndex[k], [';']), 0);
+      if GetTickCount64 - since > 5 * 60000 then
+        FAuthFail.Delete(k)
+      else if n >= 10 then
+        Exit(False);
+    end;
+  finally
+    FLock.Leave;
+  end;
+  Result := (U = FCfg.WebUser) and CheckWebPass(Pw, FCfg.WebHash);
+  FLock.Enter;
+  try
+    if Result then
+    begin
+      if FAuthOk.Count > 64 then
+        FAuthOk.Clear;
+      FAuthOk.Add(tag);
+      k := FAuthFail.IndexOfName(Ip);
+      if k >= 0 then
+        FAuthFail.Delete(k);
+    end
+    else
+    begin
+      k := FAuthFail.IndexOfName(Ip);
+      if k < 0 then
+        FAuthFail.Add(Ip + '=1;' + IntToStr(GetTickCount64))
+      else
+        FAuthFail.ValueFromIndex[k] := IntToStr(StrToIntDef(ExtractWord(1, FAuthFail.ValueFromIndex[k], [';']), 0) + 1) + ';' +
+          ExtractWord(2, FAuthFail.ValueFromIndex[k], [';']);
+      if FAuthFail.Count > 1000 then
+        FAuthFail.Clear;
+    end;
+  finally
+    FLock.Leave;
+  end;
+end;
+
 procedure TGateway.HandleRequestInner(var ARequest: TFPHTTPConnectionRequest; var AResponse: TFPHTTPConnectionResponse);
 var
   path, auth, u, pw, dec, q: string;
@@ -1515,9 +1651,12 @@ begin
       pw := Copy(dec, p + 1, MaxInt);
     end;
   end;
-  if (u <> FCfg.WebUser) or not CheckWebPass(pw, FCfg.WebHash) then
+  // PBKDF2 100 000 vòng ~1 giây / lần (Pi chậm hơn nhiều): kiểm tra một lần rồi nhớ dấu SHA-256 của tiêu đề Authorization đã đúng –
+  // trang có nhiều ảnh /snap làm mới mỗi 5 giây và video tải từng đoạn Range, mỗi yêu cầu kiểm lại thì web đứng, CPU luôn đầy.
+  // Sai quá 10 lần / 5 phút từ một địa chỉ → 429 ngay (không tốn PBKDF2 – chống dò mật khẩu làm treo máy)
+  if not AuthOk(auth, u, pw, ARequest.RemoteAddress) then
   begin
-    Sleep(800);   // chậm đoán mật khẩu
+    Sleep(300);   // chậm đoán mật khẩu
     AResponse.Code := 401;
     AResponse.SetCustomHeader('WWW-Authenticate', 'Basic realm="tCamKit Gateway", charset="UTF-8"');
     AResponse.Content := 'Unauthorized';
@@ -1679,6 +1818,13 @@ begin
   for i := 0 to High(FListeners) do
     FListeners[i].Free;
   FListeners := nil;
+  for i := 0 to High(FChans) do
+  begin
+    if FChans[i].Rec <> nil then
+      FChans[i].Rec.SignalStop;
+    if FChans[i].Pre <> nil then
+      FChans[i].Pre.SignalStop;
+  end;
   for i := 0 to High(FChans) do
   begin
     if FChans[i].Rec <> nil then

@@ -16,7 +16,7 @@ implementation
 uses
   {$IFDEF UNIX}BaseUnix,{$ENDIF}{$IFDEF WINDOWS}Windows,{$ENDIF}   // trước tcc_modes: BaseUnix cũng có kiểu TMode
   Classes, SysUtils, fpjson, Math, StrUtils, DateUtils, tcc_brand, tcc_sys, tcc_i18n, tcc_modes, tcc_cams, tcc_onvif, tcc_stream,
-  tcc_tools, tkit_link, tcc_kitlink, tcc_crypto, tcc_timeline, tcc_gateway, tcc_xmenu, tcc_mcp, tcc_mcpclients, tcc_events, tcc_health, tkit_browser, tcc_nativehost;
+  tcc_tools, tkit_link, tcc_kitlink, tcc_crypto, tcc_timeline, tcc_gateway, tcc_xmenu, tcc_mcp, tcc_mcpclients, tcc_events, tcc_health, tkit_browser, tcc_nativehost, tcc_lock;
 
 const
   CMDS: array[0..17] of string = ('--version', '--help', '-h', '--detect', '--capabilities', '--find-app', '--brands',
@@ -99,6 +99,7 @@ begin
   WriteLn('  tCamKit-cli --add <tên> --brand <hãng> --host <IP> [--user U] [--pass P] [--ch N | --chans 16] [--site <địa điểm>] [--alt <ddns:cổng,ip-vpn>] | --url <rtsp://…>');   {noi18n}
   WriteLn('  tCamKit-cli --remove <tên | mã>');   {noi18n}
   WriteLn('  tCamKit-cli --import <tệp.tcc|m3u|csv|xml>  ·  --export <tệp.tcc|m3u>');   {noi18n}
+  WriteLn('  tCamKit-cli --lock status | set [--level full|live] | off   (khoá app; lệnh khác cần TCC_LOCK_PASS khi đã khoá)');   {noi18n}
   WriteLn('  tCamKit-cli --backup <tệp.tccbak>  ·  --restore <tệp.tccbak> [--replace]   (mật khẩu: TCC_BACKUP_PASS hoặc nhập)');   {noi18n}
   WriteLn('  tCamKit-cli --scan [--prefix 192.168.1] [--json]');   {noi18n}
   WriteLn('  tCamKit-cli --onvif <IP | http://…/onvif/device_service> [--user U] [--pass P]');   {noi18n}
@@ -1493,11 +1494,72 @@ begin
   end;
 end;
 
+{ --lock status | set [--level full|live] | off – mật khẩu: TCC_NEW_LOCK_PASS (đặt), TCC_LOCK_PASS (mật khẩu hiện tại) hoặc nhập }
+function CmdLock: Integer;
+var
+  sub, cur, np: string;
+  lv: TLockLevel;
+begin
+  Result := 0;
+  sub := '';
+  if ArgCount >= 2 then
+    sub := Arg(2);
+  LoadCams;
+  if CamsLocked then
+  begin
+    WriteLn(StdErr, _('Không mở được danh sách camera đã lưu (mã hóa trên máy khác hoặc mất cam.key). Tệp cũ sẽ được giữ lại khi lưu.'));
+    Exit(1);
+  end;
+  if (sub = '') or (sub = 'status') then
+  begin
+    if not LockEnabled then
+      WriteLn(_('Khoá app: tắt'))
+    else if LockLevelSet = llLive then
+      WriteLn(_('Khoá app: bật – vẫn xem trực tiếp, việc khác cần mật khẩu'))
+    else
+      WriteLn(_('Khoá app: bật – khoá cả app khi mở'));
+    Exit(0);
+  end;
+  if (sub <> 'set') and (sub <> 'off') then
+  begin
+    WriteLn(StdErr, 'tCamKit-cli --lock status | set [--level full|live] | off');   {noi18n}
+    Exit(2);
+  end;
+  // đổi / gỡ khoá đang bật: phải đúng mật khẩu hiện tại
+  if LockEnabled then
+  begin
+    cur := SecretIn('TCC_LOCK_PASS', _('Mật khẩu khoá app hiện tại: '));
+    if not LockVerify(cur) then
+    begin
+      LogActivity('cli-wrong-pass', '--lock');   {noi18n}
+      WriteLn(StdErr, _('Sai mật khẩu khoá app (TCC_LOCK_PASS).'));
+      Exit(2);
+    end;
+  end;
+  if sub = 'off' then
+  begin
+    LockApply('', llFull, 0, False, False);
+    WriteLn(_('Đã gỡ khoá app.'));
+    Exit(0);
+  end;
+  np := SecretIn('TCC_NEW_LOCK_PASS', _('Mật khẩu khoá app mới (ít nhất 4 ký tự): '));
+  if Length(np) < 4 then
+  begin
+    WriteLn(StdErr, _('Mật khẩu quá ngắn.'));
+    Exit(2);
+  end;
+  lv := llFull;
+  if Opt('--level', 'full') = 'live' then
+    lv := llLive;
+  LockApply(np, lv, LockIdleMin, LockOnTray, LockKiosk);
+  WriteLn(_('Đã đặt khoá app (chỉ lưu bản băm, trong danh sách camera đã mã hóa).'));
+end;
+
 function RunCli: Integer;
 var
   i: Integer;
   m: TMode;
-  a: string;
+  a, lockErr: string;
 begin
   I18nInit('auto');
   // máy chủ MCP: stdout chỉ có JSON-RPC – không ghi danh / in gì trước
@@ -1511,6 +1573,20 @@ begin
   a := '';
   if ArgCount >= 1 then
     a := Arg(1);
+  // khoá app (0.9): lệnh đụng tới danh sách camera / bản ghi cần TCC_LOCK_PASS. Không cần: trợ giúp, phiên bản, mẫu đường dẫn,
+  // tính ổ cứng, tự kiểm tra mã hóa, tKit Link, menu Explorer, cài MCP, Gateway (dịch vụ chạy nền – có mật khẩu web riêng)
+  if not ((a = '') or (a = '--help') or (a = '-h') or (a = '--version') or (a = '--brands') or (a = '--rtsp-url') or
+    (a = '--storage') or (a = '--selftest-crypto') or (a = '--capabilities') or (a = '--find-app') or (a = '--detect') or
+    (a = '--explorer-menu') or (a = '--mcp-config') or (a = '--mcp-clients') or (a = '--mcp-install') or (a = '--mcp-uninstall') or
+    (a = '--gateway') or (a = '--moved-from') or (a = '--lock')) then
+  begin
+    LoadCams;
+    if not LockCliOk(lockErr) then
+    begin
+      WriteLn(StdErr, lockErr);
+      Exit(2);
+    end;
+  end;
   if a = '--version' then
     WriteLn(AppName, ' ', AppVersion)
   else if a = '--capabilities' then
@@ -1578,6 +1654,7 @@ begin
         Result := 1;
       end;
   end
+  else if a = '--lock' then Result := CmdLock
   else if a = '--brands' then Result := CmdBrands
   else if a = '--rtsp-url' then Result := CmdRtspUrl
   else if a = '--list' then Result := CmdList

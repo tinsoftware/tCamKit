@@ -83,6 +83,7 @@ type
     FSegSec: Integer;
     FActive: QWord;             // lần cuối ffmpeg báo ghi thêm được (out_time_us đổi) – phát hiện ffmpeg treo
     FLastOut: string;
+    FSignaled: Boolean;
     function Launch(out Err: string): Boolean;
     procedure Drain;
   public
@@ -90,6 +91,8 @@ type
     { ghi Url vào Dir (tự tạo), tên tệp theo ngày giờ; False + Err nếu không chạy được ffmpeg }
     function Start(const Url, Dir: string; out Err: string): Boolean;
     procedure Stop;
+    { gửi phím q (ffmpeg đóng tệp) nhưng không chờ – dừng nhiều bản ghi: gửi hết rồi mới Stop / Free từng cái (chờ song song, không 5 giây × N) }
+    procedure SignalStop;
     { đang chạy ffmpeg (đồng thời đọc bỏ đầu ra để ffmpeg không nghẽn ống – ghi 24/7) }
     function Running: Boolean;
     { gọi định kỳ: ffmpeg đã thoát (rớt mạng, camera khởi động lại) mà người dùng vẫn muốn ghi → chạy lại, chờ 5 → 60 giây;
@@ -865,10 +868,25 @@ begin
   Result := True;
 end;
 
+procedure TCamRecorder.SignalStop;
+var
+  q: string;
+begin
+  FWanted := False;
+  FRetryAt := 0;
+  if (FProc = nil) or FSignaled or not FProc.Running then
+    Exit;
+  q := 'q';
+  try
+    FProc.Input.Write(q[1], 1);
+  except
+  end;
+  FSignaled := True;
+end;
+
 procedure TCamRecorder.Stop;
 var
   t: QWord;
-  q: string;
   buf: array[0..4095] of Byte;
 begin
   FWanted := False;
@@ -878,11 +896,7 @@ begin
   if FProc.Running then
   begin
     // phím q: ffmpeg ghi nốt và đóng tệp MP4 đúng chuẩn
-    q := 'q';
-    try
-      FProc.Input.Write(q[1], 1);
-    except
-    end;
+    SignalStop;
     t := GetTickCount64;
     while FProc.Running and (GetTickCount64 - t < 5000) do
     begin
@@ -894,6 +908,7 @@ begin
       FProc.Terminate(0);
   end;
   FreeAndNil(FProc);
+  FSignaled := False;
 end;
 
 { ───────── dò kênh ───────── }

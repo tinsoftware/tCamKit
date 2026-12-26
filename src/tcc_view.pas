@@ -64,6 +64,8 @@ type
     function Busy: Boolean;
     procedure CancelJob;
     procedure StatusClick(Sender: TObject);
+    { trưng bày (kiosk): ẩn / hiện thanh nút và dòng trạng thái }
+    procedure SetChromeVisible(V: Boolean);
     { có ffmpeg thì gọi Next ngay; chưa có → hỏi tải về rồi gọi Next }
     procedure NeedFF(Next: TNotifyEvent);
     function AskSave(const DefName, Filter: string; out FN: string): Boolean;
@@ -362,6 +364,12 @@ begin
   FJobDone := Done;
   FJob := TWorker.Create(W);
   SetStatus(Msg);
+end;
+
+procedure TModeView.SetChromeVisible(V: Boolean);
+begin
+  Bar.Visible := V;
+  FStatus.Visible := V;
 end;
 
 { việc ffmpeg dài (tải đoạn ghi, xuất…) dừng được bằng cách bấm dòng trạng thái }

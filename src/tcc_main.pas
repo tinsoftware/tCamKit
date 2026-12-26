@@ -10,7 +10,7 @@ unit tcc_main;
 interface
 
 uses
-  Classes, SysUtils, Math, Forms, Controls, Graphics, ExtCtrls, StdCtrls, Dialogs, LCLType, Types, Menus,
+  Classes, SysUtils, Math, Forms, Controls, Graphics, ExtCtrls, StdCtrls, Dialogs, LCLType, Types, Menus, tcc_quick,
   tcc_ui, tcc_menu, tcc_modes, tcc_view, tcc_update, tcc_recent, tcc_cams;
 
 type
@@ -99,7 +99,12 @@ type
     FVerFull, FVerShort: string;
     FVerCompact: Boolean;
     UpdReady: Boolean;               // đã tải xong bản mới, chờ cài & khởi động lại
-    BtnLang, BtnZoom, BtnHelp, BtnAbout, BtnSettings: TTccButton;
+    BtnLang, BtnZoom, BtnHelp, BtnAbout, BtnSettings, BtnLock: TTccButton;
+    FLastInput: QWord;
+    Quick: TQuickStrip;
+    LblQuick: TLabel;
+    FKiosk: Boolean;
+    FKioskState: TWindowState;
     LangMenu, ZoomMenu: TTccPopup;
     StatusBar: TPanel;
     LblStatus: TLabel;
@@ -135,7 +140,7 @@ type
     procedure BodyResize(Sender: TObject);
     procedure CardClick(Sender: TObject);
     procedure FormDropFiles(Sender: TObject; const FileNames: array of string);
-    procedure HandleArgs(const A: TStringArray);
+    procedure HandleArgs(const Args: TStringArray);
     procedure InboxTick(Sender: TObject);
     procedure OpenDropped(Files: TStrings);
     procedure FormShowFirst(Sender: TObject);
@@ -159,6 +164,17 @@ type
     procedure TrayQuit(Sender: TObject);
     procedure ToTray;
     procedure ToTrayAsync(Data: PtrInt);
+    procedure UserInput(Sender: TObject; Msg: Cardinal);
+    procedure LockNowClick(Sender: TObject);
+    procedure DoLock;
+    procedure LockChanged;
+    function UnlockFull(AllowQuit: Boolean): Boolean;
+    procedure RefreshQuick;
+    procedure QuickPickChan(const CamId: string; Ch: Integer);
+    procedure QuickPickView(const ViewName: string);
+    procedure ApplyStartup;
+    procedure EnterKiosk;
+    procedure ExitKiosk;
   public
     constructor Create(AOwner: TComponent); override;
   end;
@@ -169,7 +185,7 @@ var
 implementation
 
 uses
-  StrUtils, tcc_brand, tcc_i18n, tcc_sys, tcc_media, tcc_live, tcc_scan, tcc_rec, tcc_tool, tcc_upddlg, tcc_settings, tcc_guideform, tcc_tools,
+  StrUtils, tcc_brand, tcc_i18n, tcc_sys, tcc_media, tcc_live, tcc_scan, tcc_rec, tcc_tool, tcc_upddlg, tcc_settings, tcc_guideform, tcc_tools, tcc_lock, tcc_lockdlg, tcc_license, tcc_timeline,
   tkit_link, tcc_single, tcc_xmenu, tkit_browser, tcc_nativehost;
 
 type
@@ -649,6 +665,10 @@ begin
   BtnHelp := HdrBtn('', 'book-open', _('Hướng dẫn sử dụng (F1)'), @HelpClick);
   BtnAbout := HdrBtn('', 'info', _('Giới thiệu, kiểm tra bản mới, phím tắt'), @AboutClick);
   BtnSettings := HdrBtn('', 'settings-2', _('Cài đặt (Ctrl+,)'), @SettingsClick);
+  BtnLock := HdrBtn('', 'lock-keyhole', _('Khoá ngay'), @LockNowClick);
+  BtnLock.Visible := False;   // hiện khi đã đặt khoá app (LockChanged)
+  FLastInput := GetTickCount64;
+  Application.AddOnUserInputHandler(@UserInput);
   BtnCheck := nil;
   LangMenu := TTccPopup.Create(Self);
   for i := 0 to 2 do
@@ -730,6 +750,23 @@ begin
   LblAsk.Font.Style := [fsBold];
   LblAsk.Font.Size := FS(15);
   LblAsk.Font.Color := ClrInk;
+
+  // Xem nhanh (0.9): kênh / bố cục đã ghim
+  LblQuick := TLabel.Create(Self);
+  LblQuick.ShowAccelChar := False;
+  LblQuick.Parent := Body;
+  LblQuick.Caption := _('Xem nhanh');
+  LblQuick.Font.Name := UIFontHead;
+  LblQuick.Font.Style := [fsBold];
+  LblQuick.Font.Size := FS(11);
+  LblQuick.Font.Color := ClrInk;
+  Quick := TQuickStrip.Create(Self);
+  Quick.Parent := Body;
+  Quick.Color := ClrBg;
+  Quick.OnPickChan := @QuickPickChan;
+  Quick.OnPickView := @QuickPickView;
+  LblQuick.Visible := False;
+  Quick.Visible := False;
 
   for m := Low(TMode) to High(TMode) do
   begin
@@ -836,6 +873,13 @@ begin
   y0 := S(24);
   LblAsk.SetBounds(x0, y0, wide, LblAsk.Height);
   y0 := y0 + LblAsk.Height + S(16);
+  if (Quick <> nil) and Quick.Visible then
+  begin
+    LblQuick.SetBounds(x0, y0, wide, LblQuick.Height);
+    y0 := y0 + LblQuick.Height + S(8);
+    Quick.SetBounds(x0, y0, wide, S(130));
+    y0 := y0 + S(130) + S(16);
+  end;
   // cửa sổ thấp: thẻ thấp lại (mô tả bị cắt bớt) để Mở gần đây còn ít nhất 3 dòng
   rows := (4 + cols - 1) div cols;
   minH := S(150);
@@ -908,6 +952,15 @@ var
   end;
 
 begin
+  // một thư mục bản ghi (menu Explorer "Xem lại bản ghi trong thư mục", kéo thả thư mục ghi / USB): mở trong tRec theo thanh thời gian
+  if (Files.Count = 1) and DirectoryExists(Files[0]) and
+    ((Length(CamFolders(Files[0])) > 0) or (Length(ListSegs(Files[0], 0)) > 0)) then
+  begin
+    OpenMode(mdRec, '');
+    if ActiveView is TRecView then
+      TRecView(ActiveView).OpenFolder(Files[0]);
+    Exit;
+  end;
   L := TStringList.Create;
   use := TStringList.Create;
   try
@@ -997,7 +1050,13 @@ var
   m: TMode;
 begin
   OnShow := nil;
+  GOpenRecAt := @OpenRecAt;   // hộp thoại Sự kiện › Xem lại bản ghi
   CleanTemp;
+  // khoá app: đọc cấu hình (nằm trong danh sách camera); mức "khoá cả app" hỏi mật khẩu trước khi hiện gì –
+  // khởi động cùng máy (--minimized) không hỏi: xuống khay / thu nhỏ, hỏi khi mở lại
+  LoadCams;
+  if not ((ArgCount >= 1) and (Arg(1) = '--minimized')) and not UnlockFull(True) then
+    Exit;
   // vừa được Di chuyển… tới đây (--moved-from): xoá thư mục cũ, sửa lối tắt & dịch vụ Gateway (skill tkit-link mục 6c)
   MovedCheck;
   // menu chuột phải Explorer đã bật: exe dời chỗ / đổi ngôn ngữ → ghi lại (skill tkit-link mục 7c)
@@ -1009,7 +1068,11 @@ begin
     StartCheck(True);
   // kiểm thử / ảnh chụp: TCC_OPEN=tlive|tscan|trec|ttool mở sẵn chế độ đó
   if ModeOfKey(GetEnvironmentVariable('TCC_OPEN'), m) then
-    OpenMode(m, '');
+    OpenMode(m, '')
+  else if (ArgCount = 0) and (GetEnvironmentVariable('TCC_DLG') = '') then
+    ApplyStartup;
+  if (ActiveView = nil) or (GetEnvironmentVariable('TCC_STARTUP') <> '') then
+    RefreshQuick;
   // kiểm thử / ảnh chụp: TCC_DLG=cam mở hộp thoại Sửa camera đầu tiên (hoặc Thêm camera nếu chưa có), TCC_DLG=overview mở Tổng quan
   if GetEnvironmentVariable('TCC_DLG') = 'cam' then
   begin
@@ -1074,14 +1137,24 @@ end;
   "--page live|scan|rec|tool|health|overview|events" (cap "page" – extension tKit tinsoftware / tkit.open),
   "--camera <IP | tên máy>" (cap "camera" – extension tcc.open: chọn thiết bị trong danh sách; chưa có thì mở hộp Thêm camera
   điền sẵn địa chỉ, KHÔNG tự lưu tài khoản / mật khẩu), tệp / thư mục (Explorer, kéo thả lên lối tắt) – mở đúng chế độ như kéo thả vào cửa sổ }
-procedure TMainForm.HandleArgs(const A: TStringArray);
+procedure TMainForm.HandleArgs(const Args: TStringArray);
 var
   L: TStringList;
   i, k: Integer;
   m: TMode;
   cam: TCamera;
   pg, h: string;
+  A: TStringArray;
 begin
+  // menu Explorer trên nền gốc ổ đĩa: "%V" = "E:\" → Windows tách thành E:" (dấu \ thoát dấu nháy) – sửa lại thành E:\
+  A := Copy(Args);
+  for i := 0 to High(A) do
+  begin
+    if (Length(A[i]) > 1) and (A[i][Length(A[i])] = '"') then
+      A[i] := Copy(A[i], 1, Length(A[i]) - 1);
+    if (Length(A[i]) = 2) and (A[i][2] = ':') then
+      A[i] := A[i] + PathDelim;
+  end;
   for i := 0 to High(A) - 1 do
     if (A[i] = '--mode') and ModeOfKey(A[i + 1], m) then
       OpenMode(m, '');
@@ -1113,7 +1186,9 @@ begin
         OpenMode(mdLive, '');
         if ActiveView is TLiveView then
           case pg of
-            'health': TLiveView(ActiveView).TestHealth;
+            'health':   // khoá mức "chỉ xem": Sức khoẻ cần mật khẩu như chuột phải thiết bị › Sức khoẻ (DA_HEALTH)
+              if RequireAdmin(_('Việc này cần quyền quản trị tCamKit.')) then
+                TLiveView(ActiveView).TestHealth;
             'overview': TLiveView(ActiveView).OverviewClick(nil);
             'events': TLiveView(ActiveView).TestEvents;
           end;
@@ -1152,32 +1227,37 @@ end;
 procedure TMainForm.InboxTick(Sender: TObject);
 var
   a: TStringArray;
-  i: Integer;
-  modal: Boolean;
 begin
+  // tự khoá sau N phút không thao tác (Pro) – ghi hình vẫn chạy
+  if LockEnabled and LockUnlocked and ProActive and (LockIdleMin > 0) and
+    (GetTickCount64 - FLastInput >= QWord(LockIdleMin) * 60000) then
+    DoLock;
+  // nhận ngay (lần mở sau không phải chờ 4 giây rồi báo nhầm "đang chạy") rồi xếp hàng
   if SingleTake(a) then
   begin
-    // đưa cửa sổ lên trước (đang thu nhỏ thì mở lại)
-    if WindowState = wsMinimized then
-      WindowState := wsNormal;
-    Show;
-    BringToFront;
-    Application.BringToFront;
     SetLength(FInboxWait, Length(FInboxWait) + 1);
     FInboxWait[High(FInboxWait)] := a;
   end;
   if FInboxWait = nil then
     Exit;
-  // đồng hồ vẫn chạy trong vòng lặp của hộp thoại modal (Cài đặt, Sửa camera…) → không mở hộp thoại Thêm camera / Sức khoẻ
-  // chồng lên hộp đang mở; giữ lại, mở khi hộp thoại đã đóng
-  modal := False;
-  for i := 0 to Screen.CustomFormCount - 1 do
-    if (fsModal in Screen.CustomForms[i].FormState) and Screen.CustomForms[i].Visible then
-      modal := True;
-  if modal then
+  // đồng hồ vẫn chạy trong vòng lặp của hộp thoại modal (Cài đặt, Sửa camera, hỏi mật khẩu…) → không mở hộp thoại Thêm camera /
+  // Sức khoẻ chồng lên hộp đang mở; giữ lại, mở khi hộp thoại đã đóng
+  if Application.ModalLevel > 0 then
+  begin
+    Application.BringToFront;
     Exit;
+  end;
   a := FInboxWait[0];
   Delete(FInboxWait, 0, 1);
+  // khoá cả app: hỏi mật khẩu trước khi hiện cửa sổ (sai / huỷ: bỏ lệnh này)
+  if not UnlockFull(False) then
+    Exit;
+  // đưa cửa sổ lên trước (đang thu nhỏ thì mở lại)
+  if WindowState = wsMinimized then
+    WindowState := wsNormal;
+  Show;
+  BringToFront;
+  Application.BringToFront;
   FInbox.Enabled := False;   // --page health / events mở hộp thoại – không nhận tham số mới khi hộp thoại đang mở
   try
     HandleArgs(a);
@@ -1190,6 +1270,9 @@ procedure TMainForm.OpenMode(AMode: TMode; const FileName: string);
 var
   v: TModeView;
 begin
+  // khoá mức "chỉ xem": chế độ khác tLive cần mật khẩu
+  if (AMode <> mdLive) and not RequireAdmin(Format(_('Mở %s.'), [MODE_NAMES[AMode]])) then
+    Exit;
   // chuyển chế độ không mất việc đang làm (mỗi chế độ giữ nguyên tới khi đóng app) → không hỏi lưu
   if (ActiveView <> nil) and (ActiveView.Mode <> AMode) then
   begin
@@ -1211,6 +1294,8 @@ begin
     Views[AMode] := v;
   end;
   Body.Visible := False;
+  if Quick <> nil then
+    Quick.Active := False;
   v.Visible := True;
   v.BringToFront;
   ActiveView := v;
@@ -1223,11 +1308,157 @@ begin
 end;
 
 { tScan / tTool › Thêm vào lưới xem → sang tLive, hộp thoại camera điền sẵn }
+{ ---- khoá app (0.9) ---- }
+
+procedure TMainForm.UserInput(Sender: TObject; Msg: Cardinal);
+begin
+  FLastInput := GetTickCount64;
+end;
+
+{ khoá cả app (mức full): hỏi mật khẩu ngay; AllowQuit = có nút Thoát app. True khi được dùng tiếp }
+function TMainForm.UnlockFull(AllowQuit: Boolean): Boolean;
+begin
+  Result := True;
+  if not LockEnabled or LockUnlocked or (LockLevel <> llFull) then
+    Exit;
+  case AskUnlock(Self, _('tCamKit đang khoá. Nhập mật khẩu để mở – ghi hình vẫn chạy trong lúc khoá.'), AllowQuit) of
+    urOk: Result := True;
+    urQuit:
+      begin
+        Result := False;
+        FQuitting := True;
+        Close;
+      end;
+  else
+    Result := False;
+  end;
+  LockChanged;
+end;
+
+procedure TMainForm.LockChanged;
+begin
+  BtnLock.Visible := LockEnabled;
+  LayoutHeader;
+  if Views[mdLive] is TLiveView then
+    TLiveView(Views[mdLive]).LockChanged;
+  if Body.Visible then
+    RefreshQuick;
+end;
+
+{ khoá ngay / tự khoá: mức full → hỏi mật khẩu luôn (cửa sổ đang hiện); mức live → về xem trực tiếp, việc khác hỏi mật khẩu }
+procedure TMainForm.DoLock;
+begin
+  if not LockEnabled then
+    Exit;
+  LockSetUnlocked(False);
+  if (ActiveView <> nil) and (ActiveView.Mode <> mdLive) then
+  begin
+    StopPlay;
+    OpenMode(mdLive, '');
+  end;
+  LockChanged;
+  if Visible and (WindowState <> wsMinimized) and (LockLevel = llFull) then
+    UnlockFull(True);
+end;
+
+procedure TMainForm.RefreshQuick;
+begin
+  if Quick = nil then
+    Exit;
+  Quick.Reload;
+  Quick.Visible := Quick.Count > 0;
+  LblQuick.Visible := Quick.Visible;
+  Quick.Active := Quick.Visible and Body.Visible and (ActiveView = nil);
+  BodyResize(nil);
+end;
+
+procedure TMainForm.QuickPickChan(const CamId: string; Ch: Integer);
+begin
+  OpenMode(mdLive, '');
+  if ActiveView is TLiveView then
+    TLiveView(ActiveView).FocusChannelId(CamId, Ch);
+end;
+
+procedure TMainForm.QuickPickView(const ViewName: string);
+begin
+  OpenMode(mdLive, '');
+  if ActiveView is TLiveView then
+    TLiveView(ActiveView).ApplyViewByName(ViewName);
+end;
+
+{ Cài đặt › Chung › Khi mở app (TCC_STARTUP để thử) }
+procedure TMainForm.ApplyStartup;
+var
+  st: string;
+begin
+  st := GetEnvironmentVariable('TCC_STARTUP');
+  if st = '' then
+    st := CfgStartup;
+  if (st = '') or (st = 'home') then   {noi18n}
+    Exit;
+  OpenMode(mdLive, '');
+  if not (ActiveView is TLiveView) then
+    Exit;
+  if StartsStr('view:', st) then   {noi18n}
+    TLiveView(ActiveView).ApplyViewByName(Copy(st, 6, MaxInt))
+  else if StartsStr('kiosk:', st) then   {noi18n}
+  begin
+    if Length(st) > 6 then
+      TLiveView(ActiveView).ApplyViewByName(Copy(st, 7, MaxInt));
+    EnterKiosk;
+  end;
+end;
+
+{ trưng bày: toàn màn hình, chỉ lưới camera (không thanh đầu / nút / cây / trạng thái), menu chuột phải tắt }
+procedure TMainForm.EnterKiosk;
+begin
+  if FKiosk or not (ActiveView is TLiveView) then
+    Exit;
+  FKiosk := True;
+  FKioskState := WindowState;
+  Header.Visible := False;
+  StatusBar.Visible := False;
+  TLiveView(ActiveView).SetKiosk(True);
+  WindowState := wsFullScreen;
+  LogActivity('kiosk-on', '');   {noi18n}
+end;
+
+procedure TMainForm.ExitKiosk;
+begin
+  if not FKiosk then
+    Exit;
+  // Pro: thoát kiosk cần mật khẩu (kể cả đang mở khoá – người đứng quầy không tự thoát được)
+  if LockEnabled and ProActive and LockKiosk and
+    (AskUnlock(Self, _('Thoát chế độ trưng bày.') + LineEnding + _('Nhập mật khẩu khoá app để tiếp tục.'), False) <> urOk) then
+    Exit;
+  FKiosk := False;
+  WindowState := FKioskState;
+  if WindowState = wsFullScreen then
+    WindowState := wsNormal;
+  Header.Visible := True;
+  StatusBar.Visible := True;
+  if Views[mdLive] is TLiveView then
+    TLiveView(Views[mdLive]).SetKiosk(False);
+  LayoutHeader;
+  LogActivity('kiosk-off', '');   {noi18n}
+end;
+
+procedure TMainForm.LockNowClick(Sender: TObject);
+begin
+  DoLock;
+end;
+
 procedure TMainForm.ToTray;
 var
   m: TPopupMenu;
   mi: TMenuItem;
 begin
+  // khoá khi mở lại từ khay (Pro)
+  if LockEnabled and ProActive and LockOnTray then
+  begin
+    LockSetUnlocked(False);
+    LockChanged;
+  end;
   if FTray = nil then
   begin
     FTray := TTrayIcon.Create(Self);
@@ -1264,6 +1495,8 @@ end;
 
 procedure TMainForm.TrayShow(Sender: TObject);
 begin
+  if not UnlockFull(False) then
+    Exit;   // sai / huỷ: vẫn ở khay
   Show;
   WindowState := wsNormal;
   BringToFront;
@@ -1273,6 +1506,8 @@ end;
 
 procedure TMainForm.TrayQuit(Sender: TObject);
 begin
+  if not RequireAdmin(_('Thoát tCamKit (dừng ghi hình).')) then
+    Exit;
   FQuitting := True;
   if FTray <> nil then
     FTray.Visible := False;
@@ -1313,6 +1548,7 @@ begin
   Caption := AppName + ' – ' + _(AppTagline);
   Switch.Visible := False;
   RefreshRecent;
+  RefreshQuick;
 end;
 
 { phím tắt của chế độ – trừ khi đang gõ chữ trong ô nhập (chỉ Esc và Ctrl+… đi tiếp) }
@@ -1320,6 +1556,14 @@ procedure TMainForm.FormKey(Sender: TObject; var Key: Word; Shift: TShiftState);
 var
   typing: Boolean;
 begin
+  // trưng bày (kiosk): chỉ Esc (thoát – có thể cần mật khẩu); mọi phím tắt khác bị bỏ qua
+  if FKiosk then
+  begin
+    if Key = VK_ESCAPE then
+      ExitKiosk;
+    Key := 0;
+    Exit;
+  end;
   if (Key = VK_F1) and (Shift = []) then
   begin
     Key := 0;
@@ -1366,7 +1610,7 @@ procedure TMainForm.LayoutHeaderOnce;
 var
   x, k: Integer;
   b: TTccButton;
-  bs: array[0..4] of TTccButton;
+  bs: array[0..5] of TTccButton;
 begin
   x := S(12);
   BtnVer.Upper := False;
@@ -1381,10 +1625,13 @@ begin
   bs[1] := BtnZoom;
   bs[2] := BtnHelp;
   bs[3] := BtnAbout;
-  bs[4] := BtnSettings;   // Cài đặt ngoài cùng bên phải
-  for k := 0 to 4 do
+  bs[4] := BtnLock;       // Khoá ngay (chỉ khi đã đặt khoá app)
+  bs[5] := BtnSettings;   // Cài đặt ngoài cùng bên phải
+  for k := 0 to 5 do
   begin
     b := bs[k];
+    if not b.Visible then
+      Continue;
     b.SetBounds(x, (Header.Height - b.Height) div 2, b.Width, b.Height);
     x := x + b.Width + S(4);
   end;
@@ -1604,7 +1851,10 @@ end;
 
 procedure TMainForm.SettingsClick(Sender: TObject);
 begin
+  if not RequireAdmin(_('Mở Cài đặt.')) then
+    Exit;
   ShowSettings(Self, SP_GENERAL, @CheckClick, @RelaunchApp);
+  LockChanged;
   Promo.Visible := not CfgPromoHidden;
   LayoutStatus(nil);
 end;
@@ -1829,6 +2079,19 @@ procedure TMainForm.FormCloseQuery(Sender: TObject; var CanClose: Boolean);
 var
   lv: TLiveView;
 begin
+  // trưng bày có khoá: Alt+F4 cũng phải qua mật khẩu
+  if FKiosk and not FQuitting and LockEnabled and ProActive and LockKiosk and
+    (AskUnlock(Self, _('Thoát tCamKit.') + LineEnding + _('Nhập mật khẩu khoá app để tiếp tục.'), False) <> urOk) then
+  begin
+    CanClose := False;
+    Exit;
+  end;
+  // đang khoá mức "chỉ xem": thoát app cần mật khẩu (nhân viên không tắt được ghi hình)
+  if not FQuitting and not LockUnlocked and (LockLevel = llLive) and not RequireAdmin(_('Thoát tCamKit.')) then
+  begin
+    CanClose := False;
+    Exit;
+  end;
   // đang ghi hình + bật "thu xuống khay": ẩn cửa sổ, vẫn ghi (Thoát hẳn ở menu biểu tượng khay)
   lv := nil;
   if Views[mdLive] is TLiveView then

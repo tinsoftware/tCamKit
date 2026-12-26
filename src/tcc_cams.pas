@@ -83,6 +83,7 @@ type
     Chans: Integer;       // số kênh của đầu ghi (≤ 1 = một camera, xem kênh Ch); > 1 = đầu ghi, kênh 1..Chans (Ch bỏ qua)
     ChNames: array of string;   // tên từng kênh (chỉ số 0 = kênh 1; '' = "Kênh n")
     ChHide: array of Integer;   // kênh ẩn khỏi lưới (danh sách tùy chọn)
+    ChPriv: array of Integer;   // kênh riêng tư (0.9, Pro): chỉ hiện khi app đã mở khoá – camera một kênh dùng số kênh Ch
     Site: string;               // địa điểm (cửa hàng / chi nhánh / nhà) – '' = chưa xếp
     Alt: array of string;       // địa chỉ dự phòng "host" hoặc "host:cổng RTSP" (DDNS, IP VPN Tailscale…) – thử sau địa chỉ chính
   end;
@@ -101,6 +102,12 @@ function ChanName(const C: TCamera; Ch: Integer): string;
 procedure SetChanName(var C: TCamera; Ch: Integer; const AName: string);
 function ChanHidden(const C: TCamera; Ch: Integer): Boolean;
 procedure SetChanHidden(var C: TCamera; Ch: Integer; Hide: Boolean);
+function ChanPrivate(const C: TCamera; Ch: Integer): Boolean;
+procedure SetChanPrivate(var C: TCamera; Ch: Integer; V: Boolean);
+{ cấu hình khoá app (tcc_lock) – JSON nằm TRONG danh sách camera đã mã hóa: sửa / xoá tay không được nếu không có khoá máy,
+  xoá cameras.json thì mất cả danh sách (quên mật khẩu = thêm lại camera) }
+function CamsLockJson: string;
+procedure SetCamsLockJson(const J: string);
 { loại đường kết nối theo địa chỉ: 'LAN' (10.x, 172.16–31.x, 192.168.x, .local) · 'VPN' (100.64–127.x của Tailscale, .ts.net) · 'WAN' (DDNS / IP công cộng) }
 function PathKind(const Host: string): string;
 { các đường dẫn thử lần lượt: địa chỉ chính rồi từng địa chỉ dự phòng; Labels = loại đường (PathKind) }
@@ -381,7 +388,15 @@ begin
   Result := Result + '@' + Copy(Url, p + 3, MaxInt);
 end;
 
+function MaskUrlCore(const Url: string): string; forward;
+
 function MaskUrl(const Url: string): string;
+begin
+  // che cả tài khoản trong đường dẫn lẫn tham số pwd= / passwd= / loginpas= / token= (đường dẫn tự nhập kiểu XMeye)
+  Result := ScrubSecrets(MaskUrlCore(Url));
+end;
+
+function MaskUrlCore(const Url: string): string;
 var
   p, at, c, q: Integer;
   hp: string;
@@ -474,9 +489,10 @@ end;
 function ScrubSecrets(const S: string): string;
 const
   STOPS = [' ', #9, #10, #13, '"', '''', '<', '>', '/', '?', '#'];
+  SECRET_KEYS: array[0..5] of string = ('password=', 'passwd=', 'pass=', 'pwd=', 'loginpas=', 'token=');   {noi18n}
 var
   i, j, k, at, c: Integer;
-  low: string;
+  low, key: string;
 begin
   Result := S;
   // "scheme://user:pass@host" ở bất kỳ đâu trong chữ
@@ -502,32 +518,27 @@ begin
     end;
     i := PosEx('://', Result, j);
   end;
-  // password=… / pass=… (đường dẫn kiểu XMeye, tham số truy vấn)
-  low := LowerCase(Result);
-  for k in [0, 1] do
+  // password= / pass= / pwd= / passwd= / loginpas= … (đường dẫn kiểu XMeye, tham số truy vấn người dùng tự dán)
+  for key in SECRET_KEYS do
   begin
-    if k = 0 then
-      i := Pos('password=', low)
-    else
-      i := Pos('pass=', low);
+    low := LowerCase(Result);
+    i := Pos(key, low);
     while i > 0 do
     begin
-      if k = 0 then
-        j := i + 9
-      else
-        j := i + 5;
-      c := j;
-      while (c <= Length(Result)) and not (Result[c] in ['&', ' ', #9, #10, #13, '"', '''', '<', '>']) do
-        Inc(c);
-      if Copy(Result, j, c - j) <> '***' then
+      // chỉ khớp đầu tham số (sau ?, &, ;, khoảng trắng hoặc đầu chuỗi) – tránh "bypass=…"
+      if (i = 1) or (Result[i - 1] in ['?', '&', ';', ' ', #9, '"', '''', '/']) then
       begin
-        Result := Copy(Result, 1, j - 1) + '***' + Copy(Result, c, MaxInt);
-        low := LowerCase(Result);
+        j := i + Length(key);
+        c := j;
+        while (c <= Length(Result)) and not (Result[c] in ['&', ' ', #9, #10, #13, '"', '''', '<', '>']) do
+          Inc(c);
+        if Copy(Result, j, c - j) <> '***' then
+        begin
+          Result := Copy(Result, 1, j - 1) + '***' + Copy(Result, c, MaxInt);
+          low := LowerCase(Result);
+        end;
       end;
-      if k = 0 then
-        i := PosEx('password=', low, j + 3)
-      else
-        i := PosEx('pass=', low, j + 3);
+      i := PosEx(key, low, i + Length(key));
     end;
   end;
 end;
@@ -588,6 +599,53 @@ begin
   if Length(C.ChNames) < Ch then
     SetLength(C.ChNames, Ch);
   C.ChNames[Ch - 1] := Trim(AName);
+end;
+
+function ChanPrivate(const C: TCamera; Ch: Integer): Boolean;
+var
+  i: Integer;
+begin
+  Result := False;
+  for i := 0 to High(C.ChPriv) do
+    if C.ChPriv[i] = Ch then
+      Exit(True);
+end;
+
+procedure SetChanPrivate(var C: TCamera; Ch: Integer; V: Boolean);
+var
+  i, j: Integer;
+begin
+  if V = ChanPrivate(C, Ch) then
+    Exit;
+  if V then
+  begin
+    SetLength(C.ChPriv, Length(C.ChPriv) + 1);
+    C.ChPriv[High(C.ChPriv)] := Ch;
+  end
+  else
+  begin
+    j := 0;
+    for i := 0 to High(C.ChPriv) do
+      if C.ChPriv[i] <> Ch then
+      begin
+        C.ChPriv[j] := C.ChPriv[i];
+        Inc(j);
+      end;
+    SetLength(C.ChPriv, j);
+  end;
+end;
+
+var
+  GLockJson: string = '';
+
+function CamsLockJson: string;
+begin
+  Result := GLockJson;
+end;
+
+procedure SetCamsLockJson(const J: string);
+begin
+  GLockJson := J;
 end;
 
 function ChanHidden(const C: TCamera; Ch: Integer): Boolean;
@@ -828,6 +886,9 @@ begin
       if sl.Count > 0 then
         sec := Trim(sl[0]);
     end;
+    if (Length(sec) <> 64) and FileExists(fn) then
+      // cam.key hỏng: KHÔNG ghi đè (mất vĩnh viễn danh sách đã mã hóa) – cất bản cũ rồi tạo khoá mới (danh sách cũ báo CamsLocked)
+      RenameFile(fn, fn + '.bad-' + FormatDateTime('yyyymmdd-hhnnss', Now));
     if Length(sec) <> 64 then
     begin
       sec := BinToHexStr(RandomBytes(32));
@@ -1001,6 +1062,13 @@ begin
       for i := 0 to Count - 1 do
         Result.ChHide[i] := Integers[i];
     end;
+  if o.Find('chPriv') is TJSONArray then
+    with TJSONArray(o.Find('chPriv')) do
+    begin
+      SetLength(Result.ChPriv, Count);
+      for i := 0 to Count - 1 do
+        Result.ChPriv[i] := Integers[i];
+    end;
   if Result.Name = '' then
     Result.Name := IfThen(Result.Host <> '', Result.Host, 'Camera');
   MoveUrlAuth(Result);
@@ -1047,6 +1115,13 @@ begin
     for i := 0 to High(C.ChHide) do
       a.Add(C.ChHide[i]);
     Result.Add('chHide', a);
+  end;
+  if Length(C.ChPriv) > 0 then
+  begin
+    a := TJSONArray.Create;
+    for i := 0 to High(C.ChPriv) do
+      a.Add(C.ChPriv[i]);
+    Result.Add('chPriv', a);
   end;
 end;
 
@@ -1183,6 +1258,14 @@ var
   enc: string;
 begin
   GLocked := False;
+  // lần lưu trước dừng giữa chừng (mất điện): còn .bak (Windows) / .tmp → dùng lại, không coi như danh sách trống
+  if not FileExists(CamsFile) then
+  begin
+    if FileExists(CamsFile + '.bak') then
+      SysUtils.RenameFile(CamsFile + '.bak', CamsFile)
+    else if FileExists(CamsFile + '.tmp') then
+      SysUtils.RenameFile(CamsFile + '.tmp', CamsFile);
+  end;
   txt := ReadText(CamsFile);
   enc := '';
   if Pos('"enc"', txt) > 0 then
@@ -1210,6 +1293,18 @@ begin
     txt := inner;
   end;
   Result := ParseCamsJson(txt);
+  // cấu hình khoá app nằm trong danh sách (chỉ đọc ở đây – nhập .tcc không đổi khoá)
+  GLockJson := '';
+  try
+    d := GetJSON(DecodeJsonU(txt));
+    try
+      if (d is TJSONObject) and (TJSONObject(d).Find('lock') is TJSONObject) then
+        GLockJson := TJSONObject(d).Find('lock').AsJSON;
+    finally
+      d.Free;
+    end;
+  except
+  end;
 end;
 
 function CamsJson(const A: TCameras; WithPass: Boolean): string;
@@ -1226,6 +1321,12 @@ begin
     for i := 0 to High(A) do
       arr.Add(CamToJson(A[i], WithPass));
     root.Add('cameras', arr);
+    // chỉ bản lưu nội bộ (đã mã hóa) mang cấu hình khoá – tệp xuất .tcc thì không
+    if WithPass and (GLockJson <> '') then
+      try
+        root.Add('lock', GetJSON(GLockJson));
+      except
+      end;
     Result := root.FormatJSON;
   finally
     root.Free;
@@ -1264,8 +1365,9 @@ begin
   h := '';
   if SplitUrl(Url, sch, u, p, h, port, path) then
   begin
-    Result.User := u;
-    Result.Pass := p;
+    // %40 / %23… trong đường dẫn → ký tự gốc (WithAuth / BuildUrl mã hoá lại khi ghép – không giải thì thành %2540)
+    Result.User := PctDecode(u);
+    Result.Pass := PctDecode(p);
     // bỏ tài khoản khỏi URL – mật khẩu chỉ lưu (mã hóa) ở trường Pass
     if u <> '' then
       Result.Url := sch + '://' + h + IfThen(port > 0, ':' + IntToStr(port), '') + path
@@ -1524,7 +1626,8 @@ begin
       Exit;
     end;
     o := TJSONObject(d);
-    key := Pbkdf2Sha256(Password, DecodeStringBase64(o.Get('salt', '')), o.Get('iter', BACKUP_ITER), 32);
+    // số vòng lấy từ tệp: giới hạn 10 000 – 5 000 000 (tệp sửa tay iter = 2 tỷ làm treo app)
+    key := Pbkdf2Sha256(Password, DecodeStringBase64(o.Get('salt', '')), EnsureRange(o.Get('iter', BACKUP_ITER), 10000, 5000000), 32);
     if not AeadOpen(key, DecodeStringBase64(o.Get('nonce', '')), DecodeStringBase64(o.Get('data', '')), 'tCamKit-backup', plain) then
     begin
       Err := _('Sai mật khẩu sao lưu (hoặc tệp đã bị sửa).');

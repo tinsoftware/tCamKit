@@ -312,88 +312,6 @@ begin
     Result := '';
 end;
 
-function WsDiscover(TimeoutMs: Integer): TFoundDevices;
-const
-  PROBE = '<?xml version="1.0" encoding="UTF-8"?>' +
-    '<e:Envelope xmlns:e="http://www.w3.org/2003/05/soap-envelope" xmlns:w="http://schemas.xmlsoap.org/ws/2004/08/addressing" ' +
-    'xmlns:d="http://schemas.xmlsoap.org/ws/2005/04/discovery" xmlns:dn="http://www.onvif.org/ver10/network/wsdl">' +
-    '<e:Header><w:MessageID>uuid:%s</w:MessageID><w:To e:mustUnderstand="true">urn:schemas-xmlsoap-org:ws:2005:04:discovery</w:To>' +
-    '<w:Action e:mustUnderstand="true">http://schemas.xmlsoap.org/ws/2005/04/discovery/Probe</w:Action></e:Header>' +
-    '<e:Body><d:Probe><d:Types>dn:NetworkVideoTransmitter</d:Types></d:Probe></e:Body></e:Envelope>';
-var
-  s: TSocket;
-  a, from: TInetSockAddr;
-  len: TSockLen;
-  msg, xml, xaddrs, scopes, ip: string;
-  buf: array[0..16383] of Byte;
-  n, i: Integer;
-  t0: QWord;
-  d: TFoundDevice;
-  found: Boolean;
-  ttl: Integer;
-begin
-  Result := nil;
-  s := fpSocket(AF_INET, SOCK_DGRAM, 0);
-  if s < 0 then
-    Exit;
-  try
-    ttl := 4;
-    fpSetSockOpt(s, IPPROTO_IP, IP_MULTICAST_TTL, @ttl, SizeOf(ttl));
-    SetRecvTimeout(s, 300);
-    FillChar(a, SizeOf(a), 0);
-    a.sin_family := AF_INET;
-    a.sin_port := htons(3702);
-    a.sin_addr := StrToNetAddr('239.255.255.250');
-    msg := Format(PROBE, [NewUuid]);
-    // gửi 2 lần (UDP có thể rơi gói)
-    fpSendTo(s, PChar(msg), Length(msg), 0, @a, SizeOf(a));
-    Sleep(50);
-    fpSendTo(s, PChar(msg), Length(msg), 0, @a, SizeOf(a));
-    t0 := GetTickCount64;
-    while GetTickCount64 - t0 < QWord(TimeoutMs) do
-    begin
-      len := SizeOf(from);
-      n := fpRecvFrom(s, @buf, SizeOf(buf), 0, @from, @len);
-      if n <= 0 then
-        Continue;
-      SetString(xml, PChar(@buf[0]), n);
-      if Pos('ProbeMatch', xml) = 0 then
-        Continue;
-      xaddrs := TagValue(xml, 'XAddrs');
-      scopes := TagValue(xml, 'Scopes');
-      ip := NetAddrToStr(from.sin_addr);
-      d := Default(TFoundDevice);
-      d.Ip := ip;
-      // XAddrs có thể nhiều địa chỉ (IPv4 / IPv6) – lấy cái trùng IP trả lời, không thì cái đầu
-      d.Onvif := Trim(xaddrs);
-      if Pos(' ', d.Onvif) > 0 then
-      begin
-        d.Onvif := Copy(d.Onvif, 1, Pos(' ', d.Onvif) - 1);
-        for i := 0 to WordCount(xaddrs, [' ']) - 1 do
-          if IpOfUrl(ExtractWord(i + 1, xaddrs, [' '])) = ip then
-            d.Onvif := ExtractWord(i + 1, xaddrs, [' ']);
-      end;
-      d.Name := ScopeValue(scopes, 'name');
-      d.Model := ScopeValue(scopes, 'hardware');
-      d.Maker := ScopeValue(scopes, 'mfr');
-      if d.Maker = '' then
-        d.Maker := ScopeValue(scopes, 'manufacturer');
-      d.Brand := GuessBrandByText(d.Maker + ' ' + d.Name + ' ' + d.Model);
-      found := False;
-      for i := 0 to High(Result) do
-        if Result[i].Ip = ip then
-          found := True;
-      if not found then
-      begin
-        SetLength(Result, Length(Result) + 1);
-        Result[High(Result)] := d;
-      end;
-    end;
-  finally
-    CloseSocket(s);
-  end;
-end;
-
 function TcpOpen(const Ip: string; Port, TimeoutMs: Integer): Boolean;
 var
   so: TInetSocket;
@@ -743,6 +661,62 @@ begin
   A[High(A)] := D;
 end;
 
+function WsDiscover(TimeoutMs: Integer): TFoundDevices;
+const
+  PROBE = '<?xml version="1.0" encoding="UTF-8"?>' +
+    '<e:Envelope xmlns:e="http://www.w3.org/2003/05/soap-envelope" xmlns:w="http://schemas.xmlsoap.org/ws/2004/08/addressing" ' +
+    'xmlns:d="http://schemas.xmlsoap.org/ws/2005/04/discovery" xmlns:dn="http://www.onvif.org/ver10/network/wsdl">' +
+    '<e:Header><w:MessageID>uuid:%s</w:MessageID><w:To e:mustUnderstand="true">urn:schemas-xmlsoap-org:ws:2005:04:discovery</w:To>' +
+    '<w:Action e:mustUnderstand="true">http://schemas.xmlsoap.org/ws/2005/04/discovery/Probe</w:Action></e:Header>' +
+    '<e:Body><d:Probe><d:Types>dn:NetworkVideoTransmitter</d:Types></d:Probe></e:Body></e:Envelope>';
+var
+  r: TUdpReplies;
+  msg, xml, xaddrs, scopes, ip: string;
+  n, i: Integer;
+  d: TFoundDevice;
+  found: Boolean;
+begin
+  Result := nil;
+  // gửi qua TỪNG card mạng (UdpAsk) – trước chỉ đi card có đường mặc định, camera ONVIF ở card thứ hai (switch PoE) / sau VPN bị sót
+  msg := Format(PROBE, [NewUuid]);
+  r := UdpAsk(msg, ['239.255.255.250'], 3702, 0, '', TimeoutMs);
+  for n := 0 to High(r) do
+  begin
+    xml := r[n].Data;
+    if Pos('ProbeMatch', xml) = 0 then
+      Continue;
+    xaddrs := TagValue(xml, 'XAddrs');
+    scopes := TagValue(xml, 'Scopes');
+    ip := r[n].From;
+    d := Default(TFoundDevice);
+    d.Ip := ip;
+    // XAddrs có thể nhiều địa chỉ (IPv4 / IPv6) – lấy cái trùng IP trả lời, không thì cái đầu
+    d.Onvif := Trim(xaddrs);
+    if Pos(' ', d.Onvif) > 0 then
+    begin
+      d.Onvif := Copy(d.Onvif, 1, Pos(' ', d.Onvif) - 1);
+      for i := 0 to WordCount(xaddrs, [' ']) - 1 do
+        if IpOfUrl(ExtractWord(i + 1, xaddrs, [' '])) = ip then
+          d.Onvif := ExtractWord(i + 1, xaddrs, [' ']);
+    end;
+    d.Name := ScopeValue(scopes, 'name');
+    d.Model := ScopeValue(scopes, 'hardware');
+    d.Maker := ScopeValue(scopes, 'mfr');
+    if d.Maker = '' then
+      d.Maker := ScopeValue(scopes, 'manufacturer');
+    d.Brand := GuessBrandByText(d.Maker + ' ' + d.Name + ' ' + d.Model);
+    found := False;
+    for i := 0 to High(Result) do
+      if Result[i].Ip = ip then
+        found := True;
+    if not found then
+    begin
+      SetLength(Result, Length(Result) + 1);
+      Result[High(Result)] := d;
+    end;
+  end;
+end;
+
 function SadpDiscover(TimeoutMs: Integer): TFoundDevices;
 var
   r: TUdpReplies;
@@ -863,6 +837,15 @@ begin
   {$ENDIF}
 end;
 
+function IsPrivateIPv4(const Ip: string): Boolean;
+var
+  a, b: Integer;
+begin
+  a := StrToIntDef(ExtractWord(1, Ip, ['.']), -1);
+  b := StrToIntDef(ExtractWord(2, Ip, ['.']), -1);
+  Result := (a = 10) or ((a = 172) and (b >= 16) and (b <= 31)) or ((a = 192) and (b = 168));
+end;
+
 function DiscoverAll(const Prefix: string; var Cancel: Boolean; var Progress: Integer): TFoundDevices;
 var
   ips: TStrArr;
@@ -904,8 +887,10 @@ begin
     else
     begin
       ips := LocalIPv4List;
+      // tự quét chỉ dải mạng riêng (10.x, 172.16–31.x, 192.168.x) – không quét dải công cộng / CGNAT / Tailscale 100.x của card
+      // mạng (VPS, card WAN): người dùng muốn quét dải khác thì nhập dải đó
       for i := 0 to High(ips) do
-        if pres.IndexOf(Copy(ips[i], 1, RPos('.', ips[i]) - 1)) < 0 then
+        if IsPrivateIPv4(ips[i]) and (pres.IndexOf(Copy(ips[i], 1, RPos('.', ips[i]) - 1)) < 0) then
           pres.Add(Copy(ips[i], 1, RPos('.', ips[i]) - 1));
       while pres.Count > 4 do
         pres.Delete(pres.Count - 1);
@@ -915,7 +900,10 @@ begin
       if Cancel then
         Break;
       prog := 0;
-      part := PortScan(pres[k], 350, Cancel, prog);
+      if pres.Count = 1 then
+        part := PortScan(pres[k], 350, Cancel, Progress)   // một dải (thường gặp): thanh tiến độ chạy theo quét cổng
+      else
+        part := PortScan(pres[k], 350, Cancel, prog);
       for i := 0 to High(part) do
       begin
         part[i].Via := 'Port';   {noi18n} // tScan dịch khi hiển thị
@@ -977,7 +965,6 @@ end;
 function SoapEx(const Url, User, Pass, Extra, Body: string; out Resp, Err: string; TimeoutS: Integer): Boolean;
 var
   env, tmp, o, hdr: string;
-  sl: TStringList;
   rc: Integer;
 begin
   Result := False;
@@ -997,14 +984,8 @@ begin
     'xmlns:tev="http://www.onvif.org/ver10/events/wsdl" xmlns:wsa="http://www.w3.org/2005/08/addressing" ' +
     'xmlns:wsnt="http://docs.oasis-open.org/wsn/b-2">' + hdr + '<s:Body>' + Body + '</s:Body></s:Envelope>';
   tmp := UniqueTempFile('tcc', '.xml');
-  sl := TStringList.Create;
-  try
-    sl.Text := env;
-    sl.WriteBOM := False;
-    sl.SaveToFile(tmp);
-  finally
-    sl.Free;
-  end;
+  // phong bì có WS-Security (digest + nonce của mật khẩu camera) – quyền 600 ngay khi tạo
+  WritePrivateFile(tmp, env);
   try
     rc := RunCapture(CurlExe, ['-s', '-m', IntToStr(TimeoutS), '-H', 'Content-Type: application/soap+xml; charset=utf-8',
       '--data-binary', '@' + tmp, Url], o, (TimeoutS + 4) * 1000);
@@ -1298,7 +1279,8 @@ var
 begin
   Result := Soap(T.PtzUrl, T.User, T.Pass, '<tptz:ContinuousMove><tptz:ProfileToken>' + XmlEscape(T.Profile) + '</tptz:ProfileToken>' +
     '<tptz:Velocity><tt:PanTilt x="' + FNumX(Pan) + '" y="' + FNumX(Tilt) + '"/><tt:Zoom x="' + FNumX(Zoom) + '"/></tptz:Velocity>' +
-    '</tptz:ContinuousMove>', r, Err);
+    // tự dừng sau 5 giây nếu lệnh Dừng bị lỡ (Alt+Tab khi đang giữ phím – không có KeyUp, mất mạng…)
+    '<tptz:Timeout>PT5S</tptz:Timeout></tptz:ContinuousMove>', r, Err);
 end;
 
 function PtzStop(const T: TPtzTarget; out Err: string): Boolean;

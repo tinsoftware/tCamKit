@@ -2,6 +2,7 @@
   Trình duyệt chạy tCamKit-cli với tham số chrome-extension://… (Firefox: <tệp khai báo> tkit@tinsoftware.net) → NativeHostRun.
   Lệnh tcc.* CHỈ mở bản giao diện với tham số có sẵn (skill tkit-link mục 5: --page · --camera) – không dò mạng, không đăng nhập
   camera ở đây. KHÔNG BAO GIỜ trả mật khẩu camera / đường dẫn RTSP có mật khẩu / token (chỉ tên, địa chỉ, hãng, số kênh).
+  Khoá app bật (tcc_lock, 0.9): không trả tên / hãng / địa điểm / số thiết bị – chỉ mở tCamKit (app tự hỏi mật khẩu), như MCP cần TCC_LOCK_PASS.
   Hợp đồng: PROTOCOL.md (repo tinsoftware/tKit-extension) · quy tắc chung: skill tkit-link mục 7d. Không LCL. }
 unit tcc_nativehost;
 
@@ -33,7 +34,7 @@ implementation
 
 uses
   Classes, SysUtils, StrUtils, IniFiles, fpjson, tkit_link, tkit_browser, tcc_brand, tcc_i18n, tcc_sys, tcc_kitlink,
-  tcc_license, tcc_update;
+  tcc_license, tcc_update, tcc_lock;
 
 const
   { nút trong popup (contexts: popup) → trang mở }
@@ -242,6 +243,12 @@ begin
   i := CamIndexByHost(cams, h);
   if not LaunchGui(['--camera', h], ErrCode, ErrMsg) then
     Exit;
+  if not CamsLocked and LockEnabled then
+  begin
+    r := KitResult('tCamKit – ' + h, _('tCamKit đang khoá bằng mật khẩu – nhập mật khẩu trong cửa sổ tCamKit'), 'info');
+    KitResultRow(r, _('Địa chỉ'), h);
+    Exit(r);
+  end;
   if i >= 0 then
   begin
     r := KitResult('tCamKit – ' + cams[i].Name, _('Đã mở tCamKit ở thiết bị này'), 'ok');
@@ -293,6 +300,9 @@ begin
   if CamsLocked then
     lines.Add(TJSONObject.Create(['icon', 'lock', 'level', 'warn', 'text',
       _('Danh sách camera đang bị khoá (chép từ máy khác) – mở tCamKit để xem.')]))
+  else if LockEnabled then
+    lines.Add(TJSONObject.Create(['icon', 'lock', 'level', 'info', 'text',
+      _('tCamKit đang khoá bằng mật khẩu – mở tCamKit để xem.')]))
   else if Length(cams) = 0 then
     lines.Add(TJSONObject.Create(['icon', 'cctv', 'level', 'info', 'text', _('Chưa thêm camera nào.')]))
   else

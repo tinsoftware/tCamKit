@@ -21,7 +21,7 @@ implementation
 
 uses
   Math, Types, StrUtils, FileUtil, Forms, Controls, Graphics, ExtCtrls, StdCtrls, Dialogs, Menus, fpjson, jsonparser,
-  tcc_ui, tcc_i18n, tcc_sys;
+  tcc_ui, tcc_i18n, tcc_sys, tcc_lock;
 
 type
   TMark = record
@@ -54,6 +54,7 @@ type
     function MarkAt(X, Y: Integer): Integer;
     function CamIdx(const Id: string): Integer;
     function MarkTitle(const M: TMark): string;
+    function MarkPrivate(const M: TMark): Boolean;
     procedure BoxPaint(Sender: TObject);
     procedure BoxDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
     procedure BoxMove(Sender: TObject; Shift: TShiftState; X, Y: Integer);
@@ -174,6 +175,8 @@ begin
   for i := 0 to High(FCams) do
     for k := 0 to ChanCount(FCams[i]) - 1 do
     begin
+      if PrivateHidden(ChanPrivate(FCams[i], ChanNo(FCams[i], k))) then
+        Continue;
       FChanBox.Items.Add(IfThen(IsNvr(FCams[i]), FCams[i].Name + ' · ' + ChanName(FCams[i], ChanNo(FCams[i], k)), FCams[i].Name));
       FChanKeys.Add(FCams[i].Id + '#' + IntToStr(ChanNo(FCams[i], k)));
     end;
@@ -336,6 +339,14 @@ begin
   Result := -1;
 end;
 
+function TMapForm.MarkPrivate(const M: TMark): Boolean;
+var
+  ci: Integer;
+begin
+  ci := CamIdx(M.CamId);
+  Result := (ci >= 0) and PrivateHidden(ChanPrivate(FCams[ci], M.Ch));
+end;
+
 function TMapForm.MarkTitle(const M: TMark): string;
 var
   ci: Integer;
@@ -357,6 +368,8 @@ begin
   r := ImgRect;
   for i := High(FMarks) downto 0 do
   begin
+    if MarkPrivate(FMarks[i]) then
+      Continue;
     mx := r.Left + Round(FMarks[i].X * (r.Right - r.Left));
     my := r.Top + Round(FMarks[i].Y * (r.Bottom - r.Top));
     if Sqr(X - mx) + Sqr(Y - my) <= Sqr(S(14)) then
@@ -395,6 +408,8 @@ begin
   cv.Font.Style := [fsBold];
   for i := 0 to High(FMarks) do
   begin
+    if MarkPrivate(FMarks[i]) then
+      Continue;   // kênh riêng tư chưa mở khoá – không hiện điểm
     mx := r.Left + Round(FMarks[i].X * (r.Right - r.Left));
     my := r.Top + Round(FMarks[i].Y * (r.Bottom - r.Top));
     alert := Assigned(FOnAlert) and FOnAlert(FMarks[i].CamId, FMarks[i].Ch);
