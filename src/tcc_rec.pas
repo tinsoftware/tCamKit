@@ -11,7 +11,7 @@ interface
 
 uses
   Classes, SysUtils, Math, Types, Controls, Graphics, ExtCtrls, StdCtrls, ComCtrls, Forms, Dialogs, LCLType,
-  tcc_ui, tcc_field, tcc_combo, tcc_modes, tcc_view, tcc_cams, tcc_timeline, tcc_events;
+  tcc_ui, tcc_field, tcc_combo, tcc_modes, tcc_view, tcc_cams, tcc_timeline, tcc_events, tcc_forensic, tcc_menu;
 
 type
   TIntArr = array of Integer;
@@ -19,6 +19,7 @@ type
     Cam, Dir: string;
     Segs: TSegs;
     Ev: array of TDateTime;   // giờ cảnh báo do camera phát hiện (tcc_events, bắt đầu) – vạch đỏ ở mép trên hàng
+    Hits: array of TDateTime; // 1.0: kết quả Tìm theo vùng – vạch tím ở mép dưới hàng (F3 = kết quả kế tiếp)
   end;
 
   TRecView = class;
@@ -73,6 +74,30 @@ type
     FDays: TStringList;
     FPlayList: string;
     FSyncDir: string;
+    // 1.0 – công cụ nâng cao (tcc_forensic); trường Wk* chỉ việc nền ghi, …Done đọc trên luồng giao diện
+    FToolMenu: TTccPopup;
+    FWkList, FWkOut, FWkErr, FWkCam, FWkSrc: string;
+    FWkRect: TZone;
+    FWkSens: Double;
+    FWkHits: TDoubleArr;
+    FWkSegs: TSegs;
+    FWkT0, FWkT1: TDateTime;
+    FWkRow: Integer;
+    procedure ToolsClick(Sender: TObject);
+    procedure ToolPick(Sender: TObject);
+    function CurRow(out Rw: TTlRow): Boolean;
+    function GrabFrame(const Rw: TTlRow; out Jpg: string): Boolean;
+    procedure DoTimelapse;
+    procedure DoRegionSearch;
+    procedure WorkRegion;
+    procedure RegionDone(Ok: Boolean; const Err: string);
+    procedure DoMasks;
+    procedure DoMaskedClip;
+    procedure DoEvidence;
+    procedure WorkEvidence;
+    procedure EvidenceDone(Ok: Boolean; const Err: string);
+    procedure TimelapseDone(Ok: Boolean; const Err: string);
+    procedure NextHit;
     procedure DayChange(Sender: TObject);
     procedure PrevDay(Sender: TObject);
     procedure NextDay(Sender: TObject);
@@ -119,7 +144,7 @@ type
 implementation
 
 uses
-  StrUtils, DateUtils, tcc_brand, tcc_i18n, tcc_sys, tcc_media, tcc_tools, tcc_recent, tcc_kitlink, tcc_lock;
+  StrUtils, DateUtils, Menus, tcc_brand, tcc_i18n, tcc_sys, tcc_media, tcc_tools, tcc_recent, tcc_kitlink, tcc_lock, tcc_regiondlg, tcc_stream, tcc_lockdlg;
 
 const
   SPEEDS: array[0..4] of Integer = (1, 2, 4, 8, 16);
@@ -290,6 +315,14 @@ begin
       if (x >= LabelW) and (x <= ClientWidth - S(8)) then
         cv.FillRect(Types.Rect(x - 1, y + S(2), x + Max(2, S(2)), y + S(9)));
     end;
+    // kết quả Tìm theo vùng: vạch tím mép dưới hàng
+    cv.Brush.Color := $00ED3A7C;   // #7C3AED (BGR)
+    for k := 0 to High(FRows[i].Hits) do
+    begin
+      x := XOf(FRows[i].Hits[k]);
+      if (x >= LabelW) and (x <= ClientWidth - S(8)) then
+        cv.FillRect(Types.Rect(x - 1, y + RowH - S(10), x + Max(3, S(3)), y + RowH - S(2)));
+    end;
   end;
   // thời điểm đang chọn
   if FAt > 0 then
@@ -424,6 +457,8 @@ begin
     _('Xem lại 2–9 camera cùng một lúc trên lưới ghép: Ctrl + bấm tên camera để chọn, bấm thời điểm trên thanh thời gian rồi bấm nút này');
   AddBtn(_('Xuất đoạn ghép'), 'clapperboard', bkLight, @SyncClipClick).Hint :=
     _('Xuất đoạn đã chọn (Shift + kéo) của các camera đã chọn thành một video lưới ghép');
+  AddBtn(_('Công cụ nâng cao'), 'sparkles', bkLight, @ToolsClick).Hint :=
+    _('Tua nhanh cả ngày · Tìm theo vùng · Vùng che riêng tư · Xuất có che vùng · Gói bằng chứng');
 
   // ── thanh thời gian
   FDays := TStringList.Create;
@@ -1212,11 +1247,388 @@ begin
   Result := FileKindOf(FN) in [fkVideo, fkImage];
 end;
 
+{ ───────── 1.0: công cụ nâng cao ───────── }
+
+const
+  TL_LAPSE = 1;
+  TL_REGION = 2;
+  TL_MASK = 3;
+  TL_MASKCLIP = 4;
+  TL_EVIDENCE = 5;
+
+procedure TRecView.ToolsClick(Sender: TObject);
+var
+  mi: TMenuItem;
+  b: TControl;
+  p: TPoint;
+
+  procedure Add(const Cap: string; ATag: Integer);
+  begin
+    mi := TMenuItem.Create(FToolMenu);
+    mi.Caption := Cap;
+    mi.Tag := ATag;
+    mi.OnClick := @ToolPick;
+    FToolMenu.Items.Add(mi);
+  end;
+
+begin
+  if FToolMenu = nil then
+  begin
+    FToolMenu := TTccPopup.Create(Self);
+    Add(_('Tua nhanh cả ngày (camera đang chọn)'), TL_LAPSE);
+    Add(_('Tìm theo vùng…'), TL_REGION);
+    Add(_('Vùng che riêng tư…'), TL_MASK);
+    Add(_('Xuất đoạn đã chọn – có che vùng'), TL_MASKCLIP);
+    Add(_('Gói bằng chứng (SHA-256, ảnh tóm tắt)'), TL_EVIDENCE);
+    FToolMenu.SetIcons(['skip-forward', 'scan-search', 'eye-off', 'film', 'badge-check']);
+  end;
+  b := Sender as TControl;
+  p := b.ClientToScreen(Types.Point(0, b.Height));
+  FToolMenu.PopUp(p.X, p.Y);
+end;
+
+procedure TRecView.ToolPick(Sender: TObject);
+begin
+  if Busy then
+  begin
+    Info(_('Đang có việc khác chạy – chờ xong hoặc bấm dòng trạng thái để dừng.'));
+    Exit;
+  end;
+  if not FFmpegReady then
+  begin
+    Fail(_('Chưa có ffmpeg – mở tLive để tải tự động, hoặc cài ffmpeg.'));
+    Exit;
+  end;
+  case (Sender as TMenuItem).Tag of
+    TL_LAPSE: DoTimelapse;
+    TL_REGION: DoRegionSearch;
+    TL_MASK: DoMasks;
+    TL_MASKCLIP: DoMaskedClip;
+    TL_EVIDENCE: DoEvidence;
+  end;
+end;
+
+function TRecView.CurRow(out Rw: TTlRow): Boolean;
+begin
+  Result := (FTl.FRow >= 0) and (FTl.FRow <= High(FTl.FRows));
+  if Result then
+    Rw := FTl.FRows[FTl.FRow]
+  else
+    Info(_('Chọn một camera trên thanh thời gian trước (bấm vào hàng của camera).'));
+end;
+
+{ khung hình tại thời điểm đang chọn (không có thì đoạn ghi đầu tiên trong ngày) → jpg tạm }
+function TRecView.GrabFrame(const Rw: TTlRow; out Jpg: string): Boolean;
+var
+  i: Integer;
+  off: Double;
+  o: string;
+begin
+  Result := False;
+  Jpg := '';
+  off := 0;
+  i := -1;
+  if FTl.FAt > 0 then
+    i := SegAt(Rw.Segs, FTl.FAt, off);
+  if i < 0 then
+  begin
+    off := 1;
+    for i := 0 to High(Rw.Segs) do
+      if not Rw.Segs[i].IsImage then
+        Break;
+  end;
+  if (i < 0) or (i > High(Rw.Segs)) or Rw.Segs[i].IsImage then
+  begin
+    Info(_('Không có đoạn ghi nào trong ngày này.'));
+    Exit;
+  end;
+  Jpg := UniqueTempFile('tccfr', '.jpg');
+  RunCapture(FFmpegExe, ['-hide_banner', '-loglevel', 'error', '-y', '-ss', FormatFloat('0.###', off, DotFmt), '-i', Rw.Segs[i].Path,
+    '-frames:v', '1', '-q:v', '3', Jpg], o, 30000);
+  // giờ kết thúc đoạn ước theo mtime – điểm chọn có thể quá cuối tệp thật → lấy khung đầu đoạn
+  if not FileExists(Jpg) or (FileSizeOf(Jpg) = 0) then
+    RunCapture(FFmpegExe, ['-hide_banner', '-loglevel', 'error', '-y', '-i', Rw.Segs[i].Path, '-frames:v', '1', '-q:v', '3', Jpg], o, 30000);
+  Result := FileExists(Jpg) and (FileSizeOf(Jpg) > 0);
+  if not Result then
+    Fail(_('Không lấy được khung hình: ') + Trim(o));
+end;
+
+procedure TRecView.DoTimelapse;
+var
+  rw: TTlRow;
+  i: Integer;
+  src: Double;
+  m: TZones;
+begin
+  if not CurRow(rw) then
+    Exit;
+  src := 0;
+  for i := 0 to High(rw.Segs) do
+    if not rw.Segs[i].IsImage then
+      src := src + (Min(rw.Segs[i].T1, FTl.FDay + 1) - Max(rw.Segs[i].T0, FTl.FDay)) * SecsPerDay;
+  FCutSrc := UniqueTempFile('tcctl', '.ffconcat');
+  if (src < 60) or (WriteConcat(rw.Segs, FTl.FDay, FTl.FDay + 1, FCutSrc) = 0) then
+  begin
+    SysUtils.DeleteFile(FCutSrc);
+    Info(_('Không có đoạn ghi nào trong ngày này.'));
+    Exit;
+  end;
+  m := LoadMasks(ExtractFileName(ExcludeTrailingPathDelimiter(rw.Dir)));
+  FCutDst := IncludeTrailingPathDelimiter(rw.Dir) + 'tuanhanh_' + FormatDateTime('yyyy-mm-dd', FTl.FDay) + '.mp4';   {noi18n}
+  // cả ngày → ~2 phút (ít hơn nếu ghi ít); khung khoá nên giải mã rất nhanh
+  RunFF(TimelapseArgs(FCutSrc, FCutDst, src, Min(120, Max(20, src / 30)), m), Min(120, Max(20, src / 30)),
+    Format(_('Đang tạo bản tua nhanh %s (%s ghi)'), [rw.Cam, TimeStr(src)]), @TimelapseDone);
+end;
+
+procedure TRecView.TimelapseDone(Ok: Boolean; const Err: string);
+var
+  e: string;
+begin
+  SysUtils.DeleteFile(FCutSrc);
+  FCutSrc := '';
+  if not Ok then
+  begin
+    Fail(Err);
+    Exit;
+  end;
+  Scan;
+  SetStatus(_('Đã tạo bản tua nhanh: ') + FCutDst);
+  if not PlayFile(FCutDst, 0, 0, False, e) then
+    Fail(e);
+end;
+
+procedure TRecView.DoRegionSearch;
+var
+  rw: TTlRow;
+  jpg: string;
+  rr: TZones;
+begin
+  if not CurRow(rw) then
+    Exit;
+  if not GrabFrame(rw, jpg) then
+    Exit;
+  rr := nil;
+  try
+    if not PickRegions(_('Tìm theo vùng'), _('Kéo chuột khoanh vùng cần theo dõi (cửa kho, két tiền, chỗ để xe…). tCamKit tìm mọi lúc vùng này thay đổi trong ' +
+      'đoạn đã chọn (Shift + kéo trên thanh thời gian) hoặc cả ngày, rồi đánh dấu vạch tím – F3 nhảy tới lần kế tiếp.'), jpg, False, rr) or (Length(rr) = 0) then
+      Exit;
+  finally
+    SysUtils.DeleteFile(jpg);
+  end;
+  FWkRow := FTl.FRow;
+  FWkRect := rr[0];
+  FWkSens := 0.03;
+  if FTl.FSel1 > FTl.FSel0 then
+  begin
+    FWkT0 := FTl.FSel0;
+    FWkT1 := FTl.FSel1;
+  end
+  else
+  begin
+    FWkT0 := FTl.FDay;
+    FWkT1 := FTl.FDay + 1;
+  end;
+  FWkSegs := Copy(rw.Segs);
+  FWkList := UniqueTempFile('tccrs', '.ffconcat');
+  if WriteConcat(FWkSegs, FWkT0, FWkT1, FWkList) = 0 then
+  begin
+    SysUtils.DeleteFile(FWkList);
+    Info(_('Không có đoạn ghi nào trong khoảng đã chọn.'));
+    Exit;
+  end;
+  FWkHits := nil;
+  RunWork(@WorkRegion, Format(_('Đang tìm thay đổi trong vùng đã chọn – %s'), [rw.Cam]), @RegionDone);
+end;
+
+procedure TRecView.WorkRegion;
+var
+  o: string;
+begin
+  RunCapture(FFmpegExe, RegionSearchArgs(FWkList, FWkRect, FWkSens), o, 0);
+  FWkHits := ParseRegionHits(o, 10);
+end;
+
+procedure TRecView.RegionDone(Ok: Boolean; const Err: string);
+var
+  i: Integer;
+begin
+  SysUtils.DeleteFile(FWkList);
+  if not Ok then
+  begin
+    Fail(Err);
+    Exit;
+  end;
+  if (FWkRow < 0) or (FWkRow > High(FTl.FRows)) then
+    Exit;
+  SetLength(FTl.FRows[FWkRow].Hits, Length(FWkHits));
+  for i := 0 to High(FWkHits) do
+    FTl.FRows[FWkRow].Hits[i] := ConcatToWall(FWkSegs, FWkT0, FWkT1, FWkHits[i]);
+  FTl.Invalidate;
+  if Length(FWkHits) = 0 then
+    Info(_('Không thấy thay đổi nào trong vùng đã chọn.'))
+  else
+  begin
+    FTl.FRow := FWkRow;
+    FTl.FAt := FTl.FRows[FWkRow].Hits[0];
+    FTl.Invalidate;
+    SetStatus(Format(_('Vùng đã chọn thay đổi %d lần (vạch tím) · lần đầu %s · F3 = lần kế tiếp · bấm đúp để phát'),
+      [Length(FWkHits), FormatDateTime('hh:nn:ss', FTl.FAt)]));
+  end;
+end;
+
+procedure TRecView.NextHit;
+var
+  i: Integer;
+  h: array of TDateTime;
+begin
+  if (FTl.FRow < 0) or (FTl.FRow > High(FTl.FRows)) then
+    Exit;
+  h := FTl.FRows[FTl.FRow].Hits;
+  for i := 0 to High(h) do
+    if h[i] > FTl.FAt + 1 / SecsPerDay then
+    begin
+      FTl.FAt := h[i];
+      FTl.Invalidate;
+      SetStatus(Format(_('Lần %d / %d · %s · bấm đúp để phát'), [i + 1, Length(h), FormatDateTime('hh:nn:ss', h[i])]));
+      Exit;
+    end;
+  if Length(h) > 0 then
+  begin
+    FTl.FAt := h[0];
+    FTl.Invalidate;
+    SetStatus(Format(_('Lần %d / %d · %s · bấm đúp để phát'), [1, Length(h), FormatDateTime('hh:nn:ss', h[0])]));
+  end;
+end;
+
+procedure TRecView.DoMasks;
+var
+  rw: TTlRow;
+  jpg, folder: string;
+  rr: TZones;
+begin
+  if not CurRow(rw) then
+    Exit;
+  if not RequireAdmin(_('Đổi vùng che riêng tư cần mật khẩu khoá app.')) then
+    Exit;
+  folder := ExtractFileName(ExcludeTrailingPathDelimiter(rw.Dir));
+  if not GrabFrame(rw, jpg) then
+    Exit;
+  rr := LoadMasks(folder);
+  try
+    if not PickRegions(_('Vùng che riêng tư'), _('Kéo chuột khoanh các vùng cần che (khuôn mặt, cửa sổ nhà bên, màn hình máy tính…) – tô đen khi Xuất có che vùng, ' +
+      'tua nhanh và gói bằng chứng của camera này. Chuột phải bỏ vùng vẽ sau cùng. Bản ghi gốc không bị đổi.'), jpg, True, rr) then
+      Exit;
+  finally
+    SysUtils.DeleteFile(jpg);
+  end;
+  SaveMasks(folder, rr);
+  LogActivity('mask', rw.Cam + ' · ' + IntToStr(Length(rr)));   {noi18n}
+  SetStatus(Format(_('%s: %d vùng che riêng tư'), [rw.Cam, Length(rr)]));
+end;
+
+procedure TRecView.DoMaskedClip;
+var
+  rw: TTlRow;
+  m: TZones;
+begin
+  if not CurRow(rw) then
+    Exit;
+  if FTl.FSel1 <= FTl.FSel0 then
+  begin
+    Info(_('Giữ Shift rồi kéo trên thanh thời gian để chọn đoạn cần xuất.'));
+    Exit;
+  end;
+  m := LoadMasks(ExtractFileName(ExcludeTrailingPathDelimiter(rw.Dir)));
+  if Length(m) = 0 then
+  begin
+    Info(_('Camera này chưa có vùng che – chọn Công cụ nâng cao › Vùng che riêng tư… trước.'));
+    Exit;
+  end;
+  FCutSrc := UniqueTempFile('tccmc', '.ffconcat');
+  if WriteConcat(rw.Segs, FTl.FSel0, FTl.FSel1, FCutSrc) = 0 then
+  begin
+    SysUtils.DeleteFile(FCutSrc);
+    Info(_('Không có đoạn ghi nào trong khoảng đã chọn.'));
+    Exit;
+  end;
+  FCutDst := IncludeTrailingPathDelimiter(rw.Dir) + 'clip-che_' + FormatDateTime('yyyy-mm-dd_hh-nn-ss', FTl.FSel0) + '_' +
+    FormatDateTime('hh-nn-ss', FTl.FSel1) + '.mp4';   {noi18n}
+  RunFF(MaskedClipArgs(FCutSrc, FCutDst, m), (FTl.FSel1 - FTl.FSel0) * SecsPerDay, _('Đang xuất đoạn có che vùng'), @CutDone);
+end;
+
+{ gói bằng chứng: tệp đang chọn trong danh sách, hoặc đoạn đã chọn trên thanh thời gian (xuất trước, chép nguyên) }
+procedure TRecView.DoEvidence;
+var
+  rw: TTlRow;
+  i: Integer;
+begin
+  i := SelItem;
+  if (i >= 0) and not FItems[i].IsImage then
+  begin
+    FWkSrc := FItems[i].Path;
+    FWkCam := FItems[i].Cam;
+    FWkList := '';
+  end
+  else if (FTl.FRow >= 0) and (FTl.FRow <= High(FTl.FRows)) and (FTl.FSel1 > FTl.FSel0) then
+  begin
+    rw := FTl.FRows[FTl.FRow];
+    FWkCam := rw.Cam;
+    FWkList := UniqueTempFile('tccev', '.ffconcat');
+    if WriteConcat(rw.Segs, FTl.FSel0, FTl.FSel1, FWkList) = 0 then
+    begin
+      SysUtils.DeleteFile(FWkList);
+      Info(_('Không có đoạn ghi nào trong khoảng đã chọn.'));
+      Exit;
+    end;
+    FWkSrc := IncludeTrailingPathDelimiter(rw.Dir) + 'clip_' + FormatDateTime('yyyy-mm-dd_hh-nn-ss', FTl.FSel0) + '_' +
+      FormatDateTime('hh-nn-ss', FTl.FSel1) + '.mp4';   {noi18n}
+  end
+  else
+  begin
+    Info(_('Chọn một video trong danh sách, hoặc giữ Shift rồi kéo trên thanh thời gian để chọn đoạn làm bằng chứng.'));
+    Exit;
+  end;
+  FWkOut := '';
+  FWkErr := '';
+  RunWork(@WorkEvidence, _('Đang tạo gói bằng chứng'), @EvidenceDone);
+end;
+
+procedure TRecView.WorkEvidence;
+var
+  o: string;
+begin
+  if FWkList <> '' then
+  begin
+    if RunCapture(FFmpegExe, ClipArgs(FWkList, FWkSrc), o, 0) <> 0 then
+    begin
+      FWkErr := FriendlyErr(o);
+      Exit;
+    end;
+  end;
+  FWkOut := MakeEvidence(FWkSrc, FWkCam, IncludeTrailingPathDelimiter(DefaultOutputDir) + 'bang-chung', FWkErr);   {noi18n}
+end;
+
+procedure TRecView.EvidenceDone(Ok: Boolean; const Err: string);
+begin
+  if FWkList <> '' then
+    SysUtils.DeleteFile(FWkList);
+  if not Ok or (FWkOut = '') then
+  begin
+    Fail(IfThen(FWkErr <> '', FWkErr, Err));
+    Exit;
+  end;
+  LogActivity('evidence', FWkCam + ' · ' + ExtractFileName(FWkSrc));   {noi18n}
+  Scan;
+  SetStatus(_('Đã tạo gói bằng chứng: ') + FWkOut);
+  OpenInShell(FWkOut);
+end;
+
 function TRecView.HandleKey(Key: Word; Shift: TShiftState): Boolean;
 begin
   Result := True;
   case Key of
     VK_F5: Scan;
+    VK_F3: NextHit;
     VK_RETURN: PlayClick(nil);
     VK_DELETE: DelClick(nil);
   else
