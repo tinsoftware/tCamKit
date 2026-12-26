@@ -53,6 +53,24 @@ mật khẩu camera) · **Bản quyền & cập nhật** (mã TCC-… hoặc mã
 Cài app tinsoftware khác từ Ứng dụng liên kết: chọn **đúng thư mục muốn cài** (không lồng thêm thư mục con; gợi ý cạnh app tKit đã có);
 app đã có thì thêm nút **Di chuyển…** – chép đủ tệp rồi mới xoá chỗ cũ, giữ cấu hình, tự sửa lối tắt.
 
+**Xem nhanh & khi mở app (từ 0.9):** ghim tối đa 6 kênh hoặc bố cục lên trang chủ – chuột phải ô trong tLive › **Ghim lên trang chủ**,
+bố cục: nút **Lưới › Ghim lên trang chủ**. Ô kênh có hình trực tiếp nhẹ (1 hình / giây, chỉ chạy khi trang chủ đang hiện); bấm là sang tLive đúng
+kênh / bố cục. **Cài đặt › Chung › Khi mở app**: Trang chủ · tLive bố cục lần trước · tLive một bố cục đã lưu · **Trưng bày (kiosk)** – toàn màn
+hình chỉ có lưới camera, tự xoay trang theo bố cục, menu chuột phải tắt (hợp TV ở quầy / phòng bảo vệ); **Esc** để thoát.
+
+**Khoá app bằng mật khẩu (từ 0.9):** **Cài đặt › Bảo mật › Đặt mật khẩu…** (ít nhất 4 ký tự, mã PIN cũng được – chỉ lưu bản băm, nằm trong danh
+sách camera đã mã hóa).
+- **Bản miễn phí:** mở app phải nhập mật khẩu (khởi động cùng máy thì hỏi khi mở lại cửa sổ). Nút **Khoá ngay** (ổ khoá) ở thanh đầu.
+- **Pro:** *Vẫn xem trực tiếp – việc khác cần mật khẩu* (nhân viên xem lưới; xem lại / tải đoạn ghi, sửa / xoá camera, dừng ghi, chế độ khác,
+  Cài đặt, thoát app thì hỏi mật khẩu) · **Tự khoá sau** 5 – 60 phút không thao tác · **Khoá khi mở lại từ khay** · **Thoát kiosk cần mật khẩu** ·
+  **Kênh riêng tư** (chuột phải ô › Kênh riêng tư – chỉ hiện trên lưới, cây, sơ đồ, Xem nhanh khi đã mở khoá; trợ lý AI không bao giờ thấy).
+- Ghi hình vẫn chạy khi khoá. Sai mật khẩu: chờ tăng dần trước lần thử sau. **Quên mật khẩu:** không có cửa sau – *Quên mật khẩu?* sẽ cất danh
+  sách camera (vẫn mã hóa) và mở app với danh sách trống; bản ghi, cài đặt giữ nguyên.
+- Khi đã khoá, **dòng lệnh và trợ lý AI (MCP) cần biến môi trường `TCC_LOCK_PASS`**; tCam Gateway chạy như cũ (có mật khẩu web riêng).
+  `tCamKit-cli --lock status | set [--level full|live] | off`.
+- **Nhật ký thao tác** (Cài đặt › Bảo mật › Mở nhật ký – `activity.csv`): mở khoá, sai mật khẩu, khoá / gỡ khoá, xoá / khoá đoạn ghi, dừng ghi,
+  kênh riêng tư, kiosk – không bao giờ ghi mật khẩu.
+
 ## 3. tLive – Xem trực tiếp
 
 Màn hình chia 2 phần như phần mềm CCTV: **cây thiết bị** bên trái, **lưới kênh** ở giữa.

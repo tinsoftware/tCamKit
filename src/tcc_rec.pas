@@ -114,7 +114,7 @@ type
 implementation
 
 uses
-  StrUtils, DateUtils, tcc_brand, tcc_i18n, tcc_sys, tcc_media, tcc_tools, tcc_recent, tcc_kitlink;
+  StrUtils, DateUtils, tcc_brand, tcc_i18n, tcc_sys, tcc_media, tcc_tools, tcc_recent, tcc_kitlink, tcc_lock;
 
 const
   SPEEDS: array[0..4] of Integer = (1, 2, 4, 8, 16);
@@ -1042,7 +1042,10 @@ begin
   if not SysUtils.DeleteFile(FItems[i].Path) then
     Fail(_('Không xóa được (tệp đang mở?).'))
   else
+  begin
     SetSegLocked(FItems[i].Path, False);
+    LogActivity('recording-delete', FItems[i].Cam + ' / ' + ExtractFileName(FItems[i].Path));   {noi18n}
+  end;
   Scan;
 end;
 
@@ -1059,6 +1062,7 @@ begin
   end;
   v := not SegLocked(FItems[i].Path);
   SetSegLocked(FItems[i].Path, v);
+  LogActivity(IfThen(v, 'recording-lock', 'recording-unlock'), FItems[i].Cam + ' / ' + ExtractFileName(FItems[i].Path));   {noi18n}
   if v then
     SetStatus(Format(_('Đã khoá %s – không bị tự xoá'), [ExtractFileName(FItems[i].Path)]))
   else

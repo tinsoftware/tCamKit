@@ -92,6 +92,18 @@ Kế hoạch và lộ trình: `docs/prd.md`.
   (chụp + nhật ký + Telegram nền), `PreSec` (`--pre`, bộ đệm `<kênh>/.pre` đoạn 10 giây – `TickPre` dời sang thư mục kênh khi đang ghi, khi đó
   không chạy `C.Rec` riêng), `FStopping` / `FBusy` (chờ yêu cầu web thoát trước khi giải phóng kênh). Sức khoẻ: luồng không giữ con trỏ hộp thoại,
   đóng = `Bury` vào `GGrave`. Tải đoạn ghi tLive = `RunFF` (bấm dòng trạng thái để dừng – `TModeView.StatusClick`).
+- **0.9 – khoá app, Xem nhanh, kiosk, kênh riêng tư:** `tcc_lock` (không LCL): cấu hình khoá là JSON **trong** danh sách camera đã mã hóa
+  (`CamsLockJson` / `SetCamsLockJson` – `LoadCams` đọc khoá `lock`, `CamsJson(…, True)` ghi lại; tệp xuất .tcc không có) → không có tệp riêng để
+  xoá cho mất khoá, quên = đặt lại danh sách. Băm PBKDF2-SHA256 200 000 vòng. `LockLevel` (full / live – live cần Pro), `LockIdleMin`, `LockOnTray`,
+  `LockKiosk` (Pro), `LockUnlocked` / `LockSetUnlocked` (phiên), `PrivateHidden`, `LockCliOk` (dòng lệnh / MCP: `TCC_LOCK_PASS`; miễn trừ lệnh
+  không đụng camera và `--gateway`), `LogActivity` (`activity.csv`, qua `ScrubSecrets`, không mật khẩu). `tcc_lockdlg`: `AskUnlock` (chờ tăng dần khi sai,
+  Quên mật khẩu = đổi tên cameras.json → `.reset-…` + mở lại app), `RequireAdmin` (gọi trước việc quản trị: chế độ khác tLive, Cài đặt, thoát,
+  thêm / sửa / xoá / nhập / xuất camera, thư mục ghi, `DA_*` sửa, `TA_PLAY/CUT/DIR/RENAME/HIDE/COPY/EDIT/WEB/PRIV`, dừng ghi). `TCamera.ChPriv`
+  (`chPriv`): lưới / cây / sơ đồ / Xem nhanh lọc bằng `PrivateHidden`; MCP luôn bỏ kênh riêng tư (cả `snapshot`). `tcc_quick`: `TQuickStrip`
+  (ghim `home.json`, tối đa 6, luồng phụ 1 hình / giây chỉ khi `Active`), `SavedViewNames`. Cửa sổ chính: `UnlockFull` (mở app / khay / hộp thư một
+  cửa sổ), `DoLock` (Khoá ngay / tự khoá theo `Application.AddOnUserInputHandler`), `ApplyStartup` (`CfgStartup` home / live / view:<tên> / kiosk:[tên];
+  thử: `TCC_STARTUP`), `EnterKiosk` / `ExitKiosk` (`wsFullScreen`, ẩn thanh đầu / trạng thái, `TLiveView.SetKiosk` → `SetChromeVisible`). Cài đặt trang
+  **Bảo mật** `SP_SEC = 4` (Bản quyền thành `SP_PRO = 5`). CLI `--lock status|set|off` (`TCC_NEW_LOCK_PASS`).
 - **Tệp tạm trong luồng nền dùng `UniqueTempFile`** (tcc_sys – mã tiến trình + luồng + bộ đếm). `GetTempFileName` của FPC chỉ trả tên chưa có, hai luồng nhận cùng tên rồi xoá tệp cấu hình curl của nhau (đã gặp ở kiểm tra sức khoẻ song song).
 - Luồng nền (`TCamStream`, quét, kiểm tra luồng) **không gọi ngược** vào giao diện: giao diện hỏi trạng thái theo bộ đếm giờ (120 – 300 ms).
 - Không giữ khóa trong lúc chờ mạng / tiến trình con. Lõi không phụ thuộc LCL để `tCamKit-cli` build bằng `fpc` thường.
@@ -152,7 +164,7 @@ Kế hoạch và lộ trình: `docs/prd.md`.
   (trả lời SADP / DHIP).
 - Luồng giả để thử (không cần camera): `ffmpeg -re -f lavfi -i testsrc2=s=960x540:r=15 -c:v libx264 -preset ultrafast -f mpegts -listen 1 http://127.0.0.1:8201/live.ts`
   (một kết nối mỗi lần chạy) rồi `tCamKit-cli --add Thu --url http://127.0.0.1:8201/live.ts`.
-- Ảnh giao diện: `TCC_DATA=<thư mục tạm> TCC_LANG=vi TCC_OPEN=tlive|tscan|trec|ttool xvfb-run ./bin/tCamKit` (`TCC_DLG=cam`: hộp thoại Sửa camera đầu tiên; `TCC_DLG=overview`: Tổng quan; `TCC_DLG=events`: hộp thoại Sự kiện; `TCC_DLG=health`: Sức khoẻ & bàn giao; `TCC_DLG=map`: Sơ đồ mặt bằng; `TCC_DLG=about`: Giới thiệu; `TCC_DLG=settings:N`: Cài đặt trang N – 0 Chung · 1 Công cụ · 2 Ứng dụng liên kết · 3 Trợ lý AI · 4 Bản quyền) (mỗi lần một thư mục dữ liệu –
+- Ảnh giao diện: `TCC_DATA=<thư mục tạm> TCC_LANG=vi TCC_OPEN=tlive|tscan|trec|ttool xvfb-run ./bin/tCamKit` (`TCC_DLG=cam`: hộp thoại Sửa camera đầu tiên; `TCC_DLG=overview`: Tổng quan; `TCC_DLG=events`: hộp thoại Sự kiện; `TCC_DLG=health`: Sức khoẻ & bàn giao; `TCC_DLG=map`: Sơ đồ mặt bằng; `TCC_DLG=about`: Giới thiệu; `TCC_DLG=settings:N`: Cài đặt trang N – 0 Chung · 1 Công cụ · 2 Ứng dụng liên kết · 3 Trợ lý AI · 4 Bảo mật · 5 Bản quyền) (mỗi lần một thư mục dữ liệu –
   khoá một phiên). `TCC_DATA` cũng tắt tự kiểm tra cập nhật.
 - Giao diện: thử ở **1400×1000** và **1280×620**, cỡ 90–175% (tGKIT mục 1).
 - CI: `.github/workflows/build.yml` – assets, web, Linux (build + chạy thử CLI: URL theo hãng, so với web, nhập .xml giả, mã hóa mật khẩu,
