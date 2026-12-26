@@ -70,6 +70,7 @@ type
     function Speed: Double;
     procedure Move(Idx: Integer);
     procedure StopMove;
+    procedure FormDeact(Sender: TObject);
   public
     constructor CreatePtz(AOwner: TComponent; const C: TCamera; Ch: Integer; const Title: string);
   end;
@@ -215,6 +216,7 @@ var
   b: TTccButton;
 begin
   inherited CreateNew(AOwner, 1);
+  OnDeactivate := @FormDeact;
   Caption := _('Điều khiển PTZ') + ' – ' + Title;
   BorderStyle := bsToolWindow;
   FormStyle := fsStayOnTop;
@@ -347,6 +349,13 @@ begin
   end;
   FMoving := True;
   FWorker.Push(Cmd('M', DIR_PAN[Idx] * Speed, DIR_TILT[Idx] * Speed, DIR_ZOOM[Idx] * Speed));
+end;
+
+{ mất tiêu điểm khi đang giữ nút / phím: không còn MouseUp / KeyUp → dừng ngay }
+procedure TPtzForm.FormDeact(Sender: TObject);
+begin
+  if FMoving then
+    StopMove;
 end;
 
 procedure TPtzForm.StopMove;

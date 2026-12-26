@@ -3,7 +3,7 @@
 const
   EMB_LANGS = 'en';
 
-  EMB_EN: array[0..1921] of string = (
+  EMB_EN: array[0..1925] of string = (
     '      máy chủ MCP chỉ đọc cho trợ lý AI (Claude, Cursor, VS Code…) – không bao giờ trả mật khẩu camera',
     '      read-only MCP server for AI assistants (Claude, Cursor, VS Code…) – never returns camera passwords',
     '  (portable – cạnh file exe)',
@@ -164,8 +164,8 @@ const
     'Click Add camera, drop a camera list (.tcc, .m3u, .csv, Dahua device export .xml) here, or go to tScan to discover cameras on your network.',
     'Bấm Tải & cài tự động để chọn thư mục khác.',
     'Click Download & install to choose another folder.',
-    'Bấm chọn thời điểm · bấm đúp để phát · Shift + kéo để chọn đoạn · lăn chuột để phóng to',
-    'Click to pick a time · double-click to play · Shift + drag to select a range · scroll to zoom',
+    'Bấm chọn thời điểm · bấm đúp để phát · Shift + kéo để chọn đoạn · lăn chuột để phóng to · Shift + lăn để cuộn',
+    'Click to pick a time · double-click to play · Shift + drag to select · scroll to zoom · Shift + scroll to scroll',
     'Bấm điểm camera để xem kênh đó · điểm nháy cam = đang có cảnh báo từ camera.',
     'Click a camera point to view that channel · a flashing orange point = camera alert in progress.',
     'Bấm để cập nhật.',
@@ -1044,6 +1044,8 @@ const
     'Version ',
     'Phiên bản %s · chưa kiểm tra bản mới – bấm để kiểm tra ngay.',
     'Version %s · not checked for updates yet – click to check now.',
+    'Phát hiện chuyển động %s: %s',
+    'Motion detection %s: %s',
     'Phát hiện người',
     'Person detected',
     'Phát hiện người / xe',
@@ -1671,6 +1673,8 @@ const
     'Downloading clip %s',
     'Đang tắt – ai mở máy cũng xem, sửa, xoá được mọi thứ trong tCamKit.',
     'Off – anyone using this computer can view, change and delete everything in tCamKit.',
+    'Đang xem bản ghi trong %s',
+    'Viewing recordings in %s',
     'Đang xem đồng bộ %d camera từ %s (ô đen = không có đoạn ghi lúc đó). Space tạm dừng · Esc đóng.',
     'Synced playback of %d cameras from %s (black tile = no recording at that time). Space pauses · Esc closes.',
     'Đang xoá thư mục cũ…',

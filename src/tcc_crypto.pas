@@ -122,6 +122,7 @@ end;
 
 function RandomBytes(N: Integer): string;
 var
+  oldMode: Byte;
   g: TGUID;
   f: File;
   got: Integer;
@@ -133,8 +134,10 @@ begin
   begin
     SetLength(Result, N);
     AssignFile(f, '/dev/urandom');
+    oldMode := FileMode;   // FileMode là biến toàn cục – trả lại sau khi đọc (không đổi chế độ mở tệp của chỗ khác)
     FileMode := 0;
     Reset(f, 1);
+    FileMode := oldMode;
     BlockRead(f, Result[1], N, got);
     CloseFile(f);
     if got = N then

@@ -25,6 +25,8 @@ function ParseSegName(const FN: string; out T: TDateTime): Boolean;
 { xoá đoạn ghi cũ: quá KeepDays ngày (0 = không giới hạn) hoặc ổ dùng quá MaxUse % (0 = không giới hạn) – cũ nhất trước;
   bỏ qua đoạn đang ghi (sửa trong 2 phút) và đoạn đã khoá (SegLocked). Trả số tệp đã xoá, Freed = số byte }
 function CleanupOld(const Root: string; KeepDays, MaxUse: Integer; out Freed: Int64): Integer;
+{ sắp xếp theo giờ bắt đầu (cũ → mới), O(n log n) }
+procedure SortSegs(var A: TSegs);
 { khoá đoạn ghi (giữ làm bằng chứng): tệp đánh dấu <tên>.lock cạnh tệp – không bị tự xoá, xoá tay phải xác nhận thêm }
 function SegLocked(const Path: string): Boolean;
 procedure SetSegLocked(const Path: string; V: Boolean);
@@ -55,6 +57,52 @@ implementation
 
 uses
   StrUtils, tcc_sys;
+
+procedure SortSegs(var A: TSegs);
+
+  procedure QS(L, R: Integer);
+  var
+    i, j: Integer;
+    pv: TDateTime;
+    t: TSeg;
+  begin
+    while L < R do
+    begin
+      i := L;
+      j := R;
+      pv := A[(L + R) shr 1].T0;
+      repeat
+        while A[i].T0 < pv do
+          Inc(i);
+        while A[j].T0 > pv do
+          Dec(j);
+        if i <= j then
+        begin
+          t := A[i];
+          A[i] := A[j];
+          A[j] := t;
+          Inc(i);
+          Dec(j);
+        end;
+      until i > j;
+      // đệ quy nửa nhỏ, lặp nửa lớn – độ sâu ngăn xếp O(log n)
+      if j - L < R - i then
+      begin
+        QS(L, j);
+        L := i;
+      end
+      else
+      begin
+        QS(i, R);
+        R := j;
+      end;
+    end;
+  end;
+
+begin
+  if Length(A) > 1 then
+    QS(0, High(A));
+end;
 
 function SegLocked(const Path: string): Boolean;
 begin
@@ -97,24 +145,13 @@ begin
   for i := 0 to High(cams) do
   begin
     segs := ListSegs(IncludeTrailingPathDelimiter(Root) + cams[i], 0);
+    j := Length(all);
+    SetLength(all, j + Length(segs));
     for k := 0 to High(segs) do
-    begin
-      SetLength(all, Length(all) + 1);
-      all[High(all)] := segs[k];
-    end;
+      all[j + k] := segs[k];
   end;
-  // cũ nhất trước
-  for i := 1 to High(all) do
-  begin
-    t := all[i];
-    j := i - 1;
-    while (j >= 0) and (all[j].T0 > t.T0) do
-    begin
-      all[j + 1] := all[j];
-      Dec(j);
-    end;
-    all[j + 1] := t;
-  end;
+  // cũ nhất trước (sắp xếp nhanh – 16 camera × 30 ngày ≈ 46 000 đoạn: sắp xếp chèn mất ~10 giây, chặn vòng chính Gateway)
+  SortSegs(all);
   limit := 0;
   if KeepDays > 0 then
     limit := Now - KeepDays;
@@ -146,9 +183,9 @@ begin
         Continue;
       end;
     end;
+    // đoạn này không quá hạn và ổ không vượt mức → các đoạn sau còn mới hơn: dừng (khỏi hỏi dung lượng ổ cho từng tệp)
     if (limit = 0) or (all[i].T1 >= limit) then
-      if MaxUse <= 0 then
-        Break;
+      Break;
   end;
 end;
 
@@ -301,6 +338,43 @@ begin
   Result := (e = '.mp4') or (e = '.mkv') or IsImage;
 end;
 
+{ so sánh tự nhiên: "Kênh 2" trước "Kênh 10" (đoạn số so theo giá trị), không phân biệt hoa thường }
+function NaturalCompare(List: TStringList; I1, I2: Integer): Integer;
+var
+  a, b: string;
+  i, j, ni, nj: Integer;
+  va, vb: Int64;
+begin
+  a := LowerCase(List[I1]);
+  b := LowerCase(List[I2]);
+  i := 1;
+  j := 1;
+  while (i <= Length(a)) and (j <= Length(b)) do
+  begin
+    if (a[i] in ['0'..'9']) and (b[j] in ['0'..'9']) then
+    begin
+      ni := i;
+      while (i <= Length(a)) and (a[i] in ['0'..'9']) do
+        Inc(i);
+      nj := j;
+      while (j <= Length(b)) and (b[j] in ['0'..'9']) do
+        Inc(j);
+      va := StrToInt64Def(Copy(a, ni, Min(18, i - ni)), 0);
+      vb := StrToInt64Def(Copy(b, nj, Min(18, j - nj)), 0);
+      if va <> vb then
+        Exit(Ord(va > vb) * 2 - 1);
+    end
+    else
+    begin
+      if a[i] <> b[j] then
+        Exit(Ord(a[i] > b[j]) * 2 - 1);
+      Inc(i);
+      Inc(j);
+    end;
+  end;
+  Result := (Length(a) - i) - (Length(b) - j);
+end;
+
 function CamFolders(const Root: string): TStrArr;
 var
   sr: TSearchRec;
@@ -310,16 +384,17 @@ begin
   Result := nil;
   sl := TStringList.Create;
   try
-    sl.Sorted := True;
     if FindFirst(IncludeTrailingPathDelimiter(Root) + '*', faDirectory, sr) = 0 then
     try
       repeat
-        if ((sr.Attr and faDirectory) <> 0) and (sr.Name <> '.') and (sr.Name <> '..') then
+        // bỏ thư mục ẩn (.pre – bộ đệm ghi trước sự kiện, .Trash…)
+        if ((sr.Attr and faDirectory) <> 0) and (sr.Name <> '') and (sr.Name[1] <> '.') then
           sl.Add(sr.Name);
       until FindNext(sr) <> 0;
     finally
       FindClose(sr);
     end;
+    sl.CustomSort(@NaturalCompare);
     SetLength(Result, sl.Count);
     for i := 0 to sl.Count - 1 do
       Result[i] := sl[i];
@@ -328,33 +403,16 @@ begin
   end;
 end;
 
-procedure SortSegs(var A: TSegs);
-var
-  i, j: Integer;
-  t: TSeg;
-begin
-  for i := 1 to High(A) do
-  begin
-    t := A[i];
-    j := i - 1;
-    while (j >= 0) and (A[j].T0 > t.T0) do
-    begin
-      A[j + 1] := A[j];
-      Dec(j);
-    end;
-    A[j + 1] := t;
-  end;
-end;
-
 function AllSegs(const CamDir: string): TSegs;
 var
   sr: TSearchRec;
   s: TSeg;
   img: Boolean;
-  i, j: Integer;
+  i, j, n: Integer;
   dir: string;
 begin
   Result := nil;
+  n := 0;
   dir := IncludeTrailingPathDelimiter(ExpandFileName(CamDir));   // ffconcat đọc đường dẫn tương đối theo vị trí tệp danh sách
   if FindFirst(dir + '*', faAnyFile, sr) = 0 then
   try
@@ -372,12 +430,16 @@ begin
         s.T1 := s.T0
       else
         s.T1 := FileDateToDateTime(sr.Time);
-      SetLength(Result, Length(Result) + 1);
-      Result[High(Result)] := s;
+      // tăng gấp đôi khi đầy (SetLength + 1 mỗi tệp là O(n²) với thư mục vài nghìn đoạn)
+      if n >= Length(Result) then
+        SetLength(Result, Max(64, n * 2));
+      Result[n] := s;
+      Inc(n);
     until FindNext(sr) <> 0;
   finally
     FindClose(sr);
   end;
+  SetLength(Result, n);
   SortSegs(Result);
   // giờ kết thúc: mtime, nhưng không quá 1 giờ, không chồng lên đoạn video kế tiếp (tệp chép sang máy khác mất mtime gốc)
   for i := 0 to High(Result) do

@@ -139,7 +139,7 @@ type
     procedure BodyResize(Sender: TObject);
     procedure CardClick(Sender: TObject);
     procedure FormDropFiles(Sender: TObject; const FileNames: array of string);
-    procedure HandleArgs(const A: TStringArray);
+    procedure HandleArgs(const Args: TStringArray);
     procedure InboxTick(Sender: TObject);
     procedure OpenDropped(Files: TStrings);
     procedure FormShowFirst(Sender: TObject);
@@ -184,7 +184,7 @@ var
 implementation
 
 uses
-  StrUtils, tcc_brand, tcc_i18n, tcc_sys, tcc_media, tcc_live, tcc_scan, tcc_rec, tcc_tool, tcc_upddlg, tcc_settings, tcc_guideform, tcc_tools, tcc_lock, tcc_lockdlg, tcc_license,
+  StrUtils, tcc_brand, tcc_i18n, tcc_sys, tcc_media, tcc_live, tcc_scan, tcc_rec, tcc_tool, tcc_upddlg, tcc_settings, tcc_guideform, tcc_tools, tcc_lock, tcc_lockdlg, tcc_license, tcc_timeline,
   tkit_link, tcc_single, tcc_xmenu;
 
 type
@@ -951,6 +951,15 @@ var
   end;
 
 begin
+  // một thư mục bản ghi (menu Explorer "Xem lại bản ghi trong thư mục", kéo thả thư mục ghi / USB): mở trong tRec theo thanh thời gian
+  if (Files.Count = 1) and DirectoryExists(Files[0]) and
+    ((Length(CamFolders(Files[0])) > 0) or (Length(ListSegs(Files[0], 0)) > 0)) then
+  begin
+    OpenMode(mdRec, '');
+    if ActiveView is TRecView then
+      TRecView(ActiveView).OpenFolder(Files[0]);
+    Exit;
+  end;
   L := TStringList.Create;
   use := TStringList.Create;
   try
@@ -1123,13 +1132,23 @@ end;
 
 { tham số lúc mở app hoặc do lần mở sau chuyển sang: "--mode tlive|tscan|trec|ttool" (tKit Link, cap "mode"),
   tệp / thư mục (Explorer, kéo thả lên lối tắt) – mở đúng chế độ như kéo thả vào cửa sổ }
-procedure TMainForm.HandleArgs(const A: TStringArray);
+procedure TMainForm.HandleArgs(const Args: TStringArray);
 var
   L: TStringList;
   i, k: Integer;
   m: TMode;
   cam: TCamera;
+  A: TStringArray;
 begin
+  // menu Explorer trên nền gốc ổ đĩa: "%V" = "E:\" → Windows tách thành E:" (dấu \ thoát dấu nháy) – sửa lại thành E:\
+  A := Copy(Args);
+  for i := 0 to High(A) do
+  begin
+    if (Length(A[i]) > 1) and (A[i][Length(A[i])] = '"') then
+      A[i] := Copy(A[i], 1, Length(A[i]) - 1);
+    if (Length(A[i]) = 2) and (A[i][2] = ':') then
+      A[i] := A[i] + PathDelim;
+  end;
   for i := 0 to High(A) - 1 do
     if (A[i] = '--mode') and ModeOfKey(A[i + 1], m) then
       OpenMode(m, '');
@@ -1170,6 +1189,9 @@ begin
   if LockEnabled and LockUnlocked and ProActive and (LockIdleMin > 0) and
     (GetTickCount64 - FLastInput >= QWord(LockIdleMin) * 60000) then
     DoLock;
+  // đang có hộp thoại modal (thêm camera, nhập…): để tham số chờ trong hộp thư, khỏi mở hộp thoại chồng lên
+  if Application.ModalLevel > 0 then
+    Exit;
   if not SingleTake(a) then
     Exit;
   if not UnlockFull(False) then

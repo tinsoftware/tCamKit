@@ -213,7 +213,6 @@ type
     procedure SnapDone(Ok: Boolean; const Err: string);
     procedure WorkInfo;
     procedure InfoDone(Ok: Boolean; const Err: string);
-    procedure WorkCut;
     procedure CutDone(Ok: Boolean; const Err: string);
     procedure StartLive(Sender: TObject);
     procedure UpdateButtons;
@@ -845,6 +844,9 @@ begin
   StopListeners(True);
   FAlertKeys.Free;
   StopAll;
+  // gửi q cho mọi ffmpeg trước rồi mới giải phóng – chờ song song (16 kênh không thành 16 × 5 giây)
+  for i := 0 to FRecs.Count - 1 do
+    TCamRecorder(FRecs.Objects[i]).SignalStop;
   FRecs.Free;   // TCamRecorder.Destroy dừng ghi, đóng tệp
   FRecWarned.Free;
   FEvRec.Free;
@@ -1768,6 +1770,15 @@ begin
     DA_DOWN: MoveDevice(ci, ci + 1);
     DA_RECALL, DA_STOPALL:
       begin
+        // dừng cả đầu ghi: gửi q cho mọi kênh trước (chờ song song)
+        if Act = DA_STOPALL then
+          for k := 0 to ChanCount(c) - 1 do
+          begin
+            sl.Cam := ci;
+            sl.Ch := ChanNo(c, k);
+            if RecOf(sl) <> nil then
+              RecOf(sl).SignalStop;
+          end;
         for k := 0 to ChanCount(c) - 1 do
         begin
           sl.Cam := ci;
@@ -3023,16 +3034,6 @@ begin
     Exit;
   Mins := Max(1, Min(24 * 60, StrToIntDef(Trim(v), Mins)));
   Result := True;
-end;
-
-procedure TLiveView.WorkCut;
-var
-  o: string;
-begin
-  if RunCapture(FFmpegExe, ['-hide_banner', '-loglevel', 'error', '-y', '-rtsp_transport', 'tcp', '-i', FCutUrl,
-    '-t', IntToStr(FCutSec), '-map', '0:v:0', '-map', '0:a:0?', '-c:v', 'copy', '-c:a', 'aac', '-movflags', '+faststart', FCutFile],
-    o, (FCutSec + 90) * 1000) <> 0 then
-    raise Exception.Create(FriendlyErr(o));
 end;
 
 procedure TLiveView.CutDone(Ok: Boolean; const Err: string);

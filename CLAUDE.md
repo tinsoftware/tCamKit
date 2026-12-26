@@ -104,6 +104,16 @@ Kế hoạch và lộ trình: `docs/prd.md`.
   cửa sổ), `DoLock` (Khoá ngay / tự khoá theo `Application.AddOnUserInputHandler`), `ApplyStartup` (`CfgStartup` home / live / view:<tên> / kiosk:[tên];
   thử: `TCC_STARTUP`), `EnterKiosk` / `ExitKiosk` (`wsFullScreen`, ẩn thanh đầu / trạng thái, `TLiveView.SetKiosk` → `SetChromeVisible`). Cài đặt trang
   **Bảo mật** `SP_SEC = 4` (Bản quyền thành `SP_PRO = 5`). CLI `--lock status|set|off` (`TCC_NEW_LOCK_PASS`).
+- **Rà soát toàn app (0.9):** Gateway web nhớ dấu SHA-256 của tiêu đề Authorization đã đúng (`AuthOk` – PBKDF2 ~1 giây/lần, trang có nhiều
+  ảnh làm mới + video Range), sai > 10 lần / 5 phút / địa chỉ → từ chối không tốn PBKDF2; `/file` gửi bằng `TRangeStream` (không nạp bộ nhớ, không
+  cắt 512 MB; hỗ trợ `bytes=-N`). Sắp xếp đoạn ghi / tệp tRec: sắp xếp nhanh `SortSegs` / `SortItemsDesc` (46 000 đoạn: 9,4 s → 0,2 s), `CleanupOld`
+  dừng sớm khi đủ; `CamFolders` sắp tự nhiên (Kênh 2 trước Kênh 10), bỏ thư mục ẩn. tRec: thanh thời gian trong `FTlBox` cuộn được (Shift + lăn),
+  `OpenFolder` (menu Explorer / kéo thả thư mục ghi, USB – `FRoot`). `CamFromUrl` giải `%xx`; `MaskUrl` = `ScrubSecrets(MaskUrlCore)` (che cả
+  pwd= / passwd= / loginpas= / token=). `SaveCams` thay nguyên tử (Windows giữ `.bak`), `LoadCams` dùng lại `.bak` / `.tmp`; `cam.key` hỏng không bị
+  ghi đè (`.bad-…`). `.tccbak` giới hạn số vòng 10k–5M. WS-Discovery qua `UdpAsk` từng card; tự quét cổng chỉ dải riêng (`IsPrivateIPv4`). Gateway:
+  `TMotionWatch.TakeErr` → nhật ký, chờ nối lại đặt lại sau 60 giây chạy ổn. `TCamRecorder.SignalStop` (dừng nhiều bản ghi song song). PTZ
+  `ContinuousMove` có `Timeout PT5S` + dừng khi mất tiêu điểm. Hộp thư một cửa sổ chờ khi `Application.ModalLevel > 0`; `%V` gốc ổ đĩa (`E:"`) sửa
+  trong `HandleArgs`. Web: `/en/<lạ>` → 404 (không soft-404).
 - **Tệp tạm trong luồng nền dùng `UniqueTempFile`** (tcc_sys – mã tiến trình + luồng + bộ đếm). `GetTempFileName` của FPC chỉ trả tên chưa có, hai luồng nhận cùng tên rồi xoá tệp cấu hình curl của nhau (đã gặp ở kiểm tra sức khoẻ song song).
 - Luồng nền (`TCamStream`, quét, kiểm tra luồng) **không gọi ngược** vào giao diện: giao diện hỏi trạng thái theo bộ đếm giờ (120 – 300 ms).
 - Không giữ khóa trong lúc chờ mạng / tiến trình con. Lõi không phụ thuộc LCL để `tCamKit-cli` build bằng `fpc` thường.
