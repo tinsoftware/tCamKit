@@ -55,6 +55,17 @@ Open folder · **Move…**).
 Installing another tinsoftware app from Linked apps: pick **exactly the folder to install into** (no extra sub-folder; suggested next to your other tKit apps);
 installed apps also get **Move…** – everything is copied and checked before the old folder is deleted, settings are kept, shortcuts are fixed.
 
+**tKit tinsoftware browser extension** (Chrome, Edge, Brave, Cốc Cốc, Firefox): Settings › Linked apps › **Browser – tKit tinsoftware
+extension** › **CONNECT BROWSERS** (current Windows account / user only, no admin rights; **Disconnect** to remove). Then in the browser:
+- select a camera / NVR IP or host name (e.g. `192.168.1.64`), or open the camera's web page (`http://192.168.1.64/`) › right-click ›
+  **Open camera in tCamKit**: a device already in the list → tCamKit opens tLive with that device selected; not in the list → the **Add camera**
+  dialog opens with the address filled in – choose the brand, enter the username / password and **Save** (the extension never sends or stores
+  sign-in details);
+- tCamKit buttons in the extension popup: **Live view**, **Find cameras**, **Recordings**, **Health & handover**; a status line shows how many
+  cameras / channels are added.
+The extension opens no network port, does not scan the network and never receives camera passwords, RTSP URLs with passwords or tokens.
+**Move…** of the tCamKit install folder updates the path registered with the browsers.
+
 ## 3. tLive – Live view
 
 The screen is laid out like CCTV software: the **device tree** on the left, the **channel grid** in the middle.
@@ -241,6 +252,7 @@ Estimates use an average bitrate – busy scenes and noisy nights need more.
 | `--capabilities` · `--find-app <key>` · `--detect <file…>` · `--version` | tKit Link, diagnostics |
 | `--mcp` · `--mcp-config` · `--mcp-clients` · `--mcp-install <name\|all>` · `--mcp-uninstall <name\|all>` | MCP server for AI assistants (read-only: `list_devices`, `device_status`, `recordings`, `gateway_events`, `camera_events`, `device_health`, `snapshot`, `find_cameras`, `storage_estimate`, `rtsp_url`, `brands`) – adds itself to the assistants' config, backing up the old file |
 | `--explorer-menu on\|off` | Windows: turn the Explorer context menu on / off (mass deployment) |
+| `--browser-status` · `--browser-install [chrome,edge,chromium,brave,cốc cốc,firefox]` · `--browser-uninstall [list]` | connect / remove the tKit tinsoftware browser extension (no list = every browser on this computer) |
 | `--events <camera name\|all> [--seconds 60] [--json] [--log]` · `--events-log [--limit 50] [--json]` | listen to camera-detected alerts (ISAPI / Dahua CGI / ONVIF) · show the alert log |
 | `--mosaic <camera 1> <camera 2> … <out.mp4> --from "…" --to "…" [--dir <recordings folder>]` | export a 2–9 camera mosaic clip of the same time |
 | `--health <camera name\|all> [--json]` | device health (drives, clock, channels, firmware) – exit code 3 = problems found |
@@ -248,6 +260,10 @@ Estimates use an average bitrate – busy scenes and noisy nights need more.
 | `--add … --onvif-url http://<IP>:<port>/onvif/device_service` | ONVIF address – if the web port is not 80, alerts / channel detection use this port |
 
 Exit codes: 0 ok · 1 error / not found · 2 bad arguments.
+
+The desktop app also accepts (tKit Link, browser extension): `tCamKit --page live|scan|rec|tool|health|overview|events` (open a page directly) ·
+`tCamKit --camera <IP | host name>` (select the device in tLive; not in the list → Add camera with the address filled in) ·
+`tCamKit --add-camera <IP> [--brand brand]` · `tCamKit --mode tlive|tscan|trec|ttool`.
 
 ### tCam Gateway (since 0.5) – an always-on recorder instead of an NVR
 

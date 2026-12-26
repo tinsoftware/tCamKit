@@ -53,6 +53,17 @@ mật khẩu camera) · **Bản quyền & cập nhật** (mã TCC-… hoặc mã
 Cài app tinsoftware khác từ Ứng dụng liên kết: chọn **đúng thư mục muốn cài** (không lồng thêm thư mục con; gợi ý cạnh app tKit đã có);
 app đã có thì thêm nút **Di chuyển…** – chép đủ tệp rồi mới xoá chỗ cũ, giữ cấu hình, tự sửa lối tắt.
 
+**Extension trình duyệt tKit tinsoftware** (Chrome, Edge, Brave, Cốc Cốc, Firefox): Cài đặt › Ứng dụng liên kết › **Trình duyệt –
+extension tKit tinsoftware** › **KẾT NỐI TRÌNH DUYỆT** (chỉ cho tài khoản Windows / người dùng đang dùng, không cần quyền quản trị; **Gỡ kết nối**
+để bỏ). Sau đó trong trình duyệt:
+- bôi đen IP / tên máy của camera hoặc đầu ghi (VD `192.168.1.64`), hoặc đang mở trang web của camera (`http://192.168.1.64/`) › chuột phải ›
+  **Mở camera trong tCamKit**: thiết bị đã có trong danh sách → tCamKit mở tLive và chọn thiết bị đó; chưa có → mở hộp **Thêm camera** điền
+  sẵn địa chỉ – bạn chọn hãng, nhập tài khoản / mật khẩu rồi **Lưu** (extension không gửi và không lưu thông tin đăng nhập);
+- nút tCamKit trong khung extension: **Xem trực tiếp**, **Tìm camera**, **Ghi hình & xem lại**, **Sức khoẻ & bàn giao**; dòng tình trạng
+  cho biết số camera / kênh đã thêm.
+Extension không mở cổng mạng, không dò mạng và không bao giờ nhận mật khẩu camera, đường dẫn RTSP có mật khẩu hay token. Di chuyển…
+thư mục cài tCamKit thì đường dẫn đăng ký với trình duyệt tự sửa theo.
+
 ## 3. tLive – Xem trực tiếp
 
 Màn hình chia 2 phần như phần mềm CCTV: **cây thiết bị** bên trái, **lưới kênh** ở giữa.
@@ -235,6 +246,7 @@ tScan **chỉ đọc**: không thử mật khẩu, không đổi cấu hình thi
 | `--capabilities` · `--find-app <khoá>` · `--detect <file…>` · `--version` | tKit Link, chẩn đoán |
 | `--mcp` · `--mcp-config` · `--mcp-clients` · `--mcp-install <tên\|all>` · `--mcp-uninstall <tên\|all>` | máy chủ MCP cho trợ lý AI (chỉ đọc: `list_devices`, `device_status`, `recordings`, `gateway_events`, `camera_events`, `device_health`, `snapshot`, `find_cameras`, `storage_estimate`, `rtsp_url`, `brands`) – tự thêm vào cấu hình trợ lý AI, sao lưu tệp cũ |
 | `--explorer-menu on\|off` | Windows: bật / tắt menu chuột phải Explorer (triển khai hàng loạt) |
+| `--browser-status` · `--browser-install [chrome,edge,chromium,brave,cốc cốc,firefox]` · `--browser-uninstall [ds]` | kết nối / gỡ extension trình duyệt tKit tinsoftware (không ghi danh sách = mọi trình duyệt có trên máy) |
 | `--events <tên camera\|all> [--seconds 60] [--json] [--log]` · `--events-log [--limit 50] [--json]` | nghe cảnh báo do camera phát hiện (ISAPI / Dahua CGI / ONVIF) · xem nhật ký cảnh báo |
 | `--mosaic <camera 1> <camera 2> … <ra.mp4> --from "…" --to "…" [--dir <thư mục ghi>]` | xuất đoạn ghép lưới 2–9 camera cùng giờ |
 | `--health <tên camera\|all> [--json]` | sức khoẻ thiết bị (ổ cứng, giờ, kênh, firmware) – mã thoát 3 = có vấn đề |
@@ -242,6 +254,10 @@ tScan **chỉ đọc**: không thử mật khẩu, không đổi cấu hình thi
 | `--add … --onvif-url http://<IP>:<cổng>/onvif/device_service` | địa chỉ ONVIF – cổng web khác 80 thì cảnh báo / dò kênh dùng cổng này |
 
 Mã thoát: 0 được · 1 lỗi / không có · 2 sai tham số.
+
+Bản giao diện nhận thêm (tKit Link, extension trình duyệt): `tCamKit --page live|scan|rec|tool|health|overview|events` (mở thẳng trang) ·
+`tCamKit --camera <IP | tên máy>` (chọn thiết bị trong tLive; chưa có thì mở hộp Thêm camera điền sẵn địa chỉ) ·
+`tCamKit --add-camera <IP> [--brand hãng]` · `tCamKit --mode tlive|tscan|trec|ttool`.
 
 ### tCam Gateway (từ 0.5) – máy ghi luôn bật thay đầu ghi
 

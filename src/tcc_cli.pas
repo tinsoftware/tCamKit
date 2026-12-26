@@ -16,7 +16,7 @@ implementation
 uses
   {$IFDEF UNIX}BaseUnix,{$ENDIF}{$IFDEF WINDOWS}Windows,{$ENDIF}   // trước tcc_modes: BaseUnix cũng có kiểu TMode
   Classes, SysUtils, fpjson, Math, StrUtils, DateUtils, tcc_brand, tcc_sys, tcc_i18n, tcc_modes, tcc_cams, tcc_onvif, tcc_stream,
-  tcc_tools, tkit_link, tcc_kitlink, tcc_crypto, tcc_timeline, tcc_gateway, tcc_xmenu, tcc_mcp, tcc_mcpclients, tcc_events, tcc_health;
+  tcc_tools, tkit_link, tcc_kitlink, tcc_crypto, tcc_timeline, tcc_gateway, tcc_xmenu, tcc_mcp, tcc_mcpclients, tcc_events, tcc_health, tkit_browser, tcc_nativehost;
 
 const
   CMDS: array[0..17] of string = ('--version', '--help', '-h', '--detect', '--capabilities', '--find-app', '--brands',
@@ -39,7 +39,7 @@ begin
     (a = '--selftest-crypto') or (a = '--ptz') or (a = '--timeline') or (a = '--clip') or (a = '--gateway') or
     (a = '--explorer-menu') or (a = '--mcp') or (a = '--mcp-config') or (a = '--mcp-clients') or (a = '--mcp-install') or
     (a = '--mcp-uninstall') or (a = '--events') or (a = '--events-log') or (a = '--health') or (a = '--handover') or
-    (a = '--mosaic');
+    (a = '--mosaic') or (a = '--browser-status') or (a = '--browser-install') or (a = '--browser-uninstall');
 end;
 
 { giá trị của --tên (tìm từ tham số thứ From) }
@@ -119,6 +119,8 @@ begin
   WriteLn('  tCamKit-cli --health <tên camera|all> [--json]  ·  --handover <báo cáo.html> [--site S] [--title T] [--note N] [--no-snapshots]');   {noi18n}
   WriteLn('  tCamKit-cli --mcp  ·  --mcp-config  ·  --mcp-clients  ·  --mcp-install <tên|all>  ·  --mcp-uninstall <tên|all>');   {noi18n}
   WriteLn(_('      máy chủ MCP chỉ đọc cho trợ lý AI (Claude, Cursor, VS Code…) – không bao giờ trả mật khẩu camera'));
+  WriteLn('  tCamKit-cli --browser-status  ·  --browser-install [chrome,edge,chromium,brave,cốc cốc,firefox]  ·  --browser-uninstall [ds]');   {noi18n}
+  WriteLn(_('      kết nối extension trình duyệt tKit tinsoftware (chuột phải IP camera › Mở camera trong tCamKit)'));
   WriteLn;
   WriteLn(_('Hãng:'), ' ', 'hikvision ezviz dahua imou tapo vigi uniview reolink xmeye yoosee camhi axis hanwha vivotek phone onvif custom');   {noi18n}
   WriteLn(_('Mật khẩu camera lưu mã hóa trong thư mục dữ liệu, chỉ đọc được trên máy này.'));
@@ -1443,6 +1445,54 @@ begin
     WriteLn(_('Thoát hẳn trợ lý AI (Claude Desktop: chuột phải biểu tượng ở khay hệ thống › Quit) rồi mở lại để nhận máy chủ MCP.'));
 end;
 
+{ extension trình duyệt tKit tinsoftware (skill tkit-link mục 7d): --browser-status · --browser-install [ds] · --browser-uninstall [ds]
+  – không ghi danh sách: mọi trình duyệt có trên máy; có danh sách (chrome,edge,…): đúng các trình duyệt đó. Mã thoát 1 nếu không đăng ký được. }
+function CmdBrowser: Integer;
+var
+  b: TKitBrowser;
+  st: TKitBrowserState;
+  lst, m: string;
+  ok, any: Boolean;
+begin
+  Result := 0;
+  lst := '';
+  if (ArgCount >= 2) and (Copy(Arg(2), 1, 1) <> '-') then
+    lst := LowerCase(Arg(2));
+  any := False;
+  for b := Low(TKitBrowser) to High(TKitBrowser) do
+  begin
+    st := KitBrowserState('tcc', b);   {noi18n}
+    if Arg(1) = '--browser-status' then
+    begin
+      WriteLn(Format('%-15s %s', [KIT_BROWSER_NAMES[b], IfThen(not st.Present, _('không có'),
+        IfThen(st.Registered, _('đã kết nối'), _('chưa kết nối')))]));   {noi18n}
+      if st.Registered then
+        WriteLn('                ' + st.Detail);   {noi18n}
+      Continue;
+    end;
+    if lst = '' then
+    begin
+      if not st.Present then
+        Continue;
+    end
+    else if Pos(LowerCase(StringReplace(StringReplace(KIT_BROWSER_NAMES[b], 'Google ', '', []), 'Microsoft ', '', [])), lst) = 0 then   {noi18n}
+      Continue;
+    any := True;
+    if Arg(1) = '--browser-install' then
+      ok := KitBrowserInstall('tcc', TccCliExe, b, m)   {noi18n}
+    else
+      ok := KitBrowserUninstall('tcc', b, m);   {noi18n}
+    WriteLn(m);
+    if not ok then
+      Result := 1;
+  end;
+  if (Arg(1) = '--browser-install') and not any then
+  begin
+    WriteLn(StdErr, _('Không thấy trình duyệt nào (Chrome, Edge, Chromium, Brave, Cốc Cốc, Firefox) trên máy này.'));
+    Result := 1;
+  end;
+end;
+
 function RunCli: Integer;
 var
   i: Integer;
@@ -1488,6 +1538,8 @@ begin
     WriteLn(McpConfigSnippet(McpExePath))
   else if (a = '--mcp-clients') or (a = '--mcp-install') or (a = '--mcp-uninstall') then
     Result := CmdMcpClients
+  else if (a = '--browser-status') or (a = '--browser-install') or (a = '--browser-uninstall') then
+    Result := CmdBrowser
   else if a = '--explorer-menu' then
   begin
     // IT triển khai hàng loạt: bật / tắt menu chuột phải Explorer (skill tkit-link mục 7c)

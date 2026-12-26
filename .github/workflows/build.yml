@@ -389,6 +389,8 @@ jobs:
           mkdir -p out/mcp
           TCC_DATA=$PWD/out/mcp ./bin/tCamKit-cli --add 'Cong truoc' --brand hikvision --host 192.168.1.64 --user admin --pass 'matkhau-bimat'
           TCC_DATA=$PWD/out/mcp python3 tests/test_mcp.py ./bin/tCamKit-cli
+          # extension trình duyệt tKit tinsoftware (skill tkit-link mục 7d): khung tin, tcc.open, không lộ mật khẩu, --browser-install vào HOME tạm
+          python3 tests/test_nativehost.py ./bin/tCamKit-cli $PWD/out/nh
           # lỗi ffmpeg không khớp mẫu nào ("Invalid data…" khi cổng RTSP trỏ nhầm cổng web) vẫn phải che mật khẩu
           python3 -c "import socket,threading
           s=socket.socket(); s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1); s.bind(('127.0.0.1',8657)); s.listen(5)

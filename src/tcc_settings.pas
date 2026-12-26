@@ -60,7 +60,7 @@ uses
   {$IFDEF WINDOWS}Windows, Registry,{$ENDIF}
   IniFiles, Math, StrUtils, Process, Forms, Controls, Graphics, StdCtrls, ExtCtrls, Dialogs, LCLIntf,
   tkit_link, tcc_brand, tcc_ui, tcc_sys, tcc_i18n, tcc_tools, tcc_media, tcc_update, tcc_license, tcc_proform,
-  tcc_kitlink, tcc_stream, tcc_xmenu, tcc_mcp, tcc_mcpclients;
+  tcc_kitlink, tcc_stream, tcc_xmenu, tcc_mcp, tcc_mcpclients, tkit_browser, tcc_nativehost;
 
 { ───────── settings.ini ───────── }
 
@@ -488,6 +488,7 @@ type
     LblLink: array of TLabel;
     LnkMove, LnkAbout: array of TTccButton;   // Di chuyển… – chỉ hiện khi app đó đã có trên máy (skill tkit-link mục 6c)
     LblInstDir: TLabel;
+    LblBrowser: TLabel;   // Ứng dụng liên kết › Trình duyệt (extension tKit tinsoftware – tkit_browser)
     LblMcp: array of TLabel;
     MemoMcp: TMemo;
     FLoading: Boolean;
@@ -521,6 +522,9 @@ type
     procedure RefreshTools;
     procedure RefreshLinks;
     procedure RefreshMcp;
+    procedure RefreshBrowser;
+    procedure BrowserConnectClick(Sender: TObject);
+    procedure BrowserRemoveClick(Sender: TObject);
     procedure McpAllClick(Sender: TObject);
     procedure McpOneClick(Sender: TObject);
     procedure RefreshClean;
@@ -675,6 +679,20 @@ begin
     Inc(FY, S(48));
   end;
   RefreshLinks;
+  { extension trình duyệt tKit tinsoftware (Native Messaging – tkit_browser, giống hệt mọi app tKit – skill tkit-link mục 7d) }
+  Sec(_('Trình duyệt – extension tKit tinsoftware'));
+  Note(_('Kết nối để extension tKit tinsoftware (Chrome, Edge, Brave, Cốc Cốc, Firefox) gọi được tCamKit trên máy này.') + ' ' +
+    _('Chuột phải lên IP camera / đầu ghi hoặc trang web của camera › Mở camera trong tCamKit; nút trong extension mở Xem trực tiếp, Tìm camera, Ghi hình, Sức khoẻ.') + ' ' +
+    _('Không mở cổng mạng; extension không bao giờ nhận mật khẩu camera.'), ClrText);
+  LblBrowser := Note(' ', ClrMuted);
+  LblBrowser.Height := S(40);   // nhiều trình duyệt → 2 dòng
+  Inc(FY, S(10));
+  b := Btn(_('Kết nối trình duyệt'), 'link', bkPrimary, S(24), @BrowserConnectClick);
+  b.Upper := True;
+  b.FitWidth;   // chữ HOA rộng hơn
+  Btn(_('Gỡ kết nối'), 'trash-2', bkLight, b.Left + b.Width + S(10), @BrowserRemoveClick);
+  Inc(FY, S(48));
+  RefreshBrowser;
   EndPage;
 
   // ── Bản quyền & cập nhật
@@ -1001,6 +1019,42 @@ begin
       LineEnding + LineEnding + _('Thử hỏi: "Camera nào của tôi đang offline?"'), mtInformation, [mbOK], 0)
   else
     MessageDlg(AppName, Lines, mtWarning, [mbOK], 0);
+end;
+
+procedure TSettingsForm.RefreshBrowser;
+begin
+  if LblBrowser <> nil then
+    LblBrowser.Caption := KitBrowserSummary('tcc');   {noi18n}
+end;
+
+procedure TSettingsForm.BrowserConnectClick(Sender: TObject);
+var
+  msg: string;
+  n: Integer;
+begin
+  n := KitBrowserInstallAll('tcc', TccCliExe, msg);   {noi18n}
+  RefreshBrowser;
+  if n > 0 then
+    MessageDlg(AppName, Format(_('Đã kết nối %d trình duyệt. Cài extension tKit tinsoftware rồi bấm Làm mới trong extension.'), [n]) +
+      LineEnding + LineEnding + Trim(msg), mtInformation, [mbOK], 0)
+  else
+    MessageDlg(AppName, Trim(msg), mtWarning, [mbOK], 0);
+end;
+
+procedure TSettingsForm.BrowserRemoveClick(Sender: TObject);
+var
+  b: TKitBrowser;
+  m, all: string;
+begin
+  all := '';
+  for b := Low(TKitBrowser) to High(TKitBrowser) do
+    if KitBrowserState('tcc', b).Registered then   {noi18n}
+    begin
+      KitBrowserUninstall('tcc', b, m);   {noi18n}
+      all := all + m + LineEnding;
+    end;
+  RefreshBrowser;
+  MessageDlg(AppName, IfThen(all <> '', Trim(all), _('Chưa kết nối trình duyệt nào.')), mtInformation, [mbOK], 0);
 end;
 
 procedure TSettingsForm.McpAllClick(Sender: TObject);

@@ -222,6 +222,8 @@ type
     procedure TileMenu(I: Integer; X, Y: Integer);
     { thêm camera đã chuẩn bị sẵn (từ tScan / tTool) – mở hộp thoại để người dùng kiểm tra rồi lưu }
     procedure AddPrepared(const C: TCamera);
+    { extension trình duyệt (--camera <IP>): xem thiết bị có địa chỉ H (chính / dự phòng) – False nếu chưa có trong danh sách }
+    function FocusHost(const H: string): Boolean;
     { kiểm thử (TCC_DLG=cam): Sửa camera đầu tiên, chưa có thì Thêm camera }
     procedure TestEditFirst;
     { kiểm thử / ảnh chụp (TCC_DLG=events): mở hộp thoại Sự kiện }
@@ -234,7 +236,7 @@ type
 implementation
 
 uses
-  StrUtils, DateUtils, Clipbrd, CheckLst, tcc_onvif, tcc_ptz, tcc_overview, tcc_brand, tcc_i18n, tcc_sys, tcc_tools, tcc_camdlg, tcc_recent, tcc_media, tcc_evdlg, tcc_healthdlg, tcc_mapdlg, tcc_timeline, fpjson, jsonparser;
+  StrUtils, DateUtils, Clipbrd, CheckLst, tcc_onvif, tcc_ptz, tcc_overview, tcc_brand, tcc_i18n, tcc_sys, tcc_tools, tcc_camdlg, tcc_recent, tcc_media, tcc_evdlg, tcc_healthdlg, tcc_mapdlg, tcc_timeline, tcc_nativehost, fpjson, jsonparser;
 
 procedure LoadViews(out Last: TSavedView; out List: TSavedViews; out HasLast: Boolean); forward;
 procedure SaveViews(const Last: TSavedView; const List: TSavedViews); forward;
@@ -2330,6 +2332,20 @@ begin
     FillTree;
     Rebuild;
   end;
+end;
+
+function TLiveView.FocusHost(const H: string): Boolean;
+var
+  ci: Integer;
+begin
+  ci := CamIndexByHost(FCams, H);
+  Result := ci >= 0;
+  if not Result then
+    Exit;
+  FViewSiteOn := False;
+  FViewCam := ci;
+  FillTree;   // chọn thiết bị trên cây
+  ShowDevice(ci);
 end;
 
 procedure TLiveView.TestEditFirst;
