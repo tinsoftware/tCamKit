@@ -1,6 +1,8 @@
 { tCamKit – bảng điều khiển PTZ (ONVIF): 8 hướng + dừng, zoom +/−, tốc độ, preset (đi tới / lưu vị trí hiện tại).
   Giữ nút = quay liên tục, thả = dừng; phím mũi tên / + / − khi bảng đang chọn. Lệnh ONVIF chạy tuần tự trong một luồng nền
-  (TPtzWorker) – lệnh Dừng không bao giờ tới trước lệnh Quay; giao diện đọc kết quả theo đồng hồ. Cửa sổ không chặn (xem lưới bên cạnh). }
+  (TPtzWorker) – lệnh Dừng không bao giờ tới trước lệnh Quay; giao diện đọc kết quả theo đồng hồ. Cửa sổ không chặn (xem lưới bên cạnh).
+  Tay cầm / cần điều khiển USB (tcc_joy, hỏi mỗi 100 ms khi bảng đang chọn): cần trái = xoay / nghiêng theo độ đẩy (nhân tốc độ đã chọn),
+  cần phải dọc = zoom, nút 1–4 = vị trí đặt trước 1–4, nút 5 / 6 giữ = zoom − / +; chỉ gửi lệnh khi vận tốc (bước 0,1) đổi, về giữa = Dừng. }
 unit tcc_ptz;
 
 {$mode objfpc}{$H+}
@@ -17,7 +19,7 @@ procedure ShowPtz(AOwner: TComponent; const C: TCamera; Ch: Integer; const Title
 implementation
 
 uses
-  tcc_brand, tcc_i18n;
+  tcc_brand, tcc_i18n, tcc_joy;
 
 type
   TPtzCmd = record
@@ -59,6 +61,16 @@ type
     FSeq: Integer;
     FPresets: TPtzPresets;
     FMoving: Boolean;
+    // tay cầm
+    FJoyTimer: TTimer;
+    FJoy: Boolean;          // đang mở tay cầm
+    FJoyRetry: Integer;     // đếm nhịp tới lần dò lại
+    FJoyMoving: Boolean;    // lệnh quay đang chạy là của tay cầm
+    FJoyKey: string;        // vận tốc đã lượng tử gửi lần cuối
+    FJoyBtns: Cardinal;
+    LJoy: TLabel;
+    procedure JoyTick(Sender: TObject);
+    procedure JoySet(Present: Boolean);
     procedure DirDown(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
     procedure DirUp(Sender: TObject; Button: TMouseButton; Shift: TShiftState; X, Y: Integer);
     procedure GoClick(Sender: TObject);
@@ -324,10 +336,107 @@ begin
   LStatus.Font.Color := ClrMuted;
   LStatus.SetBounds(S(16), y0 + S(44), S(290), S(36));
   LStatus.Caption := _('Đang kết nối PTZ (ONVIF)…');
+  LJoy := TLabel.Create(Self);
+  LJoy.Parent := Self;
+  LJoy.ShowAccelChar := False;
+  LJoy.Font.Color := ClrOk;
+  LJoy.SetBounds(S(16), y0 + S(82), S(290), S(20));
+  LJoy.Caption := '';
+  ClientHeight := y0 + S(108);   // dòng trạng thái + tay cầm nằm trong cửa sổ
   FWorker := TPtzWorker.Create(C, Ch);
   FTimer := TTimer.Create(Self);
   FTimer.Interval := 200;
   FTimer.OnTimer := @Tick;
+  JoySet(JoyOpen);
+  FJoyTimer := TTimer.Create(Self);
+  FJoyTimer.Interval := 100;
+  FJoyTimer.OnTimer := @JoyTick;
+end;
+
+procedure TPtzForm.JoySet(Present: Boolean);
+begin
+  FJoy := Present;
+  if Present then
+    LJoy.Caption := _('Tay cầm: đã nhận')
+  else
+    LJoy.Caption := '';
+end;
+
+{ hỏi tay cầm (100 ms) – chỉ điều khiển khi bảng đang chọn (mất tiêu điểm → FormDeact dừng như chuột / phím) }
+procedure TPtzForm.JoyTick(Sender: TObject);
+var
+  x, y, z, sp: Double;
+  btn, pressed: Cardinal;
+  qx, qy, qz, i: Integer;
+  k: string;
+begin
+  if not FJoy then
+  begin
+    // dò lại mỗi 3 giây (cắm tay cầm khi bảng đang mở)
+    Inc(FJoyRetry);
+    if FJoyRetry >= 30 then
+    begin
+      FJoyRetry := 0;
+      JoySet(JoyOpen);
+    end;
+    Exit;
+  end;
+  if not JoyRead(x, y, z, btn) then
+  begin
+    JoySet(False);   // đã rút – tcc_joy tự đóng
+    if FJoyMoving then
+    begin
+      FJoyMoving := False;
+      FJoyKey := '';
+      StopMove;
+    end;
+    Exit;
+  end;
+  if not Active or (FWorker = nil) then
+  begin
+    FJoyBtns := btn;
+    FJoyKey := '';
+    FJoyMoving := False;
+    Exit;
+  end;
+  // nút 1–4 (vừa bấm) = vị trí đặt trước 1–4 nếu có
+  pressed := btn and not FJoyBtns;
+  FJoyBtns := btn;
+  for i := 0 to 3 do
+    if (pressed and (Cardinal(1) shl i) <> 0) and (i <= High(FPresets)) then
+    begin
+      FWorker.Push(Cmd('G', 0, 0, 0, FPresets[i].Token));
+      if CPreset.Items.Count > i then
+        CPreset.ItemIndex := i;
+    end;
+  // nút 5 / 6 giữ = zoom − / + (thắng trục zoom)
+  if btn and (1 shl 5) <> 0 then
+    z := 1
+  else if btn and (1 shl 4) <> 0 then
+    z := -1;
+  sp := Speed;
+  qx := Round(x * sp * 10);
+  qy := Round(y * sp * 10);
+  qz := Round(z * sp * 10);
+  k := IntToStr(qx) + ',' + IntToStr(qy) + ',' + IntToStr(qz);
+  if k = FJoyKey then
+    Exit;
+  if (qx = 0) and (qy = 0) and (qz = 0) then
+  begin
+    // về giữa: dừng (chỉ khi lệnh đang chạy là của tay cầm – không cắt chuột / phím đang giữ)
+    if FJoyMoving then
+    begin
+      FJoyMoving := False;
+      StopMove;
+    end;
+  end
+  else
+  begin
+    FJoyMoving := True;
+    FMoving := True;
+    FWorker.Push(Cmd('M', qx / 10, qy / 10, qz / 10));
+  end;
+  FJoyKey := k;
 end;
 
 function TPtzForm.Speed: Double;
@@ -361,6 +470,11 @@ end;
 procedure TPtzForm.StopMove;
 begin
   FMoving := False;
+  if FJoyMoving then
+  begin
+    FJoyMoving := False;
+    FJoyKey := '';
+  end;
   FWorker.Push(Cmd('S'));
 end;
 
@@ -449,6 +563,10 @@ end;
 procedure TPtzForm.CloseH(Sender: TObject; var CloseAction: TCloseAction);
 begin
   FTimer.Enabled := False;
+  FJoyTimer.Enabled := False;
+  if FJoy then
+    JoyClose;
+  FJoy := False;
   FWorker.Quit;
   FWorker.WaitFor;
   FreeAndNil(FWorker);
