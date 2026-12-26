@@ -340,6 +340,88 @@ jobs:
           ! grep -q -e 'ABCdefGhiJKL' -e 'mat-khau-web-1' out/data/gateway.json
           grep -q '"telegramToken" : "tc2:' out/data/gateway.json
           ./bin/tCamKit-cli --gateway status | grep -q 'Telegram: đã cài đặt'
+          # 1.0: Gateway → MQTT / Home Assistant (broker giả tests/mqtt_fake.py) + xem HLS ít dữ liệu trên web điện thoại
+          ffmpeg -hide_banner -loglevel error -y -f lavfi -i "smptebars=s=640x360:r=10:d=3" -f lavfi -i "testsrc2=s=640x360:r=10:d=40" \
+            -filter_complex "[0][1]concat=n=2:v=1[v]" -map "[v]" -c:v libx264 -preset ultrafast -g 10 -f mpegts out/fake43.ts
+          (timeout 150 python3 tests/stream_fake.py 8305 out/fake43.ts 43 140 &)
+          (timeout 150 python3 tests/mqtt_fake.py 18830 out/mq.jsonl 140 mquser:mqpass-bi-mat &) ; sleep 1
+          (
+          export TCC_DATA=$PWD/out/gwmq
+          ./bin/tCamKit-cli --add 'GW mqtt' --url http://127.0.0.1:8305/live.ts >/dev/null
+          ./bin/tCamKit-cli --gateway channel 'GW mqtt' --record off --motion on --sensitivity 0.3 >/dev/null
+          ./bin/tCamKit-cli --gateway set --port 8792 --bind 127.0.0.1 >/dev/null
+          TCC_WEB_PASS='mat-khau-web-1' ./bin/tCamKit-cli --gateway web-pass >/dev/null
+          set +e; ./bin/tCamKit-cli --gateway mqtt --port 18830 </dev/null; rc=$?; set -e; test "$rc" = 2
+          TCC_MQTT_PASS='sai-mat-khau' ./bin/tCamKit-cli --gateway mqtt --host 127.0.0.1 --port 18830 --user mquser >/dev/null
+          set +e; ./bin/tCamKit-cli --gateway mqtt-test > out/mqt.txt 2>&1; rc=$?; set -e; cat out/mqt.txt; test "$rc" = 1
+          grep -q 'sai tài khoản hoặc mật khẩu broker' out/mqt.txt
+          TCC_MQTT_PASS='mqpass-bi-mat' ./bin/tCamKit-cli --gateway mqtt --host 127.0.0.1 --port 18830 --user mquser > out/mqs.txt
+          grep -q 'MQTT: 127.0.0.1:18830, chủ đề tcamkit, tài khoản mquser' out/mqs.txt
+          ./bin/tCamKit-cli --gateway mqtt-test
+          ./bin/tCamKit-cli --gateway status >> out/mqs.txt
+          grep -q '"mqttPass" : "tc2:' out/gwmq/gateway.json
+          if grep -q -e 'mqpass-bi-mat' -e 'sai-mat-khau' out/gwmq/gateway.json out/mqs.txt out/mqt.txt; then exit 1; fi
+          ./bin/tCamKit-cli --gateway run > out/gwmq.log 2>&1 & GP=$!
+          sleep 3
+          A='admin:mat-khau-web-1'; B=http://127.0.0.1:8792
+          test "$(curl -s -o /dev/null -w '%{http_code}' $B/hls/0/index.m3u8)" = 401
+          for k in 1 2 3 4; do
+            code=$(curl -s -u $A -o out/idx.m3u8 -w '%{http_code}' $B/hls/0/index.m3u8); [ "$code" = 200 ] && break; sleep 2
+          done
+          test "$code" = 200; cat out/idx.m3u8
+          test "$(curl -s -u $A -o /dev/null -w '%{content_type}' $B/hls/0/index.m3u8)" = application/vnd.apple.mpegurl
+          seg=$(grep -m1 '^seg_[0-9]*\.ts$' out/idx.m3u8)
+          test "$(curl -s -u $A -o out/seg.ts -w '%{http_code} %{content_type}' $B/hls/0/$seg)" = '200 video/mp2t'
+          ffprobe -v error -show_entries stream=codec_name -of csv=p=0 out/seg.ts | grep -q h264
+          for u in '/hls/0/..%2F..%2Fcameras.json' '/hls/0/../../cameras.json' '/hls/0/seg_0000a.ts' '/hls/0/x.ts' '/hls/9/index.m3u8' '/hls/0/'; do
+            test "$(curl -s -u $A -o /dev/null -w '%{http_code}' --path-as-is "$B$u")" = 404
+          done
+          curl -s -u $A $B/ch/0 | grep -q '/hls/0/index.m3u8'
+          ls out/gwmq/hls/0/index.m3u8
+          # 60 giây không ai xem → dừng ffmpeg HLS, xoá thư mục; chuyển động yên 30 giây → motion OFF
+          sleep 75
+          kill -TERM $GP; wait $GP || true
+          cat out/gwmq.log
+          grep -q 'MQTT: đã kết nối 127.0.0.1:18830' out/gwmq.log
+          grep -q 'Bắt đầu xem HLS: GW mqtt' out/gwmq.log
+          grep -q 'Dừng xem HLS: GW mqtt' out/gwmq.log
+          test ! -e out/gwmq/hls/0
+          if pgrep -f 'hls_segment_filename'; then exit 1; fi
+          if grep -q -e 'mqpass-bi-mat' out/gwmq.log out/mq.jsonl; then exit 1; fi
+          ./bin/tCamKit-cli --gateway mqtt off | grep -q 'Đã tắt MQTT'
+          ./bin/tCamKit-cli --gateway status | grep -q 'MQTT: tắt'
+          )
+          python3 - <<'PY'
+          import json
+          ev = [json.loads(l) for l in open('out/mq.jsonl', encoding='utf-8')]
+          con = [e for e in ev if e['type'] == 'connect']
+          assert con and not con[0]['auth_ok'], con            # mật khẩu sai → CONNACK 4
+          gw = [e for e in con if e['auth_ok'] and e['will_topic']]
+          assert gw and gw[0]['will_topic'] == 'tcamkit/status' and gw[0]['will_msg'] == 'offline' and gw[0]['will_retain'], con
+          cid = gw[0]['client']
+          assert cid.startswith('tcamkit-') and gw[0]['keepalive'] == 60 and gw[0]['clean'], gw
+          pub = [e for e in ev if e['type'] == 'publish' and e['client'] == cid]
+          tp = [e['topic'] for e in pub]
+          assert pub[0]['topic'] == 'tcamkit/status' and pub[0]['payload'] == 'online' and pub[0]['retain'], pub[0]
+          bs = [e for e in pub if e['topic'].startswith('homeassistant/binary_sensor/tcamkit_')]
+          im = [e for e in pub if e['topic'].startswith('homeassistant/image/tcamkit_')]
+          assert bs and im and bs[0]['retain'] and im[0]['retain'], tp
+          b, i = json.loads(bs[0]['payload']), json.loads(im[0]['payload'])
+          slug = bs[0]['topic'].split('/')[2][len('tcamkit_'):]
+          assert b['device_class'] == 'motion' and b['state_topic'] == f'tcamkit/{slug}/motion' and b['name'] == 'GW mqtt', b
+          assert b['device']['name'] == 'tCamKit Gateway' and b['device']['identifiers'], b
+          assert i['image_topic'] == f'tcamkit/{slug}/snapshot' and i['content_type'] == 'image/jpeg', i
+          mo = [e['payload'] for e in pub if e['topic'] == f'tcamkit/{slug}/motion']
+          assert 'ON' in mo and 'OFF' in mo[mo.index('ON'):], mo
+          evs = [json.loads(e['payload']) for e in pub if e['topic'] == f'tcamkit/{slug}/event']
+          assert evs and evs[0]['kind'] == 'motion' and evs[0]['channel'] == 'GW mqtt' and evs[0]['time'], evs
+          sn = [e for e in pub if e['topic'] == f'tcamkit/{slug}/snapshot']
+          assert sn and sn[0]['jpeg'] and sn[0]['retain'] and sn[0]['len'] > 1000, sn
+          assert pub[-1]['topic'] == 'tcamkit/status' and pub[-1]['payload'] == 'offline', pub[-1]
+          assert any(e['type'] == 'disconnect' and e['client'] == cid for e in ev)
+          assert any(e['topic'] == 'tcamkit/test' for e in ev if e['type'] == 'publish')
+          print('MQTT ok:', len(pub), 'gói,', len(mo), 'trạng thái chuyển động')
+          PY
           export HOME=$HOME_SAVE
           # tKit Link
           TKIT_APPS_INI=$PWD/out/apps.ini ./bin/tCamKit-cli --capabilities | grep -q '"key" : "tcc"'

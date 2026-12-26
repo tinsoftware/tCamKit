@@ -16,7 +16,7 @@ implementation
 uses
   {$IFDEF UNIX}BaseUnix,{$ENDIF}{$IFDEF WINDOWS}Windows,{$ENDIF}   // trước tcc_modes: BaseUnix cũng có kiểu TMode
   Classes, SysUtils, fpjson, Math, StrUtils, DateUtils, tcc_brand, tcc_sys, tcc_i18n, tcc_modes, tcc_cams, tcc_onvif, tcc_stream,
-  tcc_tools, tkit_link, tcc_kitlink, tcc_crypto, tcc_timeline, tcc_gateway, tcc_xmenu, tcc_mcp, tcc_mcpclients, tcc_events, tcc_health, tcc_lock, tcc_forensic;
+  tcc_tools, tkit_link, tcc_kitlink, tcc_crypto, tcc_timeline, tcc_gateway, tcc_mqtt, tcc_xmenu, tcc_mcp, tcc_mcpclients, tcc_events, tcc_health, tcc_lock, tcc_forensic;
 
 const
   CMDS: array[0..17] of string = ('--version', '--help', '-h', '--detect', '--capabilities', '--find-app', '--brands',
@@ -117,6 +117,7 @@ begin
   WriteLn('  tCamKit-cli --timeline <camera | thư mục> [--date 2026-01-31] [--json]  ·  --clip <camera> --from "…" --to "…" <đoạn.mp4> [--dir <thư mục ghi>]');   {noi18n}
   WriteLn('  tCamKit-cli --gateway status | run | channel <camera> [--ch N] --record always|schedule|motion|off [--hours "1-5 08:00-18:00"] [--motion on] [--sensitivity 0.02] [--source camera|scene] [--remove]');   {noi18n}
   WriteLn('  tCamKit-cli --gateway set [--keep-days 30] [--max-use 90] [--port 8787] [--bind 0.0.0.0] [--dir …] [--pre 10] | web-pass | telegram --chat <id> | telegram-test | cleanup | install');   {noi18n}
+  WriteLn('  tCamKit-cli --gateway mqtt --host <broker> [--port 1883] [--user U] [--topic tcamkit] [--no-discovery] | mqtt off | mqtt-test');   {noi18n}
   WriteLn('  tCamKit-cli --storage [--res 0..6] [--codec h264|h264+|h265|h265+] [--fps 25] [--cams 4] [--hours 24] [--days 30] [--motion 100] [--hdd TB]');   {noi18n}
   WriteLn('  tCamKit-cli --detect <file…>  ·  --capabilities  ·  --find-app <khoá>  ·  --version');   {noi18n}
   WriteLn('  tCamKit-cli --explorer-menu on|off   (Windows: menu chuột phải t C a m K i t ▸)');   {noi18n}
@@ -829,6 +830,12 @@ begin
     WriteLn(_('Telegram: đã cài đặt'))
   else
     WriteLn(_('Telegram: chưa cài đặt'));
+  // không bao giờ in mật khẩu broker
+  if G.MqttHost <> '' then
+    WriteLn(Format(_('MQTT: %s:%d, chủ đề %s, tài khoản %s, Home Assistant tự nhận: %s'), [G.MqttHost, G.MqttPort, G.MqttTopic,
+      IfThen(G.MqttUser <> '', G.MqttUser, '-'), IfThen(G.MqttDiscovery, _('bật'), _('tắt'))]))
+  else
+    WriteLn(_('MQTT: tắt'));
   for i := 0 to High(G.Channels) do
   begin
     k := CamIndexOf(cams, G.Channels[i].CamId);
@@ -990,6 +997,64 @@ begin
     SaveGwConfig(g);
     WriteLn(_('Đã lưu cài đặt Telegram (token mã hóa).'));
     Exit(0);
+  end;
+  if sub = 'mqtt' then
+  begin
+    if LowerCase(Pos1(2)) = 'off' then
+    begin
+      g.MqttHost := '';
+      g.MqttUser := '';
+      g.MqttPass := '';
+      SaveGwConfig(g);
+      WriteLn(_('Đã tắt MQTT.'));
+      Exit(0);
+    end;
+    g.MqttHost := Trim(Opt('--host', g.MqttHost));
+    if g.MqttHost = '' then
+    begin
+      WriteLn(StdErr, _('Thiếu --host (địa chỉ broker MQTT, VD 192.168.1.10).'));
+      Exit(2);
+    end;
+    g.MqttPort := EnsureRange(StrToIntDef(Opt('--port', IntToStr(g.MqttPort)), g.MqttPort), 1, 65535);
+    v := Opt('--topic', g.MqttTopic);
+    while (Length(v) > 1) and (v[Length(v)] = '/') do
+      Delete(v, Length(v), 1);
+    if not MqttTopicOk(v) then
+    begin
+      WriteLn(StdErr, _('Sai --topic (không trống, không có ký tự + #).'));
+      Exit(2);
+    end;
+    g.MqttTopic := v;
+    g.MqttDiscovery := not Flag('--no-discovery');
+    v := Opt('--user', #0);
+    if v <> #0 then
+    begin
+      if v <> g.MqttUser then
+        g.MqttPass := '';
+      g.MqttUser := v;
+    end;
+    // mật khẩu broker: biến môi trường TCC_MQTT_PASS hoặc gõ (không nhận qua tham số – lộ trong danh sách tiến trình); trống = giữ nguyên
+    if g.MqttUser <> '' then
+    begin
+      v := SecretIn('TCC_MQTT_PASS', _('Mật khẩu broker MQTT (Enter = giữ nguyên / không có): '));
+      if v <> '' then
+        g.MqttPass := Protect(v);
+    end
+    else
+      g.MqttPass := '';
+    SaveGwConfig(g);
+    WriteLn(_('Đã lưu cài đặt MQTT (mật khẩu mã hóa).'));
+    Exit(GwStatus(g));
+  end;
+  if sub = 'mqtt-test' then
+  begin
+    if MqttTest(g, err) then
+    begin
+      WriteLn(Format(_('Đã gửi tin thử tới %s/test.'), [g.MqttTopic]));
+      Exit(0);
+    end;
+    WriteLn(StdErr, err);
+    Exit(1);
   end;
   if sub = 'telegram-test' then
   begin
