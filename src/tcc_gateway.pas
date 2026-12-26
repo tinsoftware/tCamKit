@@ -6,7 +6,11 @@
   - Xoá bản ghi cũ: quá N ngày hoặc ổ dùng quá X% thì xoá đoạn cũ nhất trước.
   - Web cho điện thoại: trạng thái, ảnh mới nhất, xem trực tiếp (MJPEG – mọi trình duyệt), xem lại / tải đoạn ghi (hỗ trợ Range để tua),
     sự kiện. Bắt buộc mật khẩu (Basic Auth, lưu PBKDF2) – xem từ xa nên đi qua VPN (Tailscale / WireGuard), không mở cổng ra Internet.
-  Cấu hình: DataDir/gateway.json (không chứa bí mật dạng chữ thường: token Telegram mã hóa bằng Protect, mật khẩu web chỉ lưu băm). }
+  - 1.0: MQTT 3.1.1 (tcc_mqtt) → Home Assistant / Node-RED: <chủ đề>/<kênh>/event · motion ON/OFF · snapshot (JPEG, giữ lại), cấu hình
+    tự nhận homeassistant/binary_sensor|image/…/config, <chủ đề>/status online/offline (Last Will) – gửi từ luồng cảnh báo, vòng chính không chờ.
+  - 1.0: xem HLS ít dữ liệu cho điện thoại: /hls/<kênh>/index.m3u8 – ffmpeg chép luồng phụ (không nén lại) vào DataDir/hls/<kênh>, bật khi
+    có người xem, tắt sau 60 giây không ai hỏi (vòng chính bật / tắt – ffmpeg gắn với tiến trình Gateway).
+  Cấu hình: DataDir/gateway.json (không chứa bí mật dạng chữ thường: token Telegram, mật khẩu MQTT mã hóa bằng Protect, mật khẩu web chỉ lưu băm). }
 unit tcc_gateway;
 
 {$mode objfpc}{$H+}
@@ -16,7 +20,7 @@ interface
 uses
   Classes, SysUtils, Math, DateUtils, StrUtils, SyncObjs, Process, fpjson, jsonparser,
   fphttpserver, httpdefs, base64,
-  tcc_cams, tcc_stream, tcc_timeline;
+  tcc_cams, tcc_stream, tcc_timeline, tcc_mqtt;
 
 type
   TGwRecMode = (grOff, grAlways, grSchedule, grMotion);
@@ -43,6 +47,11 @@ type
     TgChat, TgToken: string;    // TgToken đã mã hóa (Protect)
     Cooldown: Integer;          // giây giữa 2 cảnh báo cùng kênh
     PreSec: Integer;            // ghi trước sự kiện (giây, chế độ motion) – 0 = tắt; bật thì luôn kéo luồng chính vào bộ đệm .pre
+    MqttHost: string;           // trống = tắt MQTT
+    MqttPort: Integer;
+    MqttUser, MqttPass: string; // MqttPass đã mã hóa (Protect)
+    MqttTopic: string;          // tiền tố chủ đề (mặc định "tcamkit")
+    MqttDiscovery: Boolean;     // gửi cấu hình tự nhận của Home Assistant (homeassistant/…/config)
   end;
 
 function GwConfigFile: string;
@@ -63,6 +72,10 @@ function ChanRecDir(const Root: string; const C: TCamera; Ch: Integer): string;
 function TelegramSend(const Token, Chat, Text, PhotoFile: string; out Err: string): Boolean;
 { chạy Gateway tới khi Stop (Ctrl+C / dịch vụ dừng); Log ghi ra stdout }
 procedure RunGateway(var StopFlag: Boolean);
+{ MQTT: kết nối broker theo cấu hình và gửi một tin thử tới <chủ đề>/test (không giữ lại) }
+function MqttTest(const G: TGwConfig; out Err: string): Boolean;
+{ khoá kênh trong chủ đề MQTT: "<mã thiết bị>_<kênh>" – không đổi khi đổi tên camera }
+function GwChanSlug(const CamId: string; Ch: Integer): string;
 { nội dung tệp dịch vụ systemd (Linux) cho đường dẫn tCamKit-cli }
 function SystemdUnit(const CliPath, DataDirPath: string): string;
 
@@ -115,6 +128,9 @@ begin
   Result.Bind := '0.0.0.0';
   Result.WebUser := 'admin';
   Result.Cooldown := 120;
+  Result.MqttPort := 1883;
+  Result.MqttTopic := 'tcamkit';   {noi18n}
+  Result.MqttDiscovery := True;
 end;
 
 function LoadGwConfig: TGwConfig;
@@ -155,6 +171,14 @@ begin
     Result.TgToken := o.Get('telegramToken', '');
     Result.Cooldown := o.Get('alertCooldown', Result.Cooldown);
     Result.PreSec := EnsureRange(o.Get('preSeconds', 0), 0, 120);
+    Result.MqttHost := o.Get('mqttHost', '');
+    Result.MqttPort := EnsureRange(o.Get('mqttPort', Result.MqttPort), 1, 65535);
+    Result.MqttUser := o.Get('mqttUser', '');
+    Result.MqttPass := o.Get('mqttPass', '');
+    Result.MqttTopic := o.Get('mqttTopic', Result.MqttTopic);
+    if not MqttTopicOk(Result.MqttTopic) then
+      Result.MqttTopic := 'tcamkit';   {noi18n}
+    Result.MqttDiscovery := o.Get('mqttDiscovery', True);
     if o.Find('channels', a) then
       for i := 0 to a.Count - 1 do
         if a.Items[i] is TJSONObject then
@@ -201,6 +225,12 @@ begin
     o.Add('telegramToken', G.TgToken);
     o.Add('alertCooldown', G.Cooldown);
     o.Add('preSeconds', G.PreSec);
+    o.Add('mqttHost', G.MqttHost);
+    o.Add('mqttPort', G.MqttPort);
+    o.Add('mqttUser', G.MqttUser);
+    o.Add('mqttPass', G.MqttPass);
+    o.Add('mqttTopic', G.MqttTopic);
+    o.Add('mqttDiscovery', G.MqttDiscovery);
     a := TJSONArray.Create;
     for i := 0 to High(G.Channels) do
     begin
@@ -600,11 +630,25 @@ type
     WatchErr: string;       // lỗi theo dõi chuyển động đã ghi nhật ký (không lặp)
     Pre: TCamRecorder;      // ghi trước sự kiện: luôn ghi đoạn 10 giây vào <Dir>/.pre, giữ PreSec giây gần nhất
     PreUntil: TDateTime;    // đoạn bắt đầu trước mốc này thuộc bản ghi (đang ghi + đoạn cuối còn đang ghi dở khi hết ghi)
+    Idx: Integer;           // số thứ tự kênh trên web (/ch/<Idx>, /hls/<Idx>/…)
+    Slug: string;           // khoá kênh trong chủ đề MQTT
+    MqttOn: Boolean;        // đã gửi motion = ON, chờ 30 giây yên để gửi OFF
+    MqttLast: TDateTime;    // lần chuyển động gần nhất (MQTT)
+    // xem HLS (ít dữ liệu cho điện thoại): ffmpeg chép luồng phụ → <DataDir>/hls/<Idx>; vòng chính bật / tắt, yêu cầu web chỉ đặt cờ
+    Hls: TProcess;
+    HlsWant: Boolean;       // có người xem (dưới FLock)
+    HlsUsed: QWord;         // lần yêu cầu gần nhất (dưới FLock)
+    HlsNext: QWord;         // thử chạy lại sau lỗi
+    HlsUrl: Integer;        // đường đang dùng (LAN / VPN …) – lỗi thì đường kế
+    HlsOut: string;         // đầu ra ffmpeg gần nhất (để báo lỗi – qua ScrubSecrets)
     destructor Destroy; override;
   end;
 
+  TGwAlertOp = (gaAlert, gaMotionOn, gaMotionOff);
+
   { việc cảnh báo (chụp ảnh, ghi sự kiện, Telegram) chạy nền theo hàng đợi – vòng chính không chờ mạng nên ghi hình bắt đầu ngay }
   TGwAlertJob = record
+    Op: TGwAlertOp;
     Ch: TObject;
     Url, Snap, KindKey, KindName, Title: string;
     At: TDateTime;
@@ -615,6 +659,17 @@ type
     FOwner: TObject;
     FLock: TCriticalSection;
     FJobs: array of TGwAlertJob;
+    // MQTT – kết nối thuộc riêng luồng này
+    FMqtt: TMqttClient;
+    FMqttId, FMqttErr: string;
+    FMqttNext: QWord;
+    FMqttWait: Integer;
+    FMqttFirst: Boolean;
+    function MqttOn: Boolean;
+    function MqttEnsure: Boolean;
+    function MqttPub(const Topic: string; const Payload: RawByteString; Retain: Boolean): Boolean;
+    procedure MqttAnnounce;
+    procedure MqttLogErr(const E: string);
   protected
     procedure Execute; override;
   public
@@ -653,6 +708,7 @@ type
     FServerThread: TThread;
     FStarted: TDateTime;
     FToken: string;
+    FMqttPass: string;         // mật khẩu broker đã giải mã (chỉ trong bộ nhớ)
     FAlerts: TGwAlertThread;
     FAuthOk, FAuthFail: TStringList;   // dấu tiêu đề Authorization đã đúng · địa chỉ = lần sai;tick (dưới FLock)
     FStopping: Boolean;        // đang tắt: luồng MJPEG thoát vòng lặp
@@ -662,13 +718,20 @@ type
     procedure Log(const S: string);
     procedure AddEvent(Ch: TGwChan; const Kind, Snap: string);
     procedure TickChan(C: TGwChan);
+    procedure PushJob(const J: TGwAlertJob);
+    procedure PushMqtt(C: TGwChan; Op: TGwAlertOp);
+    function HlsDir(I: Integer): string;
+    procedure TickHls(C: TGwChan);
+    procedure StartHls(C: TGwChan);
+    procedure StopHls(C: TGwChan);
+    procedure ServeHls(const Rest: string; AResponse: TFPHTTPConnectionResponse);
     procedure HandleRequest(Sender: TObject; var ARequest: TFPHTTPConnectionRequest; var AResponse: TFPHTTPConnectionResponse);
     procedure HandleRequestInner(var ARequest: TFPHTTPConnectionRequest; var AResponse: TFPHTTPConnectionResponse);
     function LiveFrame(I: Integer; WaitMs: Integer): TBytes;
     procedure ServeFile(const Path: string; ARequest: TFPHTTPConnectionRequest; AResponse: TFPHTTPConnectionResponse);
     procedure ServeMjpeg(I: Integer; ARequest: TFPHTTPConnectionRequest);
     function PageHome: string;
-    function PageChannel(I: Integer; const Day: string): string;
+    function PageChannel(I: Integer; const Day: string; AutoHls: Boolean): string;
     function StatusJson: string;
   public
     constructor Create(const Cfg: TGwConfig);
@@ -692,8 +755,44 @@ type
     constructor Create(AServer: TFPHttpServer);
   end;
 
+procedure WipeDir(const D: string);
+var
+  sr: TSearchRec;
+begin
+  if not DirectoryExists(D) then
+    Exit;
+  if FindFirst(IncludeTrailingPathDelimiter(D) + '*', faAnyFile, sr) = 0 then
+  begin
+    repeat
+      if (sr.Name <> '.') and (sr.Name <> '..') and ((sr.Attr and faDirectory) = 0) then
+        SysUtils.DeleteFile(IncludeTrailingPathDelimiter(D) + sr.Name);
+    until FindNext(sr) <> 0;
+    SysUtils.FindClose(sr);
+  end;
+  RemoveDir(D);
+end;
+
+function GwChanSlug(const CamId: string; Ch: Integer): string;
+var
+  i: Integer;
+begin
+  Result := '';
+  for i := 1 to Length(CamId) do
+    if CamId[i] in ['a'..'z', 'A'..'Z', '0'..'9', '_', '-'] then
+      Result := Result + LowerCase(CamId[i]);
+  if Result = '' then
+    Result := 'cam';   {noi18n}
+  Result := Result + '_' + IntToStr(Ch);
+end;
+
 destructor TGwChan.Destroy;
 begin
+  if Hls <> nil then
+  begin
+    if Hls.Running then
+      Hls.Terminate(0);
+    Hls.Free;
+  end;
   if Pre <> nil then
     Pre.Free;
   if Rec <> nil then
@@ -712,6 +811,10 @@ constructor TGwAlertThread.Create(AOwner: TObject);
 begin
   FOwner := AOwner;
   FLock := TCriticalSection.Create;
+  FMqtt := TMqttClient.Create;
+  FMqttId := 'tcamkit-' + LowerCase(BinToHexStr(RandomBytes(6)));   {noi18n}
+  FMqttWait := 5;
+  FMqttFirst := True;
   inherited Create(False);
 end;
 
@@ -719,6 +822,7 @@ destructor TGwAlertThread.Destroy;
 begin
   Terminate;
   WaitFor;
+  FMqtt.Free;
   FLock.Free;
   inherited Destroy;
 end;
@@ -737,12 +841,132 @@ begin
   end;
 end;
 
+function TGwAlertThread.MqttOn: Boolean;
+begin
+  Result := TGateway(FOwner).FCfg.MqttHost <> '';
+end;
+
+procedure TGwAlertThread.MqttLogErr(const E: string);
+var
+  g: TGateway;
+begin
+  g := TGateway(FOwner);
+  // mỗi lỗi ghi một lần (broker tắt lâu không làm đầy nhật ký); chữ lỗi không bao giờ chứa mật khẩu – vẫn che cho chắc
+  if (E <> '') and (E <> FMqttErr) then
+    g.Log(StringReplace(ScrubSecrets(E), IfThen(g.FMqttPass <> '', g.FMqttPass, #1), '***', [rfReplaceAll]));
+  FMqttErr := E;
+end;
+
+function TGwAlertThread.MqttEnsure: Boolean;
+var
+  g: TGateway;
+  t: string;
+begin
+  Result := False;
+  if not MqttOn then
+    Exit;
+  if FMqtt.Connected then
+    Exit(True);
+  if GetTickCount64 < FMqttNext then
+    Exit;
+  g := TGateway(FOwner);
+  t := g.FCfg.MqttTopic;
+  // Last Will: broker tự đặt <chủ đề>/status = offline (giữ lại) khi Gateway mất kết nối đột ngột
+  if FMqtt.Connect(g.FCfg.MqttHost, g.FCfg.MqttPort, FMqttId, g.FCfg.MqttUser, g.FMqttPass, t + '/status', 'offline', True, 60, 4000) then
+  begin
+    if FMqttFirst or (FMqttErr <> '') then
+      g.Log(Format(_('MQTT: đã kết nối %s:%d (chủ đề %s)'), [g.FCfg.MqttHost, g.FCfg.MqttPort, t]));
+    FMqttFirst := False;
+    FMqttErr := '';
+    FMqttWait := 5;
+    MqttAnnounce;
+    Result := FMqtt.Connected;
+  end
+  else
+  begin
+    MqttLogErr(FMqtt.Err);
+    FMqttNext := GetTickCount64 + QWord(FMqttWait) * 1000;
+    FMqttWait := Min(FMqttWait * 2, 300);
+  end;
+end;
+
+{ sau mỗi lần kết nối: online (giữ lại) + cấu hình tự nhận Home Assistant cho mọi kênh + trạng thái chuyển động ban đầu }
+procedure TGwAlertThread.MqttAnnounce;
+var
+  g: TGateway;
+  i: Integer;
+  c: TGwChan;
+  t, dev, avail: string;
+begin
+  g := TGateway(FOwner);
+  t := g.FCfg.MqttTopic;
+  if not FMqtt.Publish(t + '/status', 'online', True) then
+    Exit;
+  avail := '"availability_topic":"' + StringToJSONString(t + '/status') + '","payload_available":"online","payload_not_available":"offline"';   {noi18n}
+  dev := '"device":{"name":"tCamKit Gateway","identifiers":["tcamkit_gw_' + StringToJSONString(GwChanSlug(t, 0)) +   {noi18n}
+    '"],"manufacturer":"tinsoftware","model":"tCam Gateway","sw_version":"' + StringToJSONString(AppVersion) + '"}';   {noi18n}
+  for i := 0 to High(g.FChans) do
+  begin
+    c := g.FChans[i];
+    if g.FCfg.MqttDiscovery then
+    begin
+      FMqtt.Publish('homeassistant/binary_sensor/tcamkit_' + c.Slug + '/config',
+        '{"name":"' + StringToJSONString(c.Title) + '","unique_id":"tcamkit_' + c.Slug + '_motion","device_class":"motion",' +   {noi18n}
+        '"state_topic":"' + StringToJSONString(t + '/' + c.Slug + '/motion') + '","payload_on":"ON","payload_off":"OFF",' +   {noi18n}
+        avail + ',' + dev + '}', True);
+      FMqtt.Publish('homeassistant/image/tcamkit_' + c.Slug + '/config',
+        '{"name":"' + StringToJSONString(c.Title) + '","unique_id":"tcamkit_' + c.Slug + '_snapshot",' +   {noi18n}
+        '"image_topic":"' + StringToJSONString(t + '/' + c.Slug + '/snapshot') + '","content_type":"image/jpeg",' +   {noi18n}
+        avail + ',' + dev + '}', True);
+    end;
+    FMqtt.Publish(t + '/' + c.Slug + '/motion', IfThen(c.MqttOn, 'ON', 'OFF'), True);
+  end;
+end;
+
+function TGwAlertThread.MqttPub(const Topic: string; const Payload: RawByteString; Retain: Boolean): Boolean;
+begin
+  Result := False;
+  if not MqttEnsure then
+    Exit;
+  Result := FMqtt.Publish(Topic, Payload, Retain);
+  if not Result then
+  begin
+    // kết nối cũ đã chết (broker khởi động lại…) → nối lại ngay một lần rồi gửi lại
+    MqttLogErr(FMqtt.Err);
+    FMqttNext := 0;
+    if MqttEnsure then
+      Result := FMqtt.Publish(Topic, Payload, Retain);
+  end;
+end;
+
+function ReadFileBytes(const FN: string): RawByteString;
+var
+  fs: TFileStream;
+begin
+  Result := '';
+  if (FN = '') or not FileExists(FN) then
+    Exit;
+  try
+    fs := TFileStream.Create(FN, fmOpenRead or fmShareDenyNone);
+    try
+      SetLength(Result, fs.Size);
+      if Length(Result) > 0 then
+        fs.ReadBuffer(Result[1], Length(Result));
+    finally
+      fs.Free;
+    end;
+  except
+    Result := '';
+  end;
+end;
+
 procedure TGwAlertThread.Execute;
 var
   j: TGwAlertJob;
   have: Boolean;
   g: TGateway;
-  err, msg: string;
+  err, msg, base: string;
+  c: TGwChan;
 begin
   g := TGateway(FOwner);
   while not Terminated do
@@ -761,24 +985,57 @@ begin
     end;
     if not have then
     begin
+      // giữ kết nối MQTT (PINGREQ khi im lặng quá 30 giây), nối lại khi rớt
+      if MqttOn then
+        try
+          if MqttEnsure and not FMqtt.KeepAlive then
+            MqttLogErr(FMqtt.Err);
+        except
+          on E: Exception do
+            MqttLogErr('MQTT: ' + E.Message);   {noi18n}
+        end;
       Sleep(200);
       Continue;
     end;
+    c := TGwChan(j.Ch);
+    base := g.FCfg.MqttTopic + '/' + c.Slug;
     try
-      if (j.Url = '') or not Snapshot(j.Url, j.Snap, err) then
-        j.Snap := '';
-      g.AddEvent(TGwChan(j.Ch), j.KindKey, j.Snap);
-      g.Log(Format(_('%s: %s'), [j.KindName, j.Title]));
-      if (g.FToken <> '') and (g.FCfg.TgChat <> '') and not Terminated then
-      begin
-        msg := Format(_('%s: %s – %s'), [j.KindName, j.Title, FormatDateTime('hh:nn:ss dd/mm', j.At)]);
-        if not TelegramSend(g.FToken, g.FCfg.TgChat, msg, j.Snap, err) then
-          g.Log('Telegram: ' + err);
+      case j.Op of
+        gaMotionOn:
+          MqttPub(base + '/motion', 'ON', True);
+        gaMotionOff:
+          MqttPub(base + '/motion', 'OFF', True);
+      else
+        begin
+          if (j.Url = '') or not Snapshot(j.Url, j.Snap, err) then
+            j.Snap := '';
+          g.AddEvent(c, j.KindKey, j.Snap);
+          g.Log(Format(_('%s: %s'), [j.KindName, j.Title]));
+          if MqttOn and not Terminated then
+          begin
+            MqttPub(base + '/event', Format('{"time":"%s","kind":"%s","channel":"%s"}',   {noi18n}
+              [FormatDateTime('yyyy-mm-dd"T"hh:nn:ss', j.At), StringToJSONString(j.KindKey), StringToJSONString(j.Title)]), False);
+            if j.Snap <> '' then
+              MqttPub(base + '/snapshot', ReadFileBytes(j.Snap), True);
+          end;
+          if (g.FToken <> '') and (g.FCfg.TgChat <> '') and not Terminated then
+          begin
+            msg := Format(_('%s: %s – %s'), [j.KindName, j.Title, FormatDateTime('hh:nn:ss dd/mm', j.At)]);
+            if not TelegramSend(g.FToken, g.FCfg.TgChat, msg, j.Snap, err) then
+              g.Log('Telegram: ' + err);
+          end;
+        end;
       end;
     except
       on E: Exception do
         g.Log(j.Title + ': ' + E.Message);
     end;
+  end;
+  // tắt tử tế: offline (giữ lại) rồi DISCONNECT (broker không phát Last Will)
+  if FMqtt.Connected then
+  begin
+    FMqtt.Publish(g.FCfg.MqttTopic + '/status', 'offline', True);
+    FMqtt.Disconnect;
   end;
 end;
 
@@ -836,6 +1093,7 @@ begin
   if FRoot = '' then
     FRoot := DefaultOutputDir;
   FToken := Unprotect(Cfg.TgToken);
+  FMqttPass := Unprotect(Cfg.MqttPass);
   cams := LoadCams;
   for i := 0 to High(Cfg.Channels) do
   begin
@@ -853,7 +1111,9 @@ begin
       c.Title := c.Cam.Name + ' - ' + ChanName(c.Cam, c.Cfg.Ch)
     else
       c.Title := c.Cam.Name;
+    c.Slug := GwChanSlug(c.Cam.Id, c.Cfg.Ch);
     SetLength(FChans, Length(FChans) + 1);
+    c.Idx := High(FChans);
     FChans[High(FChans)] := c;
   end;
 end;
@@ -1095,6 +1355,13 @@ begin
     begin
       C.SeenEvents := n;
       C.LastMotion := last;
+      // MQTT / Home Assistant: cảm biến chuyển động = ON ngay (không chờ khoảng nghỉ giữa 2 cảnh báo), OFF sau 30 giây yên
+      C.MqttLast := Now;
+      if (FCfg.MqttHost <> '') and not C.MqttOn and (InSchedule(C.Cfg.Hours, Now) or (C.Cfg.Mode <> grSchedule)) then
+      begin
+        C.MqttOn := True;
+        PushMqtt(C, gaMotionOn);
+      end;
       if (Now - C.LastAlert) * SecsPerDay >= FCfg.Cooldown then
       begin
         C.LastAlert := Now;
@@ -1120,12 +1387,15 @@ begin
           end;
           job.Title := C.Title;
           job.At := Now;
-          if FAlerts = nil then
-            FAlerts := TGwAlertThread.Create(Self);
-          FAlerts.Push(job);
+          PushJob(job);
         end;
       end;
     end;
+  end;
+  if C.MqttOn and ((Now - C.MqttLast) * SecsPerDay >= 30) then
+  begin
+    C.MqttOn := False;
+    PushMqtt(C, gaMotionOff);
   end;
   // ghi hình
   case C.Cfg.Mode of
@@ -1185,6 +1455,210 @@ begin
   finally
     FLock.Leave;
   end;
+end;
+
+procedure TGateway.PushJob(const J: TGwAlertJob);
+begin
+  if FAlerts = nil then
+    FAlerts := TGwAlertThread.Create(Self);
+  FAlerts.Push(J);
+end;
+
+procedure TGateway.PushMqtt(C: TGwChan; Op: TGwAlertOp);
+var
+  job: TGwAlertJob;
+begin
+  job := Default(TGwAlertJob);
+  job.Op := Op;
+  job.Ch := C;
+  job.Title := C.Title;
+  job.At := Now;
+  PushJob(job);
+end;
+
+{ ───────── xem HLS (điện thoại, ít dữ liệu) ───────── }
+
+function TGateway.HlsDir(I: Integer): string;
+begin
+  Result := IncludeTrailingPathDelimiter(DataDir) + 'hls' + PathDelim + IntToStr(I);
+end;
+
+procedure TGateway.StartHls(C: TGwChan);
+var
+  urls, labels: TStrArr;
+  dir, url: string;
+  p: TProcess;
+begin
+  if FFmpegExe = '' then
+    Exit;
+  urls := StreamUrlsCh(C.Cam, C.Cfg.Ch, False, labels);   // luồng phụ
+  if Length(urls) = 0 then
+    Exit;
+  url := urls[C.HlsUrl mod Length(urls)];
+  dir := HlsDir(C.Idx);
+  WipeDir(dir);
+  ForceDirectories(dir);
+  {$IFDEF UNIX}
+  FpChmod(ExtractFileDir(dir), &700);
+  FpChmod(dir, &700);
+  {$ENDIF}
+  p := TProcess.Create(nil);
+  p.Executable := FFmpegExe;
+  p.Parameters.AddStrings(['-hide_banner', '-nostdin', '-nostats', '-loglevel', 'error']);
+  if StartsText('rtsp://', url) then
+    p.Parameters.AddStrings(['-rtsp_transport', 'tcp']);
+  p.Parameters.AddStrings(['-i', url, '-map', '0:v:0', '-map', '0:a:0?', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '64k',
+    '-f', 'hls', '-hls_time', '2', '-hls_list_size', '6', '-hls_flags', 'delete_segments+omit_endlist',
+    '-hls_segment_filename', IncludeTrailingPathDelimiter(dir) + 'seg_%05d.ts', IncludeTrailingPathDelimiter(dir) + 'index.m3u8']);
+  p.Options := [poUsePipes, poStderrToOutPut, poNoConsole];
+  try
+    // gọi từ vòng chính: ffmpeg gắn với tiến trình Gateway (Linux PDEATHSIG, Windows Job Object)
+    ExecuteGuarded(p);
+  except
+    on E: Exception do
+    begin
+      Log(Format(_('Xem HLS %s: %s'), [C.Title, ScrubSecrets(E.Message)]));
+      p.Free;
+      C.HlsNext := GetTickCount64 + 30000;
+      Exit;
+    end;
+  end;
+  C.Hls := p;
+  C.HlsOut := '';
+  Log(Format(_('Bắt đầu xem HLS: %s'), [C.Title]));
+end;
+
+procedure TGateway.StopHls(C: TGwChan);
+begin
+  if C.Hls <> nil then
+  begin
+    if C.Hls.Running then
+      C.Hls.Terminate(0);
+    FreeAndNil(C.Hls);
+  end;
+  C.HlsOut := '';
+  WipeDir(HlsDir(C.Idx));
+end;
+
+{ mỗi giây (vòng chính): bật ffmpeg HLS khi có người xem, đọc bỏ đầu ra, tắt sau 60 giây không ai hỏi }
+procedure TGateway.TickHls(C: TGwChan);
+var
+  want, idle: Boolean;
+  buf: array[0..2047] of Char;
+  n: Integer;
+  e: string;
+begin
+  FLock.Enter;
+  try
+    idle := GetTickCount64 - C.HlsUsed > 60000;
+    if idle then
+      C.HlsWant := False;
+    want := C.HlsWant;
+  finally
+    FLock.Leave;
+  end;
+  if C.Hls <> nil then
+  begin
+    while C.Hls.Output.NumBytesAvailable > 0 do
+    begin
+      n := C.Hls.Output.Read(buf, Min(C.Hls.Output.NumBytesAvailable, SizeOf(buf)));
+      if n <= 0 then
+        Break;
+      C.HlsOut := RightStr(C.HlsOut + Copy(buf, 0, n), 4096);
+    end;
+    if not want then
+    begin
+      StopHls(C);
+      Log(Format(_('Dừng xem HLS: %s (không ai xem)'), [C.Title]));
+    end
+    else if not C.Hls.Running then
+    begin
+      e := Trim(C.HlsOut);
+      if Pos(#10, e) > 0 then
+        e := Trim(Copy(e, RPos(#10, e) + 1, MaxInt));
+      if e = '' then
+        e := 'ffmpeg ' + IntToStr(C.Hls.ExitStatus);   {noi18n}
+      Log(Format(_('Xem HLS %s: %s'), [C.Title, FriendlyErr(e)]));
+      StopHls(C);
+      Inc(C.HlsUrl);   // đường kế (LAN → VPN …)
+      C.HlsNext := GetTickCount64 + 10000;
+    end;
+  end
+  else if want and (GetTickCount64 >= C.HlsNext) then
+    StartHls(C);
+end;
+
+{ /hls/<kênh>/index.m3u8 · /hls/<kênh>/seg_NNNNN.ts – chỉ hai dạng tên này (không đi ra ngoài thư mục) }
+procedure TGateway.ServeHls(const Rest: string; AResponse: TFPHTTPConnectionResponse);
+var
+  p, i, k: Integer;
+  name, fn: string;
+  ok: Boolean;
+  t0: QWord;
+  ms: TMemoryStream;
+begin
+  p := Pos('/', Rest);
+  name := Copy(Rest, p + 1, MaxInt);
+  ok := (p > 1) and TryStrToInt(Copy(Rest, 1, p - 1), i) and (i >= 0) and (i <= High(FChans));
+  if ok and (name <> 'index.m3u8') then
+  begin
+    ok := StartsStr('seg_', name) and EndsStr('.ts', name) and (Length(name) >= 12) and (Length(name) <= 16);
+    if ok then
+      for k := 5 to Length(name) - 3 do
+        if not (name[k] in ['0'..'9']) then
+          ok := False;
+  end;
+  if not ok then
+  begin
+    AResponse.Code := 404;
+    AResponse.Content := 'Not found';
+    Exit;
+  end;
+  if FFmpegExe = '' then
+  begin
+    AResponse.Code := 503;
+    AResponse.Content := 'ffmpeg missing';
+    Exit;
+  end;
+  FLock.Enter;
+  try
+    FChans[i].HlsUsed := GetTickCount64;
+    FChans[i].HlsWant := True;
+  finally
+    FLock.Leave;
+  end;
+  fn := IncludeTrailingPathDelimiter(HlsDir(i)) + name;
+  if name = 'index.m3u8' then
+  begin
+    // lần đầu: vòng chính bật ffmpeg (≤ 1 giây) + vài giây để có đoạn đầu tiên
+    t0 := GetTickCount64;
+    while not FileExists(fn) and not FStopping and (GetTickCount64 - t0 < 8000) do
+      Sleep(200);
+    if not FileExists(fn) then
+    begin
+      AResponse.Code := 503;
+      AResponse.SetCustomHeader('Retry-After', '3');
+      AResponse.Content := 'Starting';
+      Exit;
+    end;
+  end;
+  ms := TMemoryStream.Create;
+  try
+    ms.LoadFromFile(fn);   // đoạn có thể vừa bị ffmpeg xoá (delete_segments) → 404
+  except
+    ms.Free;
+    AResponse.Code := 404;
+    AResponse.Content := 'Not found';
+    Exit;
+  end;
+  ms.Position := 0;
+  if name = 'index.m3u8' then
+    AResponse.ContentType := 'application/vnd.apple.mpegurl'
+  else
+    AResponse.ContentType := 'video/mp2t';
+  AResponse.ContentStream := ms;
+  AResponse.FreeContentStream := True;
+  AResponse.ContentLength := ms.Size;
 end;
 
 { ghi trước sự kiện (chế độ motion, PreSec > 0): một ffmpeg luôn ghi đoạn 10 giây vào <Dir>/.pre. Khi đang ghi vì chuyển động,
@@ -1497,7 +1971,8 @@ begin
     if c.Watch <> nil then
       st := st + ' · ' + HtmlEsc(Format(_('chuyển động hôm nay: %d'), [c.MotionToday]));
     Result := Result + '<div class="c"><a href="/ch/' + IntToStr(i) + '"><img loading="lazy" src="/snap/' + IntToStr(i) +
-      '.jpg" alt=""></a><div><div class="n">' + HtmlEsc(c.Title) + '</div><div class="m">' + st + '</div></div></div>';
+      '.jpg" alt=""></a><div><div class="n">' + HtmlEsc(c.Title) + '</div><div class="m">' + st + ' · <a href="/ch/' + IntToStr(i) +
+      '?hls=1">' + HtmlEsc(_('Xem mượt (HLS)')) + '</a></div></div></div>';
   end;
   Result := Result + '</div><h3>' + HtmlEsc(_('Sự kiện gần đây')) + '</h3><table>';
   FLock.Enter;
@@ -1514,7 +1989,7 @@ begin
     'm.src=m.src.split("?")[0]+"?t="+Date.now()})},5000)</script></main></body></html>';
 end;
 
-function TGateway.PageChannel(I: Integer; const Day: string): string;
+function TGateway.PageChannel(I: Integer; const Day: string; AutoHls: Boolean): string;
 var
   c: TGwChan;
   days: TStrArr;
@@ -1525,8 +2000,16 @@ begin
   c := FChans[I];
   Result := '<!doctype html><html><head><meta charset="utf-8"><title>' + HtmlEsc(c.Title) + '</title>' + CSS +
     '</head><body><header><a href="/" style="color:#fff">‹</a> ' + HtmlEsc(c.Title) + '</header><main>' +
-    '<img src="/mjpeg/' + IntToStr(I) + '" style="width:100%;border-radius:12px;background:#0F172A" alt="">' +
-    '<p class="m">' + HtmlEsc(_('Xem trực tiếp (luồng phụ). Bấm một đoạn ghi bên dưới để xem lại.')) + '</p><p>';
+    '<img id="mj" src="/mjpeg/' + IntToStr(I) + '" style="width:100%;border-radius:12px;background:#0F172A" alt="">' +
+    '<p class="m">' + HtmlEsc(_('Xem trực tiếp (luồng phụ). Bấm một đoạn ghi bên dưới để xem lại.')) + '</p>' +
+    // HLS: video chép nguyên luồng phụ (không nén lại) – ít dữ liệu hơn MJPEG; bấm mới tải (không tốn khi chỉ xem danh sách)
+    '<p><a id="hl" href="#" onclick="return hls()">' + HtmlEsc(_('Xem mượt (HLS, ít dữ liệu)')) + '</a></p>' +
+    '<p class="m" id="hn">' + HtmlEsc(_('HLS phát được trên iPhone / Safari và Chrome Android. Luồng phụ H.265 có thể không phát trong trình duyệt – khi đó dùng ảnh trực tiếp ở trên.')) + '</p>' +
+    '<script>function hls(){var m=document.getElementById("mj"),s=m.src,v=document.createElement("video");' +
+    'm.style.display="none";m.src="data:,";v.controls=true;v.autoplay=true;v.muted=true;v.setAttribute("playsinline","");' +
+    'v.src="/hls/' + IntToStr(I) + '/index.m3u8";v.onerror=function(){v.remove();m.src=s;m.style.display="block";' +
+    'document.getElementById("hn").style.fontWeight="700"};m.parentNode.insertBefore(v,m);' +
+    'document.getElementById("hl").style.display="none";return false}' + IfThen(AutoHls, 'hls();', '') + '</script><p>';
   days := SegDays(c.Dir);
   for k := High(days) downto Max(0, High(days) - 13) do
     Result := Result + '<a href="/ch/' + IntToStr(I) + '?day=' + days[k] + '">' + days[k] + '</a> &nbsp; ';
@@ -1695,7 +2178,7 @@ begin
     else if StartsStr('/ch/', path) and TryStrToInt(Copy(path, 5, 9), i) and (i >= 0) and (i <= High(FChans)) then
     begin
       AResponse.ContentType := 'text/html; charset=utf-8';
-      AResponse.Content := PageChannel(i, ARequest.QueryFields.Values['day']);
+      AResponse.Content := PageChannel(i, ARequest.QueryFields.Values['day'], ARequest.QueryFields.Values['hls'] = '1');
     end
     else if StartsStr('/snap/', path) and TryStrToInt(Copy(path, 7, Pos('.', path) - 7), i) and (i >= 0) and (i <= High(FChans)) then
     begin
@@ -1722,6 +2205,8 @@ begin
       AResponse.Code := 200;
       AResponse.Content := '';
     end
+    else if StartsStr('/hls/', path) then
+      ServeHls(Copy(path, 6, MaxInt), AResponse)
     else if StartsStr('/file/', path) then
     begin
       Delete(path, 1, 6);
@@ -1754,6 +2239,7 @@ end;
 
 procedure TGateway.Run(var StopFlag: Boolean);
 var
+  sr: TSearchRec;
   i: Integer;
   nextClean: TDateTime;
   freed: Int64;
@@ -1778,6 +2264,20 @@ begin
   end
   else
     Log(_('Web tắt: chưa đặt mật khẩu web (tCamKit-cli --gateway web-pass).'));
+  // thư mục HLS cũ (Gateway bị tắt ngang lần trước)
+  if FindFirst(IncludeTrailingPathDelimiter(DataDir) + 'hls' + PathDelim + '*', faDirectory, sr) = 0 then
+  begin
+    repeat
+      if (sr.Name <> '.') and (sr.Name <> '..') and ((sr.Attr and faDirectory) <> 0) then
+        WipeDir(IncludeTrailingPathDelimiter(DataDir) + 'hls' + PathDelim + sr.Name);
+    until FindNext(sr) <> 0;
+    SysUtils.FindClose(sr);
+  end;
+  if FCfg.MqttHost <> '' then
+  begin
+    Log(Format(_('MQTT: gửi sự kiện tới %s:%d, chủ đề %s/…'), [FCfg.MqttHost, FCfg.MqttPort, FCfg.MqttTopic]));
+    FAlerts := TGwAlertThread.Create(Self);   // kết nối + cấu hình Home Assistant ngay khi chạy
+  end;
   nextClean := Now;
   day := DayOf(Now);
   StartCamListeners;
@@ -1790,6 +2290,7 @@ begin
     for i := 0 to High(FChans) do
       try
         TickChan(FChans[i]);
+        TickHls(FChans[i]);
       except
         on E: Exception do
           Log(FChans[i].Title + ': ' + E.Message);
@@ -1825,6 +2326,8 @@ begin
   for i := 0 to High(FListeners) do
     FListeners[i].Free;
   FListeners := nil;
+  for i := 0 to High(FChans) do
+    StopHls(FChans[i]);
   for i := 0 to High(FChans) do
   begin
     if FChans[i].Rec <> nil then
@@ -1863,6 +2366,34 @@ begin
     g.Run(StopFlag);
   finally
     g.Free;
+  end;
+end;
+
+function MqttTest(const G: TGwConfig; out Err: string): Boolean;
+var
+  m: TMqttClient;
+begin
+  Err := '';
+  Result := False;
+  if G.MqttHost = '' then
+  begin
+    Err := _('Chưa cài đặt MQTT (tCamKit-cli --gateway mqtt --host …).');
+    Exit;
+  end;
+  m := TMqttClient.Create;
+  try
+    if m.Connect(G.MqttHost, G.MqttPort, 'tcamkit-test-' + LowerCase(BinToHexStr(RandomBytes(4))), G.MqttUser,   {noi18n}
+      Unprotect(G.MqttPass), '', '', False, 60, 5000) and
+      m.Publish(G.MqttTopic + '/test', Format('{"app":"tCamKit Gateway","version":"%s","time":"%s","message":"test"}',   {noi18n}
+        [AppVersion, FormatDateTime('yyyy-mm-dd"T"hh:nn:ss', Now)]), False) and m.Ping then
+    begin
+      m.Disconnect;
+      Result := True;
+    end
+    else
+      Err := ScrubSecrets(m.Err);
+  finally
+    m.Free;
   end;
 end;
 
