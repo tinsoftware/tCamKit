@@ -3637,6 +3637,315 @@ export const ARTICLES = [
       ],
     },
   },
+  {
+    id: 'auth-fail-correct-pass', topic: 'ket-noi', icon: 'lock-keyhole', date: '2026-12-27', tools: ['tao-link-rtsp'], related: ['forgot-pass', 'onvif', 'ntp-time'],
+    vi: {
+      slug: 'camera-bao-sai-mat-khau-du-nhap-dung', name: 'Camera báo sai mật khẩu dù nhập đúng: 6 nguyên nhân và cách sửa',
+      title: 'Camera báo sai mật khẩu dù nhập đúng: 6 nguyên nhân (lệch giờ ONVIF, ký tự đặc biệt, khoá tài khoản…) và cách sửa | tCamKit',
+      desc: 'Mật khẩu đúng mà phần mềm vẫn báo "sai tài khoản"? Thường do giờ camera lệch (ONVIF), ký tự đặc biệt trong đường dẫn RTSP, tài khoản bị khoá tạm hoặc chưa bật RTSP / ONVIF. Cách kiểm tra từng nguyên nhân.',
+      h1: 'Camera báo sai mật khẩu dù nhập đúng',
+      lead: 'Trả lời ngắn: nếu đăng nhập web của camera được mà phần mềm xem vẫn báo sai mật khẩu, nguyên nhân thường gặp nhất là (1) giờ camera lệch khiến xác thực ONVIF bị từ chối, (2) mật khẩu có ký tự đặc biệt như @ # : chưa được mã hoá trong đường dẫn RTSP, (3) camera tạm khoá tài khoản sau nhiều lần sai, (4) dùng tài khoản phụ chưa được cấp quyền xem luồng.',
+      secs: [
+        { h: '6 nguyên nhân thường gặp', ol: [
+          'Giờ camera lệch vài phút trở lên: ONVIF dùng thời điểm đăng nhập trong mã xác thực (WS-Security) – lệch quá mức camera cho phép thì báo NotAuthorized dù mật khẩu đúng.',
+          'Ký tự đặc biệt (@ # : / ?) trong mật khẩu gõ thẳng vào rtsp://user:pass@… làm đường dẫn bị hiểu sai – cần mã hoá (@ thành %40) hoặc nhập mật khẩu ở ô riêng.',
+          'Camera tạm khoá tài khoản (thường 30 phút) sau 5 – 7 lần sai liên tiếp – thử lại liên tục chỉ kéo dài thời gian khoá.',
+          'Tài khoản phụ chưa được bật quyền "Xem trực tiếp" / "Phát lại" trên camera hoặc đầu ghi.',
+          'Đầu ghi dùng mật khẩu riêng cho kênh IP (camera gắn vào đầu ghi) khác mật khẩu đầu ghi.',
+          'Chưa bật RTSP hoặc ONVIF, hoặc ONVIF dùng tài khoản riêng (một số hãng tách tài khoản ONVIF khỏi tài khoản web).'] },
+        { h: 'Kiểm tra nhanh theo thứ tự', ol: [
+          'Đăng nhập trang web của camera bằng trình duyệt – được thì mật khẩu đúng.',
+          'Xem giờ của camera, bật đồng bộ NTP để giờ luôn chuẩn.',
+          'Đổi mật khẩu tạm sang chữ và số (không ký tự đặc biệt) để loại trừ lỗi mã hoá đường dẫn.',
+          'Chờ 30 phút nếu nghi tài khoản bị khoá, rồi thử lại một lần.',
+          'Kiểm tra quyền của tài khoản và mục ONVIF / RTSP trong cài đặt mạng của camera.'] },
+        { h: 'Phân biệt với lỗi kết nối', ul: [
+          '"Sai tài khoản" (401) nghĩa là camera đã trả lời – mạng thông, chỉ sai xác thực.',
+          '"Không kết nối được" / "từ chối kết nối" là lỗi mạng, cổng hoặc RTSP chưa bật – không liên quan mật khẩu.'] },
+      ],
+      app: 'tCamKit tự xử lý hai nguyên nhân khó nhất: mật khẩu nhập ở ô riêng nên ký tự đặc biệt không làm hỏng đường dẫn; khi camera từ chối xác thực ONVIF, app đọc giờ của camera (lệnh không cần đăng nhập) rồi đăng nhập lại một lần theo giờ đó. Sai mật khẩu thật thì app chờ lâu hơn trước khi thử lại để không làm camera khoá tài khoản.',
+      faq: [
+        ['Vì sao web của camera vào được mà phần mềm không xem được?', 'Web và RTSP / ONVIF là các dịch vụ khác nhau: ONVIF nhạy với giờ lệch, RTSP nhạy với ký tự đặc biệt trong đường dẫn, và có hãng dùng tài khoản ONVIF riêng.'],
+        ['Camera bị khoá tài khoản bao lâu?', 'Tuỳ hãng, thường 30 phút sau 5 – 7 lần sai; khởi động lại camera cũng mở khoá ở nhiều dòng.'],
+        ['Có nên tắt khoá tài khoản trên camera không?', 'Không – đó là lớp chống dò mật khẩu. Nên sửa nguyên nhân gốc (giờ, ký tự, quyền).'],
+      ],
+    },
+    en: {
+      slug: 'camera-says-wrong-password-but-it-is-correct', name: 'Camera says wrong password even though it is correct: 6 causes and fixes',
+      title: 'Camera says wrong password even though it is correct: 6 causes (ONVIF clock skew, special characters, lockout…) and fixes | tCamKit',
+      desc: 'Password works on the camera web page but the viewer says "unauthorized"? Usually camera clock skew (ONVIF), special characters in the RTSP URL, a temporary account lockout or RTSP / ONVIF not enabled. How to check each.',
+      h1: 'Camera says wrong password even though it is correct',
+      lead: 'Short answer: if you can log in to the camera web page but the viewer still says wrong password, the usual causes are (1) camera clock skew making ONVIF authentication fail, (2) special characters such as @ # : in the password not encoded in the RTSP URL, (3) a temporary lockout after several failures, (4) a secondary account without live-view permission.',
+      secs: [
+        { h: '6 common causes', ol: [
+          'Camera clock off by a few minutes or more: ONVIF puts the login time into the WS-Security digest – beyond the allowed window the camera answers NotAuthorized even with the right password.',
+          'Special characters (@ # : / ?) typed into rtsp://user:pass@… break the URL – they must be encoded (@ becomes %40) or entered in a separate password field.',
+          'The camera temporarily locks the account (often 30 minutes) after 5–7 failures – retrying only extends it.',
+          'A secondary account lacks "Live view" / "Playback" permission on the camera or NVR.',
+          'The NVR uses a separate password for IP channels (cameras attached to it).',
+          'RTSP or ONVIF is not enabled, or ONVIF uses its own user list (some brands separate ONVIF users from web users).'] },
+        { h: 'Quick checks in order', ol: [
+          'Log in to the camera web page in a browser – if it works, the password is right.',
+          'Check the camera time and enable NTP sync.',
+          'Temporarily change the password to letters and digits only to rule out URL encoding.',
+          'Wait 30 minutes if you suspect a lockout, then try once.',
+          'Check the account permissions and the ONVIF / RTSP settings in the camera network menu.'] },
+        { h: 'Auth error vs connection error', ul: [
+          '"Unauthorized" (401) means the camera answered – the network is fine, only authentication failed.',
+          '"Cannot connect" / "connection refused" is a network, port or RTSP-disabled problem – not the password.'] },
+      ],
+      app: 'tCamKit handles the two hardest causes for you: the password goes in a separate field so special characters never break the URL, and when ONVIF authentication is rejected the app reads the camera clock (a request that needs no login) and retries once using the camera time. With a genuinely wrong password it waits longer before retrying so the camera does not lock the account.',
+      faq: [
+        ['Why does the camera web page work but the viewer does not?', 'Web and RTSP / ONVIF are different services: ONVIF is sensitive to clock skew, RTSP to special characters in the URL, and some brands use separate ONVIF accounts.'],
+        ['How long does a camera lockout last?', 'Depends on the brand, typically 30 minutes after 5–7 failures; rebooting the camera also clears it on many models.'],
+        ['Should I disable account lockout on the camera?', 'No – it protects against password guessing. Fix the root cause (clock, characters, permissions) instead.'],
+      ],
+    },
+  },
+  {
+    id: 'mobile-data-view', topic: 'an-toan', icon: 'monitor-play', date: '2026-12-27', tools: ['tinh-o-cung-camera'], related: ['remote', 'tailscale', 'bandwidth'],
+    vi: {
+      slug: 'xem-camera-tren-dien-thoai-ton-it-4g', name: 'Xem camera trên điện thoại tốn ít 4G: luồng phụ, HLS và cách ước lượng dữ liệu',
+      title: 'Xem camera trên điện thoại tốn ít 4G: dùng luồng phụ, HLS, giảm bitrate – mỗi giờ tốn bao nhiêu MB | tCamKit',
+      desc: 'Xem camera từ xa bằng 4G tốn bao nhiêu dữ liệu và làm sao giảm? Dùng luồng phụ 256 – 512 kbps (khoảng 110 – 230 MB / giờ), phát HLS thay ảnh liên tục, chỉ mở luồng chính khi cần soi chi tiết.',
+      h1: 'Xem camera trên điện thoại tốn ít 4G',
+      lead: 'Trả lời ngắn: dữ liệu tiêu tốn ≈ bitrate × thời gian xem. Luồng chính 4 Mbps tốn khoảng 1,8 GB mỗi giờ, còn luồng phụ 512 kbps chỉ khoảng 230 MB. Muốn tiết kiệm 4G: xem bằng luồng phụ H.264, đặt bitrate luồng phụ 256 – 512 kbps, dùng định dạng video (HLS) thay vì ảnh làm mới liên tục, và chỉ mở luồng chính khi cần nhìn rõ biển số / khuôn mặt.',
+      secs: [
+        { h: 'Mỗi giờ xem tốn bao nhiêu?', ul: [
+          'Luồng phụ 256 kbps: khoảng 115 MB / giờ.',
+          'Luồng phụ 512 kbps: khoảng 230 MB / giờ.',
+          'Luồng chính 2 Mbps (1080p H.265): khoảng 900 MB / giờ.',
+          'Luồng chính 4 Mbps (2K / 4K): khoảng 1,8 GB / giờ.',
+          'Công thức: MB / giờ ≈ kbps × 0,45.'] },
+        { h: 'Cách giảm dữ liệu', ol: [
+          'Đặt luồng phụ của camera: H.264, 640×360 hoặc 704×576, 10 – 15 hình / giây, bitrate 256 – 512 kbps.',
+          'Trên điện thoại luôn mở luồng phụ; chỉ chuyển luồng chính khi cần soi chi tiết rồi chuyển lại.',
+          'Dùng phát video (HLS / RTSP) thay vì ảnh JPEG làm mới liên tục – video nén giữa các khung hình nên nhẹ hơn nhiều lần.',
+          'Xem lại: tải đoạn ngắn đã chọn thay vì phát cả giờ.',
+          'Đóng ứng dụng xem khi không theo dõi – nhiều app vẫn tải luồng khi chạy nền.'] },
+        { h: 'Xem từ xa an toàn', ul: [
+          'Không mở cổng camera ra Internet; dùng VPN (Tailscale, WireGuard) giữa điện thoại và mạng nhà / cửa hàng.',
+          'Dùng tài khoản chỉ xem riêng cho điện thoại.'] },
+      ],
+      app: 'tCam Gateway (tCamKit-cli --gateway) có trang web cho điện thoại: mặc định xem luồng phụ, nút "Xem mượt (HLS, ít dữ liệu)" phát video có tiếng và chỉ chạy khi có người xem (tự dừng sau 60 giây không ai xem). Kết hợp Tailscale để xem từ xa không cần mở cổng. Trong tLive, chuột phải ô › Thông tin & chất lượng luồng đo bitrate thật để ước lượng dữ liệu.',
+      faq: [
+        ['Xem camera 4G cả ngày tốn bao nhiêu?', 'Luồng phụ 512 kbps xem liên tục 8 giờ khoảng 1,8 GB; luồng chính 4 Mbps khoảng 14 GB.'],
+        ['Vì sao luồng phụ H.265 không phát trên trình duyệt điện thoại?', 'Nhiều trình duyệt không giải mã H.265 – đặt luồng phụ là H.264 để xem được ở mọi nơi.'],
+        ['Giảm hình / giây có tiết kiệm không?', 'Có, nhưng ít hơn giảm bitrate – camera thường giữ bitrate theo cài đặt; giảm bitrate trần là cách chắc chắn nhất.'],
+      ],
+    },
+    en: {
+      slug: 'view-cameras-on-phone-with-less-mobile-data', name: 'View cameras on your phone with less mobile data: sub stream, HLS and data estimates',
+      title: 'View cameras on your phone with less mobile data: sub stream, HLS, lower bitrate – MB per hour | tCamKit',
+      desc: 'How much mobile data does remote camera viewing use and how to cut it? Use a 256–512 kbps sub stream (about 115–230 MB per hour), play HLS video instead of refreshing images, open the main stream only for detail.',
+      h1: 'View cameras on your phone with less mobile data',
+      lead: 'Short answer: data used ≈ bitrate × viewing time. A 4 Mbps main stream uses about 1.8 GB per hour; a 512 kbps sub stream only about 230 MB. To save mobile data: watch the H.264 sub stream, set its bitrate to 256–512 kbps, use a video format (HLS) instead of constantly refreshing images, and open the main stream only when you need to read a plate or see a face.',
+      secs: [
+        { h: 'How much per hour?', ul: [
+          'Sub stream 256 kbps: about 115 MB / hour.',
+          'Sub stream 512 kbps: about 230 MB / hour.',
+          'Main stream 2 Mbps (1080p H.265): about 900 MB / hour.',
+          'Main stream 4 Mbps (2K / 4K): about 1.8 GB / hour.',
+          'Formula: MB / hour ≈ kbps × 0.45.'] },
+        { h: 'How to use less data', ol: [
+          'Set the camera sub stream: H.264, 640×360 or 704×576, 10–15 fps, 256–512 kbps.',
+          'Always open the sub stream on the phone; switch to the main stream only for detail, then back.',
+          'Prefer video playback (HLS / RTSP) over constantly refreshed JPEG images – video compresses between frames and is many times lighter.',
+          'For playback, download the short clip you need instead of streaming whole hours.',
+          'Close the viewer when not watching – many apps keep streaming in the background.'] },
+        { h: 'Safe remote viewing', ul: [
+          'Do not open camera ports to the Internet; use a VPN (Tailscale, WireGuard) between the phone and the home / shop network.',
+          'Use a separate view-only account for the phone.'] },
+      ],
+      app: 'tCam Gateway (tCamKit-cli --gateway) has a phone web page: the sub stream by default, and a "Smooth view (HLS, low data)" button that plays video with audio and runs only while someone watches (stops after 60 idle seconds). Combine it with Tailscale for remote viewing without opening ports. In tLive, right-click a tile › Stream info & quality measures the real bitrate to estimate data use.',
+      faq: [
+        ['How much data does watching all day on 4G use?', 'A 512 kbps sub stream for 8 hours is about 1.8 GB; a 4 Mbps main stream about 14 GB.'],
+        ['Why does an H.265 sub stream not play in the phone browser?', 'Many browsers cannot decode H.265 – set the sub stream to H.264 so it plays everywhere.'],
+        ['Does lowering fps save data?', 'Yes, but less than lowering bitrate – cameras usually keep the configured bitrate; lowering the max bitrate is the reliable way.'],
+      ],
+    },
+  },
+  {
+    id: 'day-timelapse', topic: 'ghi-hinh', icon: 'timer', date: '2026-12-27', tools: [], related: ['playback', 'region-search', 'sync-playback'],
+    vi: {
+      slug: 'xem-lai-ca-ngay-camera-trong-2-phut', name: 'Xem lại cả ngày camera trong 2 phút: tua nhanh (timelapse) đúng cách',
+      title: 'Xem lại cả ngày camera trong 2 phút: tua nhanh timelapse từ bản ghi, nhanh mà không bỏ sót | tCamKit',
+      desc: 'Không cần tua tay 24 giờ: tạo bản tua nhanh cả ngày (timelapse) từ bản ghi camera chỉ trong vài giây đến vài phút, xem tổng quát trong khoảng 2 phút rồi mở đúng đoạn cần xem kỹ.',
+      h1: 'Xem lại cả ngày camera trong 2 phút',
+      lead: 'Trả lời ngắn: tua nhanh (timelapse) nén một ngày ghi hình thành video khoảng 2 phút bằng cách chỉ lấy các khung hình khoá (thường 1 – 4 giây / khung). Cách này rất nhanh vì không phải giải mã toàn bộ video, đủ để thấy người / xe ra vào, đèn bật tắt, hàng hoá thay đổi; sau đó mở đúng đoạn bình thường để xem chi tiết.',
+      secs: [
+        { h: 'Khi nào nên dùng tua nhanh?', ul: [
+          'Kiểm tra nhanh cả ngày / cả đêm có gì bất thường.',
+          'Theo dõi tiến độ công trình, kho hàng, bãi xe theo ngày.',
+          'Tìm khoảng thời gian có sự việc trước khi xem kỹ.'] },
+        { h: 'Làm thế nào', ol: [
+          'Chọn camera và ngày cần xem.',
+          'Tạo bản tua nhanh: phần mềm ghép các đoạn ghi trong ngày, chỉ lấy khung hình khoá, nén thành video khoảng 2 phút.',
+          'Xem bản tua nhanh, ghi lại khoảng giờ có sự việc.',
+          'Mở bản ghi gốc đúng giờ đó, phát tốc độ thường hoặc ×2 để xem chi tiết; xuất đoạn nếu cần làm bằng chứng.'] },
+        { h: 'Lưu ý', ul: [
+          'Sự việc diễn ra dưới 1 – 2 giây có thể lọt giữa hai khung hình khoá – với vùng quan trọng nên dùng thêm tìm theo vùng.',
+          'Bản tua nhanh là bản xem, không thay bản ghi gốc khi cần làm bằng chứng.',
+          'Có thể che vùng riêng tư (cửa sổ nhà bên, khuôn mặt) trong bản tua nhanh trước khi chia sẻ.'] },
+      ],
+      app: 'tCamKit (từ 1.0): tRec › Công cụ nâng cao › Tua nhanh cả ngày – chọn camera trên thanh thời gian, app tạo tệp tuanhanh_<ngày>.mp4 và phát ngay; vùng che riêng tư của camera được áp dụng. Dòng lệnh: tCamKit-cli --timelapse <camera> <ra.mp4> --date yyyy-mm-dd --minutes 2.',
+      faq: [
+        ['Tạo bản tua nhanh cả ngày mất bao lâu?', 'Thường vài giây đến vài phút tuỳ độ phân giải và số giờ ghi, vì chỉ giải mã khung hình khoá.'],
+        ['Tua nhanh có bỏ sót sự việc không?', 'Sự việc rất ngắn (dưới 1 – 2 giây) có thể lọt; dùng tìm theo vùng cho cửa ra vào, két tiền để không bỏ sót.'],
+        ['Bản tua nhanh có tiếng không?', 'Không – chỉ có hình, để file nhỏ và xem nhanh.'],
+      ],
+    },
+    en: {
+      slug: 'review-a-whole-day-of-camera-footage-in-2-minutes', name: 'Review a whole day of camera footage in 2 minutes: timelapse done right',
+      title: 'Review a whole day of camera footage in 2 minutes: timelapse from recordings, fast without missing much | tCamKit',
+      desc: 'No need to scrub 24 hours by hand: build a whole-day timelapse from camera recordings in seconds to minutes, get the overview in about 2 minutes, then open the exact clip to review in detail.',
+      h1: 'Review a whole day of camera footage in 2 minutes',
+      lead: 'Short answer: a timelapse compresses a day of recording into a video of about 2 minutes by using only keyframes (usually one every 1–4 seconds). It is very fast because the whole video is not decoded, and it is enough to spot people / vehicles coming and going, lights switching, stock changing; then open the normal recording at that time for detail.',
+      secs: [
+        { h: 'When to use a timelapse', ul: [
+          'Quickly check a whole day / night for anything unusual.',
+          'Follow construction, warehouse or parking progress day by day.',
+          'Find the time window of an incident before reviewing closely.'] },
+        { h: 'How', ol: [
+          'Pick the camera and day.',
+          'Create the timelapse: the software joins the day’s segments, takes only keyframes and encodes about 2 minutes of video.',
+          'Watch it and note the time range of interest.',
+          'Open the original recording at that time at normal speed or ×2; export the clip if you need evidence.'] },
+        { h: 'Notes', ul: [
+          'Events shorter than 1–2 seconds can fall between keyframes – for critical areas also use region search.',
+          'A timelapse is a viewing copy; keep the original recording as evidence.',
+          'You can black out privacy areas (neighbours’ windows, faces) in the timelapse before sharing.'] },
+      ],
+      app: 'tCamKit (since 1.0): tRec › Advanced tools › Whole-day timelapse – select the camera on the timeline and the app creates tuanhanh_<date>.mp4 and plays it; the camera’s privacy masks are applied. Command line: tCamKit-cli --timelapse <camera> <out.mp4> --date yyyy-mm-dd --minutes 2.',
+      faq: [
+        ['How long does a whole-day timelapse take?', 'Usually seconds to a few minutes depending on resolution and hours recorded, because only keyframes are decoded.'],
+        ['Can a timelapse miss events?', 'Very short events (under 1–2 seconds) can slip through; use region search on doors or safes to be sure.'],
+        ['Does the timelapse have sound?', 'No – video only, so the file stays small and quick to watch.'],
+      ],
+    },
+  },
+  {
+    id: 'privacy-mask-share', topic: 'an-toan', icon: 'shield-check', date: '2026-12-27', tools: [], related: ['privacy-law', 'evidence', 'home-setup'],
+    vi: {
+      slug: 'che-mat-va-vung-rieng-tu-khi-chia-se-video-camera', name: 'Che mặt và vùng riêng tư khi chia sẻ video camera',
+      title: 'Che mặt và vùng riêng tư khi chia sẻ video camera: khi nào cần, che thế nào, giữ bản gốc ra sao | tCamKit',
+      desc: 'Đăng video camera lên mạng hay gửi người khác mà lộ mặt người qua đường, cửa sổ nhà hàng xóm? Cách che vùng riêng tư (tô đen) khi xuất đoạn, vẫn giữ bản ghi gốc nguyên vẹn để làm bằng chứng.',
+      h1: 'Che mặt và vùng riêng tư khi chia sẻ video camera',
+      lead: 'Trả lời ngắn: trước khi chia sẻ video camera ra ngoài (mạng xã hội, nhóm chat, người không liên quan), hãy che những vùng có thể lộ thông tin cá nhân của người khác – khuôn mặt người qua đường, cửa sổ nhà bên, màn hình máy tính, biển số không liên quan. Che bằng cách tô đen vùng đó trên bản xuất; bản ghi gốc giữ nguyên để giao cơ quan chức năng khi cần.',
+      secs: [
+        { h: 'Khi nào cần che?', ul: [
+          'Đăng video lên mạng xã hội, báo chí, nhóm cộng đồng.',
+          'Gửi cho bên thứ ba không có trách nhiệm xử lý vụ việc.',
+          'Camera nhìn sang không gian riêng của người khác (cửa sổ, sân nhà bên).'] },
+        { h: 'Che thế nào cho đúng', ol: [
+          'Xác định vùng cần che trên khung hình: cố định (cửa sổ nhà bên, màn hình) hay theo người.',
+          'Với vùng cố định: khoanh vùng một lần, phần mềm tô đen ở mọi bản xuất của camera đó.',
+          'Xuất đoạn có che vùng (mã hoá lại video – không thể che khi chép nguyên luồng).',
+          'Xem lại bản xuất trước khi gửi.'] },
+        { h: 'Giữ giá trị bằng chứng', ul: [
+          'Không sửa bản ghi gốc – che chỉ áp dụng cho bản xuất.',
+          'Khi giao cơ quan chức năng: gửi bản gốc kèm mã SHA-256 để chứng minh chưa bị chỉnh sửa.',
+          'Ghi lại ai đã xuất, xuất lúc nào (nhật ký thao tác).'] },
+        { h: 'Hạn chế khi lắp camera', ul: [
+          'Chỉnh góc để không quay vào nhà, cửa sổ, nhà vệ sinh của người khác.',
+          'Nhiều camera có vùng che riêng tư ngay trên camera – dùng thêm để vùng đó không bao giờ được ghi.'] },
+      ],
+      app: 'tCamKit (từ 1.0): tRec › Công cụ nâng cao › Vùng che riêng tư… – kéo chuột khoanh các vùng trên khung hình (lưu theo camera); Xuất đoạn đã chọn – có che vùng tô đen các vùng đó, tua nhanh cũng áp dụng; bản ghi gốc không đổi. Gói bằng chứng chép nguyên bản gốc kèm SHA-256. Đổi vùng che cần mật khẩu khoá app nếu đã đặt.',
+      faq: [
+        ['Che vùng có làm hỏng bản ghi gốc không?', 'Không – chỉ bản xuất được tô đen, tệp gốc giữ nguyên.'],
+        ['Vì sao xuất có che vùng chậm hơn xuất thường?', 'Xuất thường chép nguyên luồng; muốn tô đen phải mã hoá lại từng khung hình.'],
+        ['Có che được khuôn mặt đang di chuyển không?', 'Vùng che là vùng cố định trên khung hình; người di chuyển cần khoanh vùng rộng hơn hoặc dùng công cụ dựng video chuyên dụng.'],
+      ],
+    },
+    en: {
+      slug: 'blur-faces-and-private-areas-when-sharing-camera-video', name: 'Hide faces and private areas when sharing camera video',
+      title: 'Hide faces and private areas when sharing camera video: when, how, and keeping the original | tCamKit',
+      desc: 'Posting camera footage online or sending it to others can expose passers-by or a neighbour’s window. How to black out privacy areas in exported clips while keeping the original recording intact as evidence.',
+      h1: 'Hide faces and private areas when sharing camera video',
+      lead: 'Short answer: before sharing camera video outside (social media, group chats, unrelated people), hide areas that could expose other people’s personal information – faces of passers-by, a neighbour’s window, computer screens, unrelated licence plates. Black those areas out on the exported copy; keep the original recording untouched for the authorities if needed.',
+      secs: [
+        { h: 'When to hide areas', ul: [
+          'Posting footage on social media, news or community groups.',
+          'Sending it to third parties who are not handling the incident.',
+          'The camera sees someone else’s private space (windows, yard).'] },
+        { h: 'How to do it properly', ol: [
+          'Identify the areas to hide: fixed (neighbour’s window, screen) or following a person.',
+          'For fixed areas: mark them once; the software blacks them out in every export of that camera.',
+          'Export a masked clip (the video is re-encoded – masking is impossible with stream copy).',
+          'Review the export before sending.'] },
+        { h: 'Keep evidential value', ul: [
+          'Never edit the original recording – masking applies only to exports.',
+          'For the authorities: send the original with its SHA-256 hash to prove it was not altered.',
+          'Keep a record of who exported what and when (activity log).'] },
+        { h: 'Limit it at installation', ul: [
+          'Aim cameras away from other people’s homes, windows and bathrooms.',
+          'Many cameras have built-in privacy masks – use them so those areas are never recorded.'] },
+      ],
+      app: 'tCamKit (since 1.0): tRec › Advanced tools › Privacy masks… – drag to mark areas on a frame (saved per camera); Export selection – with masks blacks them out, and timelapses apply them too; originals are unchanged. Evidence packages copy the original byte-for-byte with SHA-256. Changing masks needs the app lock password if one is set.',
+      faq: [
+        ['Does masking damage the original recording?', 'No – only the exported copy is blacked out; the original file stays as is.'],
+        ['Why is a masked export slower than a normal export?', 'A normal export copies the stream; blacking out requires re-encoding every frame.'],
+        ['Can it hide a moving face?', 'Masks are fixed areas of the frame; for moving people mark a wider area or use dedicated video editing tools.'],
+      ],
+    },
+  },
+  {
+    id: 'stream-health-check', topic: 'ket-noi', icon: 'monitor-play', date: '2026-12-27', tools: [], related: ['lag', 'stream-settings', 'wifi-weak'],
+    vi: {
+      slug: 'kiem-tra-chat-luong-luong-camera-giat-lag-vo-hinh', name: 'Kiểm tra chất lượng luồng camera khi hình giật, lag, vỡ hình',
+      title: 'Hình camera giật, lag, vỡ: đo FPS thật, bitrate, mất gói để tìm đúng nguyên nhân | tCamKit',
+      desc: 'Camera giật hình, vỡ ô vuông, chậm vài giây? Đo FPS thật so với cài đặt, bitrate và số lỗi luồng để biết do mạng (wifi, switch, dây), do camera quá tải hay do máy xem yếu – rồi chỉnh đúng chỗ.',
+      h1: 'Kiểm tra chất lượng luồng camera khi hình giật, lag, vỡ hình',
+      lead: 'Trả lời ngắn: hãy đo ba số trong khoảng 10 – 15 giây – FPS thật, bitrate và số lỗi luồng. FPS thật thấp hơn cài đặt hoặc có nhiều lỗi (mất gói, khung hỏng) thì nguyên nhân thường là mạng (wifi yếu, dây, switch) hoặc camera quá tải; số liệu ổn mà vẫn giật thì do máy xem giải mã không kịp (nhiều ô luồng chính, H.265 trên máy yếu).',
+      secs: [
+        { h: 'Ba chỉ số cần đo', ul: [
+          'FPS thật: số hình / giây nhận được, so với FPS cài trên camera.',
+          'Bitrate (kbps): dữ liệu thực nhận; quá thấp so với độ phân giải → vỡ hình khi chuyển động.',
+          'Lỗi luồng: mất gói, khung hỏng, dấu thời gian lộn xộn – dấu hiệu mạng chập chờn.'] },
+        { h: 'Đọc kết quả', ol: [
+          'FPS thật thấp + nhiều lỗi: kiểm tra wifi / dây mạng / switch PoE, thử cắm dây trực tiếp.',
+          'FPS thật thấp, không lỗi: camera quá tải – giảm độ phân giải, tắt bớt phân tích thông minh, giảm số luồng xem cùng lúc.',
+          'Số liệu ổn nhưng vẫn giật trên máy: dùng luồng phụ cho lưới nhiều ô, đặt luồng phụ H.264, bật giải mã phần cứng.',
+          '2K / 4K mà bitrate dưới khoảng 1,2 Mbps: tăng bitrate trần (VBR) để hình không vỡ khi có chuyển động.'] },
+        { h: 'Cài đặt luồng gợi ý', ul: [
+          'Luồng phụ (xem lưới, điện thoại): H.264, 640×360 – 704×576, 10 – 15 hình / giây, 256 – 1024 kbps.',
+          'Luồng chính (ghi, xem 1 ô): H.265 hoặc H.264, 15 – 25 hình / giây – trên 25 hiếm khi cần cho giám sát.'] },
+      ],
+      app: 'tCamKit (từ 1.0): trong tLive chuột phải ô camera › Thông tin & chất lượng luồng – app đo thử 10 giây (chép nguyên luồng, không giải mã) và trả về FPS thật, bitrate, số lỗi kèm nhận xét, gợi ý; chỉ đọc, không đổi cấu hình camera. Dòng lệnh: tCamKit-cli --quality <camera> --seconds 15 [--json].',
+      faq: [
+        ['Hình giật do camera hay do máy tính?', 'Đo FPS thật: thấp hoặc có lỗi luồng → camera / mạng; số liệu tốt mà vẫn giật → máy xem giải mã không kịp.'],
+        ['Vì sao hình vỡ ô vuông khi có người đi qua?', 'Bitrate không đủ cho chuyển động – tăng bitrate trần hoặc giảm độ phân giải.'],
+        ['Đo chất lượng luồng có ảnh hưởng camera không?', 'Không – chỉ đọc luồng như một người xem thêm trong vài giây.'],
+      ],
+    },
+    en: {
+      slug: 'check-camera-stream-quality-stutter-lag-artifacts', name: 'Check camera stream quality when video stutters, lags or breaks up',
+      title: 'Camera video stutters, lags or breaks up: measure real FPS, bitrate and packet loss to find the cause | tCamKit',
+      desc: 'Camera video stuttering, blocky or lagging? Measure real FPS against the setting, bitrate and stream errors to tell network problems (Wi-Fi, switch, cable) from an overloaded camera or a slow viewing PC.',
+      h1: 'Check camera stream quality when video stutters, lags or breaks up',
+      lead: 'Short answer: measure three numbers over 10–15 seconds – real FPS, bitrate and stream errors. Real FPS below the setting or many errors (packet loss, broken frames) usually means the network (weak Wi-Fi, cable, switch) or an overloaded camera; good numbers but still stuttering means the viewing PC cannot decode fast enough (many main-stream tiles, H.265 on a weak PC).',
+      secs: [
+        { h: 'Three numbers to measure', ul: [
+          'Real FPS: frames per second actually received, compared with the camera setting.',
+          'Bitrate (kbps): real data received; too low for the resolution → blocky video on motion.',
+          'Stream errors: lost packets, broken frames, jumbled timestamps – signs of an unstable network.'] },
+        { h: 'Reading the results', ol: [
+          'Low real FPS + many errors: check Wi-Fi / cabling / PoE switch, try a direct cable.',
+          'Low real FPS, no errors: overloaded camera – lower resolution, disable some smart analytics, reduce simultaneous viewers.',
+          'Good numbers but stuttering on the PC: use the sub stream for multi-tile grids, set the sub stream to H.264, enable hardware decoding.',
+          '2K / 4K with bitrate below about 1.2 Mbps: raise the max bitrate (VBR) so motion does not break up.'] },
+        { h: 'Suggested stream settings', ul: [
+          'Sub stream (grid, phone): H.264, 640×360 – 704×576, 10–15 fps, 256–1024 kbps.',
+          'Main stream (recording, single view): H.265 or H.264, 15–25 fps – above 25 is rarely needed for surveillance.'] },
+      ],
+      app: 'tCamKit (since 1.0): in tLive right-click a camera tile › Stream info & quality – the app tests for 10 seconds (stream copy, no decoding) and returns real FPS, bitrate and error count with findings and tips; read-only, it never changes the camera. Command line: tCamKit-cli --quality <camera> --seconds 15 [--json].',
+      faq: [
+        ['Is the stutter caused by the camera or the PC?', 'Measure real FPS: low or with stream errors → camera / network; good numbers but still stuttering → the viewing PC cannot keep up.'],
+        ['Why does the picture turn blocky when someone walks past?', 'Not enough bitrate for motion – raise the max bitrate or lower the resolution.'],
+        ['Does measuring stream quality affect the camera?', 'No – it just reads the stream like one extra viewer for a few seconds.'],
+      ],
+    },
+  },
 ];
 
 /** đường dẫn trang tổng hợp (không có a) hoặc một bài – giống tFolderAudit: /bai-viet/<slug vi> · /en/guides/<slug en> */
