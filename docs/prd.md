@@ -21,6 +21,7 @@ tCamKit gộp lại: **một cửa sổ xem mọi camera**, kèm công cụ tìm
 | 0.7 | Gom cảnh báo từ camera (ONVIF events / ISAPI / Dahua) · kiểm tra sức khoẻ đầu ghi (chỉ đọc) + báo cáo bàn giao · xem lại nhiều kênh đồng bộ · sơ đồ mặt bằng · nối tNetKit / tFolderAudit | ✔ |
 | 0.8 | Gateway ghi trước sự kiện + cảnh báo chạy nền · tLive tự ghi khi camera báo người / xe, tự xoá bản ghi cũ, báo ổ đầy, bố cục đã lưu, phóng to số, khay hệ thống + khởi động cùng máy (ghi tiếp) · Sự kiện lọc ngày / thiết bị, xuất CSV, mở tRec · tRec khoá đoạn ghi · che mật khẩu trong lỗi ffmpeg, ffmpeg không mồ côi | ✔ |
 | 0.9 | Xem nhanh trên trang chủ (ghim kênh / bố cục) · khi mở app (bố cục / kiosk) · chế độ trưng bày · khoá app bằng mật khẩu (Free khoá khi mở; Pro: chỉ xem trực tiếp, tự khoá, khoá khi mở từ khay, thoát kiosk cần mật khẩu) · kênh riêng tư · nhật ký thao tác · dòng lệnh / MCP cần TCC_LOCK_PASS | ✔ |
+| 1.0 | tRec Công cụ nâng cao: tìm theo vùng · tua nhanh cả ngày · vùng che riêng tư khi xuất · gói bằng chứng SHA-256 · cố vấn chất lượng luồng · ONVIF chịu giờ camera lệch · PTZ bằng tay cầm · Gateway: MQTT / Home Assistant, xem HLS ít dữ liệu | ✔ |
 
 ## Quyết định kỹ thuật
 
