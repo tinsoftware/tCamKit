@@ -318,9 +318,14 @@ destructor TCamDlg.Destroy;
 begin
   if FThread <> nil then
   begin
+    // ffprobe / ONVIF / API kênh không dừng giữa chừng được (tới 15 giây) – không chờ: luồng chỉ ghi vào trường của chính nó,
+    // để nó tự giải phóng khi xong (Huỷ hộp thoại lúc đang Kiểm tra luồng trên IP sai trước đây đơ cả app)
     FThread.Cancel := True;
-    FThread.WaitFor;
-    FreeAndNil(FThread);
+    if FThread.Finished then
+      FThread.Free
+    else
+      FThread.FreeOnTerminate := True;
+    FThread := nil;
   end;
   inherited Destroy;
 end;

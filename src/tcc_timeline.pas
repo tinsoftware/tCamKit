@@ -39,7 +39,9 @@ function SegDays(const CamDir: string): TStrArr;
 { đoạn video chứa thời điểm T (-1 nếu không có); Offset = giây tính từ đầu đoạn }
 function SegAt(const Segs: TSegs; T: TDateTime; out Offset: Double): Integer;
 { ghi danh sách ffconcat các đoạn video giao với [T0, T1]; trả số tệp đưa vào (0 = không có hình trong khoảng đó) }
-function WriteConcat(const Segs: TSegs; T0, T1: TDateTime; const ListFile: string): Integer;
+{ WithDuration: thêm "duration" (giờ thật của mỗi đoạn trong khoảng) – dòng thời gian của danh sách khớp giờ ghi kể cả khi thời lượng
+  tệp lệch mtime (tìm theo vùng đổi giây → giờ). Không dùng khi phát / xuất: đoạn ngắn hơn khai báo sẽ thành khoảng đứng hình }
+function WriteConcat(const Segs: TSegs; T0, T1: TDateTime; const ListFile: string; WithDuration: Boolean = False): Integer;
 { tham số ffmpeg xuất đoạn [T0, T1] (danh sách đã ghi bằng WriteConcat) ra Out (MP4, chép nguyên hình) }
 function ClipArgs(const ListFile, OutFile: string): TStrArr;
 { tham số ffplay tua nhanh: Speed 1 / 2 / 4 / 8 / 16 (bỏ tiếng khi > 2) }
@@ -522,7 +524,7 @@ begin
   Result := '''' + StringReplace(P, '''', '''\''''', [rfReplaceAll]) + '''';
 end;
 
-function WriteConcat(const Segs: TSegs; T0, T1: TDateTime; const ListFile: string): Integer;
+function WriteConcat(const Segs: TSegs; T0, T1: TDateTime; const ListFile: string; WithDuration: Boolean): Integer;
 var
   sl: TStringList;
   i: Integer;
@@ -537,6 +539,8 @@ begin
       if Segs[i].IsImage or (Segs[i].T1 <= T0) or (Segs[i].T0 >= T1) then
         Continue;
       sl.Add('file ' + QuoteConcat(Segs[i].Path));
+      if WithDuration then
+        sl.Add('duration ' + FmtSecs((Min(T1, Segs[i].T1) - Max(T0, Segs[i].T0)) * SecsPerDay));
       if T0 > Segs[i].T0 then
       begin
         a := (T0 - Segs[i].T0) * SecsPerDay;

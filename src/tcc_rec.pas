@@ -10,7 +10,7 @@ unit tcc_rec;
 interface
 
 uses
-  Classes, SysUtils, Math, Types, Controls, Graphics, ExtCtrls, StdCtrls, ComCtrls, Forms, Dialogs, LCLType,
+  Classes, SysUtils, Math, Types, Controls, Graphics, ExtCtrls, StdCtrls, ComCtrls, Forms, Dialogs, LCLType, Process, SyncObjs,
   tcc_ui, tcc_field, tcc_combo, tcc_modes, tcc_view, tcc_cams, tcc_timeline, tcc_events, tcc_forensic, tcc_menu;
 
 type
@@ -83,6 +83,14 @@ type
     FWkSegs: TSegs;
     FWkT0, FWkT1: TDateTime;
     FWkRow: Integer;
+    FWkFolder: string;        // hàng của tìm theo vùng – tìm lại theo thư mục khi xong (người dùng có thể đổi ngày / F5 trong lúc chờ)
+    FWkDay: TDateTime;
+    FWkOk: Boolean;
+    FWkDamaged: Boolean;
+    FWkProc: TProcess;        // ffmpeg của tìm theo vùng – CancelRegion dừng (FWkLock)
+    FWkLock: TCriticalSection;
+    FWkStop: Boolean;
+    procedure CancelRegion;
     procedure ToolsClick(Sender: TObject);
     procedure ToolPick(Sender: TObject);
     function CurRow(out Rw: TTlRow): Boolean;
@@ -127,6 +135,9 @@ type
     procedure ListDbl(Sender: TObject);
     procedure CutDone(Ok: Boolean; const Err: string);
     procedure Scan;
+    procedure FillList;
+    procedure SizeTlBox;
+    procedure WorkResize(Sender: TObject);
     function SelItem: Integer;
     procedure PlayPath(const FN: string);
   public
@@ -527,7 +538,8 @@ begin
   FTl.ShowHint := True;
   FTl.Hint := _('Thanh xanh = đoạn đã ghi · vạch cam = ảnh chụp · vạch đỏ = cảnh báo do camera phát hiện. Bấm chọn giờ, bấm đúp để phát, lăn chuột phóng to, Shift + kéo chọn đoạn.');
   FTl.Height := FTl.PrefH;
-  FTlBox.Height := Min(FTl.PrefH, S(330));
+  SizeTlBox;
+  Work.OnResize := @WorkResize;
 
   FList := TListView.Create(Self);
   FList.Parent := Work;
@@ -599,13 +611,12 @@ var
   rdir: string;
   dirs: TSearchRec;
   files: TSearchRec;
-  it: TListItem;
   r: TRecItem;
-  i, j: Integer;
+  n: Integer;
   ext: string;
-  tmp: TRecItem;
 begin
   FItems := nil;
+  n := 0;
   rdir := IncludeTrailingPathDelimiter(Root);
   if FindFirst(rdir + '*', faDirectory, dirs) = 0 then
   try
@@ -626,8 +637,10 @@ begin
             r.When := FileDateToDateTime(files.Time);
           r.Size := files.Size;
           r.IsImage := ext = '.jpg';
-          SetLength(FItems, Length(FItems) + 1);
-          FItems[High(FItems)] := r;
+          if n >= Length(FItems) then
+            SetLength(FItems, Max(256, Length(FItems) * 2));   // tăng gấp đôi – không cấp lại mỗi tệp
+          FItems[n] := r;
+          Inc(n);
         until FindNext(files) <> 0;
       finally
         FindClose(files);
@@ -636,13 +649,35 @@ begin
   finally
     FindClose(dirs);
   end;
+  SetLength(FItems, n);
   // mới nhất trước (sắp xếp nhanh – hàng chục nghìn tệp đến theo thứ tự cũ → mới là trường hợp xấu nhất của sắp xếp chèn)
   SortItemsDesc(FItems);
+  FillList;
+  SetStatus(Format(_('%d tệp trong %s'), [Length(FItems), Root]));
+end;
+
+{ danh sách chỉ hiện tệp của NGÀY đang chọn trên thanh thời gian (tối đa 3000 hàng): 46 000 hàng (16 camera × 30 ngày) làm GTK đo từng
+  hàng → mở tRec đơ ~4,5 giây. Chưa có ngày (thư mục không có đoạn ghi đúng tên): 1000 tệp mới nhất }
+procedure TRecView.FillList;
+const
+  MAX_LIST = 3000;
+var
+  it: TListItem;
+  i, shown: Integer;
+  dayOn: Boolean;
+begin
+  dayOn := (FTl <> nil) and (FTl.FDay > 0);
+  shown := 0;
   FList.Items.BeginUpdate;
   try
     FList.Items.Clear;
     for i := 0 to High(FItems) do
     begin
+      if dayOn and (Trunc(FItems[i].When) <> Trunc(FTl.FDay)) then
+        Continue;
+      if (shown >= MAX_LIST) or (not dayOn and (shown >= 1000)) then
+        Break;
+      Inc(shown);
       it := FList.Items.Add;
       it.Caption := FItems[i].Cam;
       it.SubItems.Add(FormatDateTime('yyyy-mm-dd hh:nn:ss', FItems[i].When));
@@ -654,7 +689,6 @@ begin
   finally
     FList.Items.EndUpdate;
   end;
-  SetStatus(Format(_('%d tệp trong %s'), [Length(FItems), Root]));
 end;
 
 function TRecView.SelItem: Integer;
@@ -759,7 +793,8 @@ begin
   if FPlayList <> '' then
     SysUtils.DeleteFile(FPlayList);
   FDays.Free;
-  inherited Destroy;
+  inherited Destroy;   // CancelJob → CancelRegion (dùng FWkLock) → giải phóng khoá sau
+  FWkLock.Free;
 end;
 
 { các ngày có đoạn ghi (mọi camera), mới nhất chọn sẵn }
@@ -843,9 +878,28 @@ begin
   if Length(FTl.FRows) > 0 then
     FTl.FRow := 0;
   FTl.Height := FTl.PrefH;
-  FTlBox.Height := Min(FTl.PrefH, S(330));
+  SizeTlBox;
   FTlBox.VertScrollBar.Position := 0;
   FTl.Invalidate;
+  FillList;   // danh sách tệp theo ngày vừa chọn
+end;
+
+{ thanh thời gian cao tối đa S(330) và 45 % vùng làm việc – 1280×620 ở 175 % trước đây đẩy danh sách tệp xuống còn 0 px (Cắt đoạn / Xoá
+  cần chọn trong danh sách) }
+procedure TRecView.SizeTlBox;
+var
+  lim: Integer;
+begin
+  lim := S(330);
+  if Work.ClientHeight > S(200) then
+    lim := Min(lim, Work.ClientHeight * 45 div 100);
+  FTlBox.Height := Max(S(60), Min(FTl.PrefH, lim));
+end;
+
+procedure TRecView.WorkResize(Sender: TObject);
+begin
+  if (FTl <> nil) and (FTlBox <> nil) then
+    SizeTlBox;
 end;
 
 procedure TRecView.DayChange(Sender: TObject);
@@ -1416,6 +1470,8 @@ begin
     SysUtils.DeleteFile(jpg);
   end;
   FWkRow := FTl.FRow;
+  FWkFolder := rw.Dir;
+  FWkDay := FTl.FDay;
   FWkRect := rr[0];
   FWkSens := 0.03;
   if FTl.FSel1 > FTl.FSel0 then
@@ -1430,22 +1486,101 @@ begin
   end;
   FWkSegs := Copy(rw.Segs);
   FWkList := UniqueTempFile('tccrs', '.ffconcat');
-  if WriteConcat(FWkSegs, FWkT0, FWkT1, FWkList) = 0 then
+  if WriteConcat(FWkSegs, FWkT0, FWkT1, FWkList, True) = 0 then
   begin
     SysUtils.DeleteFile(FWkList);
     Info(_('Không có đoạn ghi nào trong khoảng đã chọn.'));
     Exit;
   end;
   FWkHits := nil;
-  RunWork(@WorkRegion, Format(_('Đang tìm thay đổi trong vùng đã chọn – %s'), [rw.Cam]), @RegionDone);
+  FWkStop := False;
+  if FWkLock = nil then
+    FWkLock := TCriticalSection.Create;
+  RunWork(@WorkRegion, Format(_('Đang tìm thay đổi trong vùng đã chọn – %s'), [rw.Cam]), @RegionDone, @CancelRegion);
 end;
 
+{ luồng nền: ffmpeg đọc cả ngày có thể chạy hàng chục phút → dừng được (CancelRegion), chỉ giữ dòng pts_time (đêm mưa / hồng ngoại
+  in rất nhiều dòng), báo lỗi khi ffmpeg lỗi (không nói nhầm "không thấy thay đổi") }
 procedure TRecView.WorkRegion;
 var
-  o: string;
+  p: TProcess;
+  a: TStrArr;
+  i, n, k: Integer;
+  buf, pend, keep, ln, tail: string;
 begin
-  RunCapture(FFmpegExe, RegionSearchArgs(FWkList, FWkRect, FWkSens), o, 0);
-  FWkHits := ParseRegionHits(o, 10);
+  FWkOk := False;
+  keep := '';
+  tail := '';
+  pend := '';
+  a := RegionSearchArgs(FWkList, FWkRect, FWkSens);
+  p := TProcess.Create(nil);
+  try
+    p.Executable := FFmpegExe;
+    for i := 0 to High(a) do
+      p.Parameters.Add(a[i]);
+    p.Options := [poUsePipes, poStderrToOutPut, poNoConsole];
+    p.ShowWindow := swoHIDE;
+    FWkLock.Enter;
+    try
+      if FWkStop then
+        Exit;
+      FWkProc := p;
+    finally
+      FWkLock.Leave;
+    end;
+    ExecuteGuarded(p);
+    repeat
+      n := p.Output.NumBytesAvailable;
+      if n > 0 then
+      begin
+        SetLength(buf, n);
+        n := p.Output.Read(buf[1], n);
+        pend := pend + Copy(buf, 1, n);
+        repeat
+          k := Pos(#10, pend);
+          if k = 0 then
+            Break;
+          ln := Copy(pend, 1, k - 1);
+          Delete(pend, 1, k);
+          if Pos('pts_time:', ln) > 0 then
+            keep := keep + ln + #10
+          else if Trim(ln) <> '' then
+            tail := RightStr(tail + ln + #10, 4000);   // để báo lỗi
+        until False;
+      end
+      else if p.Running then
+        Sleep(30);
+    until (not p.Running) and (p.Output.NumBytesAvailable = 0);
+    FWkLock.Enter;
+    FWkProc := nil;
+    FWkLock.Leave;
+    if FWkStop then
+      raise Exception.Create(_('Đã dừng.'));
+    if p.ExitCode <> 0 then
+      raise Exception.Create(FriendlyErr(tail));
+    FWkHits := ParseRegionHits(keep, 10);
+    FWkDamaged := RegionHadDamage(tail);
+    FWkOk := True;
+  finally
+    FWkLock.Enter;
+    FWkProc := nil;
+    FWkLock.Leave;
+    p.Free;
+  end;
+end;
+
+procedure TRecView.CancelRegion;
+begin
+  if FWkLock = nil then
+    Exit;
+  FWkLock.Enter;
+  try
+    FWkStop := True;
+    if (FWkProc <> nil) and FWkProc.Running then
+      FWkProc.Terminate(1);
+  finally
+    FWkLock.Leave;
+  end;
 end;
 
 procedure TRecView.RegionDone(Ok: Boolean; const Err: string);
@@ -1458,12 +1593,24 @@ begin
     Fail(Err);
     Exit;
   end;
-  if (FWkRow < 0) or (FWkRow > High(FTl.FRows)) then
+  // hàng có thể đã đổi (đổi ngày / F5 / mở thư mục khác trong lúc chờ) → tìm lại theo thư mục, bỏ kết quả nếu đã sang ngày khác
+  if FTl.FDay <> FWkDay then
+  begin
+    Info(_('Đã đổi ngày trong lúc tìm – chọn lại ngày cũ rồi tìm lại để xem kết quả.'));
+    Exit;
+  end;
+  FWkRow := -1;
+  for i := 0 to High(FTl.FRows) do
+    if SameText(FTl.FRows[i].Dir, FWkFolder) then
+      FWkRow := i;
+  if FWkRow < 0 then
     Exit;
   SetLength(FTl.FRows[FWkRow].Hits, Length(FWkHits));
   for i := 0 to High(FWkHits) do
     FTl.FRows[FWkRow].Hits[i] := ConcatToWall(FWkSegs, FWkT0, FWkT1, FWkHits[i]);
   FTl.Invalidate;
+  if FWkDamaged then
+    Info(_('Cảnh báo: có đoạn ghi hỏng / đọc dở trong khoảng này – kết quả có thể thiếu.'));
   if Length(FWkHits) = 0 then
     Info(_('Không thấy thay đổi nào trong vùng đã chọn.'))
   else
@@ -1568,11 +1715,13 @@ begin
     FWkSrc := FItems[i].Path;
     FWkCam := FItems[i].Cam;
     FWkList := '';
+    FWkT0 := 0;   // tệp đoạn ghi: giờ lấy từ tên tệp
   end
   else if (FTl.FRow >= 0) and (FTl.FRow <= High(FTl.FRows)) and (FTl.FSel1 > FTl.FSel0) then
   begin
     rw := FTl.FRows[FTl.FRow];
     FWkCam := rw.Cam;
+    FWkT0 := FTl.FSel0;   // giờ đầu đoạn chọn → "Bắt đầu ghi" trong gói (tên clip_… không phải tên đoạn ghi)
     FWkList := UniqueTempFile('tccev', '.ffconcat');
     if WriteConcat(rw.Segs, FTl.FSel0, FTl.FSel1, FWkList) = 0 then
     begin
@@ -1605,7 +1754,7 @@ begin
       Exit;
     end;
   end;
-  FWkOut := MakeEvidence(FWkSrc, FWkCam, IncludeTrailingPathDelimiter(DefaultOutputDir) + 'bang-chung', FWkErr);   {noi18n}
+  FWkOut := MakeEvidence(FWkSrc, FWkCam, IncludeTrailingPathDelimiter(DefaultOutputDir) + 'bang-chung', FWkErr, FWkT0);   {noi18n}
 end;
 
 procedure TRecView.EvidenceDone(Ok: Boolean; const Err: string);

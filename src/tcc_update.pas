@@ -256,7 +256,9 @@ var
   i: Integer;
 begin
   // proxy: curl tự đọc HTTPS_PROXY / ALL_PROXY của hệ thống
-  Result := ['-sS', '-L', '-m', '600', '-A', AppName + '/' + AppVersion, '-H', 'Accept: application/vnd.github+json'];
+  // chỉ https, kể cả khi chuyển hướng (-L) – không để một chuyển hướng hạ xuống http tráo tệp cập nhật
+  Result := ['-sS', '-L', '--proto', '=https', '--proto-redir', '=https', '-m', '600', '-A', AppName + '/' + AppVersion,
+    '-H', 'Accept: application/vnd.github+json'];
   for i := 0 to High(Extra) do
     Result := Concat(Result, [Extra[i]]);
 end;
@@ -483,7 +485,13 @@ begin
     Err := Format('size %d <> %d', [FileSizeOf(ZipFile), U.AssetSize]);
     Exit;
   end;
-  if U.Sha256 <> '' then
+  // không có SHA-256 thì KHÔNG cài (trước: bỏ qua kiểm tra) – GitHub luôn ghi "digest" cho tệp phát hành
+  if U.Sha256 = '' then
+  begin
+    Err := 'no SHA-256';   {noi18n}
+    DeleteFile(ZipFile);
+    Exit;
+  end;
   begin
     got := Sha256File(ZipFile);
     if got <> U.Sha256 then

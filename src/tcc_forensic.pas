@@ -57,11 +57,14 @@ function ParseRegionHits(const Output: string; MergeSec: Double): TDoubleArr;
 { giây Sec trên dòng thời gian của danh sách WriteConcat(Segs, T0, T1) → giờ thật (bỏ qua khoảng trống giữa các đoạn ghi) }
 function ConcatToWall(const Segs: TSegs; T0, T1: TDateTime; Sec: Double): TDateTime;
 
+{ đầu ra ffmpeg của tìm theo vùng có báo đoạn ghi hỏng / đọc dở (ffmpeg vẫn thoát 0 và đọc tiếp) }
+function RegionHadDamage(const Output: string): Boolean;
+
 { chạy thử luồng Seconds giây (ffprobe + ffmpeg -f null) → báo cáo chất lượng }
 function CheckQuality(const Url: string; Seconds: Integer): TQualityReport;
 
 { gói bằng chứng: tạo thư mục OutDir/bang-chung_<tên>_<giờ>/ – trả đường dẫn thư mục, Err nếu lỗi }
-function MakeEvidence(const Clip, CamTitle, OutDir: string; out Err: string): string;
+function MakeEvidence(const Clip, CamTitle, OutDir: string; out Err: string; Start: TDateTime = 0): string;
 
 implementation
 
@@ -285,6 +288,12 @@ begin
   end;
 end;
 
+function RegionHadDamage(const Output: string): Boolean;
+begin
+  Result := ContainsText(Output, 'moov atom not found') or ContainsText(Output, 'Invalid data found') or
+    ContainsText(Output, 'Impossible to open') or ContainsText(Output, 'error while decoding');
+end;
+
 { ───────── cố vấn chất lượng luồng ───────── }
 
 function LastValue(const S, Key: string): string;
@@ -338,13 +347,13 @@ begin
   Result.NominalFps := info.Fps;
   Result.Audio := info.Audio;
   // chạy thử: chép nguyên luồng (không giải mã → đo đúng bitrate mạng) ra tệp tạm; -progress in frame / total_size / out_time_us
-  tmp := UniqueTempFile('tccq', '.ts');
+  tmp := UniqueTempFile('tccq', '.mkv');   // MKV: MPEG-TS biến MJPEG (camera HTTP) thành luồng dữ liệu riêng → đếm 0 gói
   if StartsText('rtsp', Url) then
     args := Join(['-hide_banner', '-loglevel', 'warning', '-nostats', '-progress', 'pipe:1', '-rtsp_transport', 'tcp', '-timeout', '8000000',
-      '-i', Url, '-t', IntToStr(Seconds), '-map', '0:v:0', '-c', 'copy', '-f', 'mpegts', '-y', tmp])
+      '-i', Url, '-t', IntToStr(Seconds), '-map', '0:v:0', '-c', 'copy', '-f', 'matroska', '-y', tmp])
   else
     args := Join(['-hide_banner', '-loglevel', 'warning', '-nostats', '-progress', 'pipe:1', '-i', Url,
-      '-t', IntToStr(Seconds), '-map', '0:v:0', '-c', 'copy', '-f', 'mpegts', '-y', tmp]);
+      '-t', IntToStr(Seconds), '-map', '0:v:0', '-c', 'copy', '-f', 'matroska', '-y', tmp]);
   Result.Frames := 0;
   try
     RunCapture(FFmpegExe, args, o, (Seconds + 25) * 1000);
@@ -417,7 +426,7 @@ begin
   Result := StringReplace(StringReplace(StringReplace(S, '&', '&amp;', [rfReplaceAll]), '<', '&lt;', [rfReplaceAll]), '>', '&gt;', [rfReplaceAll]);
 end;
 
-function MakeEvidence(const Clip, CamTitle, OutDir: string; out Err: string): string;
+function MakeEvidence(const Clip, CamTitle, OutDir: string; out Err: string; Start: TDateTime): string;
 var
   dir, dst, sheet, hash, o, name, html: string;
   src, fs: TFileStream;
@@ -481,7 +490,10 @@ begin
   if (FFmpegExe <> '') and (dur > 0) then
     RunCapture(FFmpegExe, ['-hide_banner', '-loglevel', 'error', '-y', '-i', Clip, '-vf',
       'fps=' + FormatFloat('0.#####', 12 / dur, DotFmt) + ',scale=320:-2,tile=4x3', '-frames:v', '1', sheet], o, 120000);   {noi18n}
-  if not ParseSegName(ExtractFileName(Clip), t0) then
+  // Start: giờ đầu của đoạn chọn trên thanh thời gian (tệp xuất clip_… không mang tên dạng đoạn ghi)
+  if Start > 0 then
+    t0 := Start
+  else if not ParseSegName(ExtractFileName(Clip), t0) then
     t0 := 0;
   // 4. manifest.json – không tài khoản / mật khẩu / địa chỉ camera
   root := TJSONObject.Create;

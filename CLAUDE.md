@@ -132,6 +132,23 @@ Kế hoạch và lộ trình: `docs/prd.md`.
   Gateway HLS `/hls/<i>/index.m3u8` + `seg_NNNNN.ts` (chỉ hai mẫu tên), ffmpeg luồng phụ chép nguyên chạy từ vòng chính (`TickHls` –
   `ExecuteGuarded` gắn PDEATHSIG / Job Object, luồng yêu cầu web sống ngắn), thư mục `DataDir/hls/<i>` quyền 700, dừng sau 60 giây không ai xem.
   CLI `--timelapse --region-search --mask --evidence --quality`, `--clip … --masked`.
+- **Rà soát 1.0.x (3 agent độc lập):** tiến trình con đóng mọi fd ≥ 3 sau fork (`TOrphanGuard.ChildForked`, `RunCapture` – FPC không đặt CLOEXEC:
+  ffmpeg mồ côi giữ socket nghe 8787 → Gateway chạy lại "Binding of socket failed"); ffmpeg chuyển động / luồng xem / curl nghe sự kiện qua
+  `ExecuteGuarded`. Bỏ qua **SIGPIPE** (tcc_sys initialization – broker MQTT ngắt làm chết cả Gateway). `DefaultFormatSettings.TimeSeparator := ':'`.
+  Khoá app: chỉ `--gateway run` được miễn (status / channel / set / web-pass / cleanup… cần `TCC_LOCK_PASS`); `TLiveView.ImportFile` cần
+  `RequireAdmin` (mở / kéo thả tệp danh sách). Tệp xuất .tcc / .m3u: `ScrubSecrets` cả đường dẫn (`?pwd=` / `password=` / `token=`). MCP: `PrivateNames`
+  lọc kênh riêng tư ở `recordings` / `camera_events` / `gateway_events`; nhớ lần kiểm mật khẩu khoá đúng (`GLockOkFor` theo `CamsLockJson`); `mcp-snapshots`
+  quyền 700, giữ 50 ảnh. Gateway web: `TGwHttpConnection` (thân > 64 KB → 413 trước khi đọc, `IOTimeout` 20 giây), tối đa 64 kết nối (`DoConnect`),
+  `C.Live` dừng ngoài `FLock`. `SaveTextFileSafe` tên tạm riêng từng tiến trình / luồng. Cập nhật: thiếu SHA-256 thì không cài, curl `--proto =https`.
+  PBKDF2 tính sẵn trạng thái ipad / opad (`TSha256Ctx` chép theo giá trị) + giải hex bằng bảng – mở khoá 2,6 → 0,9 giây. `HasStatus` (401 / 404 / 461 đứng
+  riêng – số trong địa chỉ `0x…401…` / bitrate làm báo nhầm "Sai mật khẩu"). tLive: bề rộng ảnh theo ô (`TileStreamW` + `TTile.WCap`, Tick tạo lại luồng lệch
+  > 25 %), `-threads 1` cho ô ≤ 640. Tìm theo vùng: `WriteConcat(…, WithDuration)` (giờ đúng khi thời lượng tệp lệch mtime), dừng được (`RunWork(…, Cancel)`,
+  `TModeView.FJobCancel`), báo lỗi ffmpeg / đoạn hỏng (`RegionHadDamage`), gắn kết quả theo thư mục + ngày. `CheckQuality` tệp tạm MKV (MJPEG). Gói bằng chứng
+  nhận giờ đầu đoạn chọn. PTZ: gửi lại `ContinuousMove` mỗi 3 giây khi giữ cần / nút / phím (Timeout PT5S). ONVIF lệch giờ: thêm FailedAuthentication /
+  MessageExpired / InvalidSecurity. tRec: danh sách chỉ ngày đang chọn (≤ 3000 dòng – 46 000 dòng làm GTK đơ 4,5 giây), thanh thời gian ≤ 45 % vùng làm việc.
+  Xem nhanh / hộp Thêm camera không chờ luồng (FGrave / FreeOnTerminate). Hộp Sự kiện: 7 / 30 ngày nạp lại ≤ 15 giây / lần, giữ dòng chọn theo sự kiện.
+  CLI: `TCC_CAM_PASS`, gõ mật khẩu không hiện chữ. **Chưa làm:** giao diện giữ danh sách camera / cấu hình khoá trong bộ nhớ – `--add` / `--lock set` từ dòng
+  lệnh lúc app đang mở bị lần lưu sau của app ghi đè; chữ ký Ed25519 cho tệp cập nhật.
 - **Tệp tạm trong luồng nền dùng `UniqueTempFile`** (tcc_sys – mã tiến trình + luồng + bộ đếm). `GetTempFileName` của FPC chỉ trả tên chưa có, hai luồng nhận cùng tên rồi xoá tệp cấu hình curl của nhau (đã gặp ở kiểm tra sức khoẻ song song).
 - Luồng nền (`TCamStream`, quét, kiểm tra luồng) **không gọi ngược** vào giao diện: giao diện hỏi trạng thái theo bộ đếm giờ (120 – 300 ms).
 - Không giữ khóa trong lúc chờ mạng / tiến trình con. Lõi không phụ thuộc LCL để `tCamKit-cli` build bằng `fpc` thường.

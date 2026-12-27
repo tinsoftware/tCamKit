@@ -240,6 +240,7 @@ end;
 
 destructor TTccPopup.Destroy;
 begin
+  Application.RemoveAsyncCalls(Self);   // Fire chờ trong QueueAsyncCall – menu bị huỷ trước đó thì không gọi vào đối tượng đã giải phóng
   FIcons.Free;
   FForm.Free;
   inherited Destroy;

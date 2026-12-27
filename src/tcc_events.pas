@@ -700,7 +700,8 @@ begin
   sl := TStringList.Create;
   try
     sl.Add('user = "' + StringReplace(StringReplace(FCam.User + ':' + FCam.Pass, '\', '\\', [rfReplaceAll]), '"', '\"', [rfReplaceAll]) + '"');   {noi18n}
-    WritePrivateFile(cfg, sl.Text);   // quyền 600 ngay khi tạo, không có lúc người khác đọc được
+    if not WritePrivateFile(cfg, sl.Text) then   // tên đã có (người khác tạo sẵn) → không để curl đọc tệp lạ
+      Exit;
   finally
     sl.Free;
   end;
@@ -876,12 +877,21 @@ begin
       SetState(esUnsupported, _('Thiết bị chưa có địa chỉ IP.'));
       Break;
     end;
-    if FMethod = 'isapi' then   {noi18n}
-      ok := RunStream(HttpBase(FCam) + '/ISAPI/Event/notification/alertStream', True)   {noi18n}
-    else if FMethod = 'dahua' then   {noi18n}
-      ok := RunStream(HttpBase(FCam) + '/cgi-bin/eventManager.cgi?action=attach&codes=%5BAll%5D&heartbeat=5', False)   {noi18n}
-    else
-      ok := RunOnvif;
+    // lỗi lạ (JSON / XML hỏng, hết bộ nhớ tạm…) không được kết thúc luồng âm thầm – sự kiện camera sẽ ngừng tới khi mở lại app
+    try
+      if FMethod = 'isapi' then   {noi18n}
+        ok := RunStream(HttpBase(FCam) + '/ISAPI/Event/notification/alertStream', True)   {noi18n}
+      else if FMethod = 'dahua' then   {noi18n}
+        ok := RunStream(HttpBase(FCam) + '/cgi-bin/eventManager.cgi?action=attach&codes=%5BAll%5D&heartbeat=5', False)   {noi18n}
+      else
+        ok := RunOnvif;
+    except
+      on E: Exception do
+      begin
+        ok := False;
+        SetState(esError, ScrubSecrets(E.Message));
+      end;
+    end;
     if FStop then
       Break;
     if State = esUnsupported then

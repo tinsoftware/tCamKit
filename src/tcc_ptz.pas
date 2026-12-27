@@ -67,6 +67,9 @@ type
     FJoyRetry: Integer;     // đếm nhịp tới lần dò lại
     FJoyMoving: Boolean;    // lệnh quay đang chạy là của tay cầm
     FJoyKey: string;        // vận tốc đã lượng tử gửi lần cuối
+    FJoyLast: QWord;
+    FMoveIdx: Integer;      // hướng đang giữ bằng chuột / phím – gửi lại mỗi 3 giây (Timeout PT5S)
+    FMoveLast: QWord;        // lúc gửi lệnh quay cuối – ContinuousMove có Timeout PT5S, giữ cần thì gửi lại mỗi 3 giây
     FJoyBtns: Cardinal;
     LJoy: TLabel;
     procedure JoyTick(Sender: TObject);
@@ -370,6 +373,9 @@ var
   qx, qy, qz, i: Integer;
   k: string;
 begin
+  // giữ nút hướng / phím mũi tên lâu hơn 5 giây: camera tự dừng theo Timeout của ContinuousMove → gửi lại lệnh
+  if FMoving and not FJoyMoving and (GetTickCount64 - FMoveLast > 3000) then
+    Move(FMoveIdx);
   if not FJoy then
   begin
     // dò lại mỗi 3 giây (cắm tay cầm khi bảng đang mở)
@@ -419,7 +425,7 @@ begin
   qy := Round(y * sp * 10);
   qz := Round(z * sp * 10);
   k := IntToStr(qx) + ',' + IntToStr(qy) + ',' + IntToStr(qz);
-  if k = FJoyKey then
+  if (k = FJoyKey) and not (FJoyMoving and (GetTickCount64 - FJoyLast > 3000)) then
     Exit;
   if (qx = 0) and (qy = 0) and (qz = 0) then
   begin
@@ -435,6 +441,7 @@ begin
     FJoyMoving := True;
     FMoving := True;
     FWorker.Push(Cmd('M', qx / 10, qy / 10, qz / 10));
+    FJoyLast := GetTickCount64;
   end;
   FJoyKey := k;
 end;
@@ -457,6 +464,8 @@ begin
     Exit;
   end;
   FMoving := True;
+  FMoveIdx := Idx;
+  FMoveLast := GetTickCount64;
   FWorker.Push(Cmd('M', DIR_PAN[Idx] * Speed, DIR_TILT[Idx] * Speed, DIR_ZOOM[Idx] * Speed));
 end;
 

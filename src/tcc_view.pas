@@ -39,6 +39,7 @@ type
     FStatusText: string;
     FJob: TThread;
     FJobMsg: string;
+    FJobCancel: TWorkProc;
     FJobDone: TJobDone;
     FTimer: TTimer;
     FOnHome: TNotifyEvent;
@@ -60,7 +61,8 @@ type
     procedure SetStatus(const S: string);
     { chạy việc nền; Done gọi trên luồng giao diện khi xong }
     function RunFF(const Args: array of string; TotalSec: Double; const Msg: string; Done: TJobDone): Boolean;
-    function RunWork(W: TWorkProc; const Msg: string; Done: TJobDone): Boolean;
+    { Cancel (tuỳ chọn): gọi từ luồng giao diện khi bấm dòng trạng thái / rời chế độ – phải làm việc nền kết thúc sớm (VD dừng ffmpeg) }
+    function RunWork(W: TWorkProc; const Msg: string; Done: TJobDone; Cancel: TWorkProc = nil): Boolean;
     function Busy: Boolean;
     procedure CancelJob;
     procedure StatusClick(Sender: TObject);
@@ -348,11 +350,12 @@ begin
   end;
   FJobMsg := Msg;
   FJobDone := Done;
+  FJobCancel := nil;
   FJob := TFFTask.Create(FFmpegExe, Args, TotalSec);
   SetStatus(Msg);
 end;
 
-function TModeView.RunWork(W: TWorkProc; const Msg: string; Done: TJobDone): Boolean;
+function TModeView.RunWork(W: TWorkProc; const Msg: string; Done: TJobDone; Cancel: TWorkProc): Boolean;
 begin
   Result := not Busy;
   if not Result then
@@ -362,6 +365,7 @@ begin
   end;
   FJobMsg := Msg;
   FJobDone := Done;
+  FJobCancel := Cancel;
   FJob := TWorker.Create(W);
   SetStatus(Msg);
 end;
@@ -374,12 +378,23 @@ end;
 
 { việc ffmpeg dài (tải đoạn ghi, xuất…) dừng được bằng cách bấm dòng trạng thái }
 procedure TModeView.StatusClick(Sender: TObject);
+
+  function Running: Boolean;
+  begin
+    // trong lúc hộp hỏi mở, Tick vẫn chạy và có thể đã giải phóng FJob (việc vừa xong) → hỏi lại sau hộp thoại
+    Result := ((FJob is TFFTask) and not TFFTask(FJob).Finished) or
+      ((FJob is TWorker) and not TWorker(FJob).Finished and Assigned(FJobCancel));
+  end;
+
 begin
-  if (FJob is TFFTask) and not TFFTask(FJob).Finished then
-    // trong lúc hộp hỏi mở, Tick vẫn chạy và có thể đã giải phóng FJob (việc vừa xong) → kiểm tra lại
-    if (MessageDlg(AppName, _('Dừng việc đang chạy?'), mtConfirmation, [mbYes, mbNo], 0) = mrYes) and
-      (FJob is TFFTask) and not TFFTask(FJob).Finished then
-      TFFTask(FJob).Cancel;   // Tick nhận kết thúc như bình thường (lỗi "Đã dừng.")
+  if not Running then
+    Exit;
+  if (MessageDlg(AppName, _('Dừng việc đang chạy?'), mtConfirmation, [mbYes, mbNo], 0) <> mrYes) or not Running then
+    Exit;
+  if FJob is TFFTask then
+    TFFTask(FJob).Cancel   // Tick nhận kết thúc như bình thường (lỗi "Đã dừng.")
+  else
+    FJobCancel;
 end;
 
 procedure TModeView.CancelJob;
@@ -387,7 +402,9 @@ begin
   if FJob = nil then
     Exit;
   if FJob is TFFTask then
-    TFFTask(FJob).Cancel;
+    TFFTask(FJob).Cancel
+  else if Assigned(FJobCancel) then
+    FJobCancel;   // không thì WaitFor dưới đây treo giao diện tới khi việc nền tự xong (VD tìm theo vùng cả ngày)
   FJob.WaitFor;
   FreeAndNil(FJob);
 end;
@@ -416,7 +433,14 @@ begin
   begin
     fin := TWorker(FJob).Finished;
     if not fin then
+    begin
+      if Assigned(FJobCancel) then
+      begin
+        SetStatus(FJobMsg + '  ·  ' + _('bấm vào đây để dừng'));
+        FStatus.Cursor := crHandPoint;
+      end;
       Exit;
+    end;
     err := TWorker(FJob).Err;
     ok := err = '';
   end;

@@ -29,6 +29,7 @@ type
     Seq: Integer;
     Bmp: TBitmap;
     FrameW, FrameH: Integer;
+    WCap: Integer;         // trần bề rộng ảnh khi tạo luồng (0 = luồng chính, không đổi theo ô)
   end;
 
   TLiveView = class;
@@ -76,6 +77,7 @@ type
     FSiteNames: array of string;   // nút địa điểm trên cây (chỉ số = mã nút); '' = Chưa xếp địa điểm
     FColsSet: Integer;         // bố cục đặt tay = số ô (1, 4, 6, 8, 9, 13, 16, 25, 36); 0 = tự động
     FCols: Integer;            // số ô lưới cơ sở mỗi chiều (bố cục 6 = 3, 8 / 13 = 4…)
+    FResizeCheckAt: QWord;
     FCells: array of TRect;    // vị trí từng ô theo đơn vị lưới cơ sở
     FTour: Integer;            // tự xoay trang mỗi N giây (0 = tắt)
     FTourAt: QWord;
@@ -220,6 +222,7 @@ type
     procedure CutDone(Ok: Boolean; const Err: string);
     procedure StartLive(Sender: TObject);
     procedure UpdateButtons;
+    function TileStreamW(Cap, Cell: Integer): Integer;
     procedure ImportFile(const FN: string);
     procedure RestoreBackup(const FN: string);
   public
@@ -1004,6 +1007,15 @@ var
   anyRec: Boolean;
   ct: TCleanThread;
 begin
+  // hết hạn ghi theo cảnh báo: gửi phím q cho MỌI bản ghi hết hạn trước (một sự kiện bật nhiều kênh đầu ghi → hết hạn cùng lúc), rồi mới
+  // giải phóng – chờ song song thay vì tối đa 5 giây × số kênh trên luồng giao diện
+  for i := 0 to FEvRec.Count - 1 do
+    if GetTickCount64 >= StrToQWordDef(FEvRec.ValueFromIndex[i], 0) then
+    begin
+      k := FRecs.IndexOf(FEvRec.Names[i]);
+      if k >= 0 then
+        TCamRecorder(FRecs.Objects[k]).SignalStop;
+    end;
   for i := FEvRec.Count - 1 downto 0 do
     if GetTickCount64 >= StrToQWordDef(FEvRec.ValueFromIndex[i], 0) then
     begin
@@ -1705,7 +1717,7 @@ begin
     Sep;
     It(_('Xóa…'), 'trash-2', DA_DEL);
     FTreeMenu.SetIcons(['layout-grid', 'list-checks', 'scan-search', '', 'circle-dot', 'square', 'refresh-cw', '', 'pencil',
-      'external-link', 'arrow-up', 'arrow-down', '', 'trash-2']);
+      'external-link', 'activity', 'arrow-up', 'arrow-down', '', 'trash-2']);
   end;
   p := FTree.ClientToScreen(Types.Point(X, Y));
   FTreeMenu.PopUp(p.X, p.Y);
@@ -1950,6 +1962,7 @@ begin
         FTiles[i].Bmp := old[j].Bmp;
         FTiles[i].FrameW := old[j].FrameW;
         FTiles[i].FrameH := old[j].FrameH;
+        FTiles[i].WCap := old[j].WCap;   // đổi lưới giữ luồng – Tick so lại bề rộng theo ô mới
         FTiles[i].Seq := old[j].Seq;
         old[j].Stream := nil;
         old[j].Bmp := nil;
@@ -1960,16 +1973,30 @@ begin
       if main then
         FTiles[i].Stream := TCamStream.CreateMulti(urls, labels, 10, 1280)
       else if big then
-        FTiles[i].Stream := TCamStream.CreateMulti(urls, labels, 6, 960)
+      begin
+        FTiles[i].WCap := 960;
+        FTiles[i].Stream := TCamStream.CreateMulti(urls, labels, 6, TileStreamW(960, i));
+      end
       else
         // lưới càng nhiều ô thì ô càng nhỏ → ít hình / giây và ảnh nhỏ hơn cho nhẹ CPU
+        // bề rộng ảnh = bề rộng thật của ô (làm tròn lên 16, trần theo số ô như trước): co ảnh trên luồng giao diện (StretchDraw) là phần
+        // tốn CPU nhất – lưới 16 ô ở 1400×1000 từ ~38% một nhân xuống ~12%, ffmpeg cũng nhẹ hơn
+      begin
         case PerPage of
-          0..4: FTiles[i].Stream := TCamStream.CreateMulti(urls, labels, 5, 800);
-          5..9: FTiles[i].Stream := TCamStream.CreateMulti(urls, labels, 4, 640);
-          10..16: FTiles[i].Stream := TCamStream.CreateMulti(urls, labels, 3, 480);
+          0..4: FTiles[i].WCap := 800;
+          5..9: FTiles[i].WCap := 640;
+          10..16: FTiles[i].WCap := 480;
         else
-          FTiles[i].Stream := TCamStream.CreateMulti(urls, labels, 2, 400);
+          FTiles[i].WCap := 400;
         end;
+        case PerPage of
+          0..4: FTiles[i].Stream := TCamStream.CreateMulti(urls, labels, 5, TileStreamW(800, i));
+          5..9: FTiles[i].Stream := TCamStream.CreateMulti(urls, labels, 4, TileStreamW(640, i));
+          10..16: FTiles[i].Stream := TCamStream.CreateMulti(urls, labels, 3, TileStreamW(480, i));
+        else
+          FTiles[i].Stream := TCamStream.CreateMulti(urls, labels, 2, TileStreamW(400, i));
+        end;
+      end;
     end;
   end;
   for j := 0 to High(old) do
@@ -1989,6 +2016,22 @@ begin
       Length(FSlots), FPage + 1, PageCount, PerPage]))
   else
     SetStatus(Format(_('%d thiết bị · %d kênh · trang %d/%d · lưới %d ô'), [Length(FCams), Length(FSlots), FPage + 1, PageCount, PerPage]));
+end;
+
+function TLiveView.TileStreamW(Cap, Cell: Integer): Integer;
+var
+  span: Integer;
+begin
+  // bề rộng điểm ảnh của ô = số cột ô chiếm × bề rộng một cột lưới
+  if (Cell >= 0) and (Cell <= High(FCells)) and (FCols > 0) then
+    span := Max(1, FCells[Cell].Right - FCells[Cell].Left)
+  else
+    span := 1;
+  // lưới chưa xếp kích thước (Rebuild lúc mở app / trước khi hiện) → mức trần như trước, không xin ảnh 192 px rồi mờ mãi
+  if FGrid.ClientWidth < S(320) then
+    Exit(Cap);
+  Result := Ceil(FGrid.ClientWidth * span / Max(1, FCols) / 16) * 16;
+  Result := EnsureRange(Result, 192, Cap);
 end;
 
 procedure TLiveView.UpdateButtons;
@@ -2294,6 +2337,23 @@ begin
   end;
   if FViewGrave <> nil then
     ReapStreams(False);
+  // bề rộng ảnh theo ô: lúc mở app lưới chưa có kích thước (luồng xin mức trần), đổi lưới / kéo giãn cửa sổ → luồng lệch > 25 % so với
+  // ô thì tạo lại đúng cỡ (Rebuild giữ luồng cùng đường dẫn nên phải chủ động)
+  if (GetTickCount64 >= FResizeCheckAt) and (FGrid.ClientWidth >= S(320)) then
+  begin
+    FResizeCheckAt := GetTickCount64 + 3000;
+    dirty := False;
+    for i := 0 to High(FTiles) do
+      if (FTiles[i].Stream <> nil) and (FTiles[i].WCap > 0) and (FTiles[i].Stream.Width > 0) and
+        (Abs(TileStreamW(FTiles[i].WCap, i) - FTiles[i].Stream.Width) * 4 > FTiles[i].Stream.Width) then
+      begin
+        BuryStream(FTiles[i].Stream);
+        FTiles[i].Url := '';
+        dirty := True;
+      end;
+    if dirty then
+      Rebuild;
+  end;
   PumpEvents;
   // ghi hình: ffmpeg thoát vì rớt mạng / camera khởi động lại → tự chạy lại (kể cả khi tLive đang ẩn)
   if GetTickCount64 >= FRecCheckAt then
@@ -2545,6 +2605,9 @@ procedure TLiveView.ImportFile(const FN: string);
 var
   n, np: Integer;
 begin
+  // mở / kéo thả / menu Explorer / lần mở thứ hai với tệp danh sách: thêm camera vào danh sách đã lưu → cần quyền như nút Nhập
+  if not RequireAdmin(_('Nhập danh sách camera cần mật khẩu khoá app.')) then
+    Exit;
   if SameText(ExtractFileExt(FN), '.tccbak') then
   begin
     RestoreBackup(FN);

@@ -70,6 +70,7 @@ type
     function State: TStreamState;
     function ErrText: string;
     property Url: string read FUrl;
+    property Width: Integer read FWidth;   // bề rộng ảnh đã xin ffmpeg (0 = gốc)
   end;
 
   TCamRecorder = class
@@ -136,6 +137,8 @@ function ProbeStream(const Url: string): TStreamInfo;
 { thư mục lưu của camera: <thư mục ghi>/<tên camera> }
 function CamDir(const Root, CamName: string): string;
 { thông báo lỗi ffmpeg → câu dễ hiểu (đã dịch) }
+{ mã trạng thái HTTP / RTSP đứng riêng trong chữ lỗi (không khớp số nằm trong địa chỉ bộ nhớ / bitrate) }
+function HasStatus(const S, Code: string): Boolean;
 function FriendlyErr(const E: string): string;
 
 { máy chủ trong đường dẫn có nhận kết nối TCP không: 1 có · 0 không · -1 không kiểm tra được (Tổng quan) }
@@ -244,20 +247,40 @@ begin
     Result := ['-i', Url];
 end;
 
+{ mã trạng thái HTTP / RTSP đứng riêng (" 401 ", "401)", "RTSP/1.0 401") – không khớp số nằm trong địa chỉ "[tcp @ 0x55d4401a…]" hay
+  "bitrate: 1401 kb/s" (đã gặp: camera tắt mạng → báo nhầm "Sai mật khẩu" và chờ 60 giây mới thử lại) }
+function HasStatus(const S, Code: string): Boolean;
+var
+  p, q: Integer;
+begin
+  Result := False;
+  p := 1;
+  repeat
+    p := PosEx(Code, S, p);
+    if p = 0 then
+      Exit;
+    q := p + Length(Code);
+    if ((p = 1) or not (S[p - 1] in ['0'..'9', 'a'..'z', 'A'..'Z', '.', '_'])) and
+      ((q > Length(S)) or not (S[q] in ['0'..'9', 'a'..'z', 'A'..'Z', '.', '_'])) then
+      Exit(True);
+    p := q;
+  until False;
+end;
+
 function FriendlyErr(const E: string): string;
 var
   l: string;
 begin
   l := LowerCase(E);
-  if (Pos('401', l) > 0) or (Pos('unauthorized', l) > 0) then
+  if HasStatus(l, '401') or (Pos('unauthorized', l) > 0) then
     Result := _('Sai tài khoản hoặc mật khẩu.')
-  else if (Pos('404', l) > 0) or (Pos('not found', l) > 0) then
+  else if HasStatus(l, '404') or (Pos('not found', l) > 0) then
     Result := _('Sai đường dẫn luồng (kênh / luồng không có).')
   else if (Pos('connection refused', l) > 0) then
     Result := _('Camera từ chối kết nối – kiểm tra cổng RTSP và đã bật RTSP chưa.')
   else if (Pos('timed out', l) > 0) or (Pos('timeout', l) > 0) or (Pos('no route', l) > 0) or (Pos('unreachable', l) > 0) then
     Result := _('Không kết nối được – camera tắt, sai địa chỉ IP hoặc khác mạng.')
-  else if (Pos('461', l) > 0) or (Pos('unsupported transport', l) > 0) then
+  else if HasStatus(l, '461') or (Pos('unsupported transport', l) > 0) then
     Result := _('Camera không nhận RTSP qua TCP.')
   else if Trim(E) = '' then
     Result := _('Mất kết nối.')
@@ -280,9 +303,9 @@ begin
     for i := 0 to sl.Count - 1 do
     begin
       l := LowerCase(sl[i]);
-      if (Pos('error', l) > 0) or (Pos('failed', l) > 0) or (Pos('refused', l) > 0) or (Pos('401', l) > 0) or
-        (Pos('404', l) > 0) or (Pos('timed out', l) > 0) or (Pos('timeout', l) > 0) or (Pos('not found', l) > 0) or
-        (Pos('unauthorized', l) > 0) or (Pos('invalid', l) > 0) or (Pos('unreachable', l) > 0) or (Pos('461', l) > 0) then
+      if (Pos('error', l) > 0) or (Pos('failed', l) > 0) or (Pos('refused', l) > 0) or HasStatus(l, '401') or
+        HasStatus(l, '404') or (Pos('timed out', l) > 0) or (Pos('timeout', l) > 0) or (Pos('not found', l) > 0) or
+        (Pos('unauthorized', l) > 0) or (Pos('invalid', l) > 0) or (Pos('unreachable', l) > 0) or HasStatus(l, '461') then
         Result := Result + ScrubSecrets(sl[i]) + LineEnding;
     end;
   finally
@@ -555,6 +578,9 @@ begin
     p.Parameters.Add('-loglevel');
     p.Parameters.Add('info');
     p.Parameters.Add('-nostdin');
+    // ô nhỏ (luồng phụ, vài hình / giây): một luồng giải mã là đủ – mặc định ffmpeg mở luồng theo số nhân, mỗi tiến trình ~17 MB thừa
+    if (FWidth > 0) and (FWidth <= 640) then
+      p.Parameters.AddStrings(['-threads', '1']);
     usedHw := StreamHwAccel and not FNoHw;
     if usedHw then
       p.Parameters.AddStrings(['-hwaccel', 'auto']);
@@ -648,12 +674,12 @@ begin
       p.Terminate(0);
     Result := got;
     // có -hwaccel mà không ra ảnh nào (máy không có / driver lỗi) → lần sau giải mã phần mềm, thử lại ngay
-    if usedHw and not got and not FStopFlag and (Pos('401', errs) = 0) and (Pos('Unauthorized', errs) = 0) then
+    if usedHw and not got and not FStopFlag and not HasStatus(errs, '401') and (Pos('Unauthorized', errs) = 0) then
       FNoHw := True;
     errs := ErrLines(errs);
     if not FStopFlag then
     begin
-      if (Pos('401', errs) > 0) or (Pos('Unauthorized', errs) > 0) then
+      if HasStatus(errs, '401') or (Pos('Unauthorized', errs) > 0) then
         SetState(ssAuth, FriendlyErr(errs))
       else
         SetState(ssRetry, FriendlyErr(errs));
@@ -788,7 +814,7 @@ begin
   begin
     FLastErr := _('ffmpeg không ghi thêm được – đang kết nối lại.');
     FProc.Terminate(0);
-    FProc.WaitOnExit(3000);
+    FProc.WaitOnExit(300);   // gọi cả từ Paint của ô lưới – không chờ lâu trên luồng giao diện; Poll lần sau thấy đã thoát
     Result := FProc.Running;
   end;
 end;
@@ -1039,7 +1065,8 @@ begin
     Err := _('Chưa có ffmpeg.');
     Exit(False);
   end;
-  ForceDirectories(ExtractFileDir(Dst));
+  if ExtractFileDir(Dst) <> '' then
+    ForceDirectories(ExtractFileDir(Dst));
   args := ['-hide_banner', '-loglevel', 'error', '-y'];
   a := InputArgs(Url);
   for i := 0 to High(a) do

@@ -3,7 +3,7 @@
 const
   EMB_LANGS = 'en';
 
-  EMB_EN: array[0..2169] of string = (
+  EMB_EN: array[0..2175] of string = (
     '      kết nối extension trình duyệt tKit tinsoftware (chuột phải IP camera › Mở camera trong tCamKit)',
     '      connect the tKit tinsoftware browser extension (right-click a camera IP › Open camera in tCamKit)',
     '      máy chủ MCP chỉ đọc cho trợ lý AI (Claude, Cursor, VS Code…) – không bao giờ trả mật khẩu camera',
@@ -429,6 +429,8 @@ const
     'Alerts detected by cameras / NVRs: motion, line crossing, intrusion, person / vehicle, tamper, video loss',
     'Cảnh báo do chính camera / đầu ghi phát hiện (chuyển động, vượt hàng rào, xâm nhập, người / xe, che camera, mất tín hiệu).',
     'Alerts detected by the cameras / NVRs themselves (motion, line crossing, intrusion, person / vehicle, tamper, video loss).',
+    'Cảnh báo: có đoạn ghi hỏng / đọc dở trong khoảng này – kết quả có thể thiếu.',
+    'Warning: some recordings in this range are damaged or incomplete – results may be missing.',
     'Cấu hình:',
     'Configuration:',
     'Cần --from và --to (VD: "2026-01-31 08:30"), --to sau --from.',
@@ -1162,6 +1164,8 @@ const
     'Receive alerts detected by cameras / NVRs (motion, line crossing, person / vehicle…)',
     'Nhập danh sách',
     'Import list',
+    'Nhập danh sách camera cần mật khẩu khoá app.',
+    'Importing a camera list requires the app lock password.',
     'Nhập lại mật khẩu mới:',
     'Repeat the new password:',
     'Nhập lại mật khẩu sao lưu:',
@@ -2063,6 +2067,8 @@ const
     'App lock set. Remember the password – if you forget it you''ll have to add the camera list again.',
     'Đã đặt mật khẩu web (chỉ lưu bản băm).',
     'Web password set (only a hash is stored).',
+    'Đã đổi ngày trong lúc tìm – chọn lại ngày cũ rồi tìm lại để xem kết quả.',
+    'The day changed during the search – select that day again and search again to see the results.',
     'Đóng',
     'Close',
     'Đóng cửa sổ khi đang ghi hình → thu xuống khay hệ thống (vẫn ghi tiếp)',

@@ -495,6 +495,10 @@ jobs:
           ! TCC_DATA=$PWD/out/mcp TCC_LOCK_PASS=sai ./bin/tCamKit-cli --list
           TCC_DATA=$PWD/out/mcp TCC_LOCK_PASS=khoa1234 ./bin/tCamKit-cli --list | grep -q 'Cong truoc'
           TCC_DATA=$PWD/out/mcp ./bin/tCamKit-cli --brands > /dev/null
+          # 1.0.x: --gateway (trừ run) cũng cần mật khẩu – status in tên camera, web-pass mở web, cleanup xoá bản ghi
+          if TCC_DATA=$PWD/out/mcp ./bin/tCamKit-cli --gateway status; then exit 1; fi
+          if TCC_DATA=$PWD/out/mcp TCC_WEB_PASS=mat-khau-web-x ./bin/tCamKit-cli --gateway web-pass; then exit 1; fi
+          TCC_DATA=$PWD/out/mcp TCC_LOCK_PASS=khoa1234 ./bin/tCamKit-cli --gateway status > /dev/null
           printf '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"list_devices","arguments":{}}}\n' | TCC_DATA=$PWD/out/mcp ./bin/tCamKit-cli --mcp | grep -q TCC_LOCK_PASS
           ! grep -rq 'khoa1234' out/mcp/
           grep -q 'cli-wrong-pass' out/mcp/activity.csv
@@ -553,6 +557,18 @@ jobs:
           ./bin/tCamKit-cli --quality QTest --seconds 5 --json > out/q.json; cat out/q.json; kill $QP || true
           python3 -c "import json; d=json.load(open('out/q.json')); assert d['ok'] and 20 < d['measuredFps'] < 30 and d['kbps'] > 1000 and d['findings'], d"
           if grep -q 'bimat-q' out/q.json; then exit 1; fi
+          # 1.0.x: giờ kết quả theo thời lượng thật của đoạn (mtime lệch) · tệp xuất không lộ ?pwd= · tên tệp không thư mục · MJPEG đo được
+          mkdir -p $R/rec2/Cam1
+          ffmpeg -hide_banner -loglevel error -f lavfi -i "color=gray:s=640x360:r=10:d=30" -c:v libx264 -preset ultrafast -g 20 $R/rec2/Cam1/2026-12-20_10-00-00.mp4
+          ffmpeg -hide_banner -loglevel error -f lavfi -i "color=gray:s=640x360:r=10:d=30" -vf "drawbox=x=40:y=30:w=120:h=90:color=red:t=fill:enable='between(t,12,16)'" -c:v libx264 -preset ultrafast -g 20 $R/rec2/Cam1/2026-12-20_10-05-00.mp4
+          touch -d '2026-12-20 10:00:50' $R/rec2/Cam1/2026-12-20_10-00-00.mp4; touch -d '2026-12-20 10:05:30' $R/rec2/Cam1/2026-12-20_10-05-00.mp4
+          test "$(./bin/tCamKit-cli --region-search Cam1 --dir $R/rec2 --from '2026-12-20 10:00' --to '2026-12-20 10:10' --rect 0,0,0.35,0.4)" = "2026-12-20 10:05:12"
+          TCC_CAM_PASS='m@t' ./bin/tCamKit-cli --add F --url 'rtsp://admin@192.168.1.65:554/x?usr=admin&pwd=abc123' >/dev/null
+          (cd out && ../bin/tCamKit-cli --export xq.tcc && ../bin/tCamKit-cli --export xq.m3u)
+          if grep -q 'abc123' out/xq.tcc out/xq.m3u; then exit 1; fi
+          ffmpeg -hide_banner -loglevel error -f lavfi -i testsrc2=s=640x360:r=10 -t 20 -c:v mjpeg -f avi out/m.avi
+          ./bin/tCamKit-cli --add M --url "file:$PWD/out/m.avi" >/dev/null
+          ./bin/tCamKit-cli --quality M --seconds 5 --json | python3 -c "import json,sys; d=json.load(sys.stdin); assert d['ok'] and d['measuredFps'] > 5, d"
           unset TCC_DATA
       - name: Bản dịch
         run: python3 scripts/i18n.py --check

@@ -26,6 +26,7 @@ type
     FPins: TQuickPins;
     FCams: TCameras;
     FStreams: array of TCamStream;
+    FGrave: array of TCamStream;   // đã Stop, chờ luồng tự kết thúc rồi mới Free (Free = WaitFor – camera ngoại tuyến đơ tới 2,5 giây / ô)
     FBmps: array of TBitmap;
     FSeq: array of Integer;
     FTimer: TTimer;
@@ -35,6 +36,7 @@ type
     FOnPickView: TPickViewEvent;
     procedure SetActive(V: Boolean);
     procedure StopStreams;
+    procedure Reap(Final: Boolean);
     procedure StartStreams;
     procedure TickH(Sender: TObject);
     function TileRect(I: Integer): TRect;
@@ -282,6 +284,7 @@ var
 begin
   FTimer.Enabled := False;
   StopStreams;
+  Reap(True);
   for i := 0 to High(FBmps) do
     FBmps[i].Free;
   inherited Destroy;
@@ -337,9 +340,28 @@ begin
     if FStreams[i] <> nil then
     begin
       FStreams[i].Stop;
-      FStreams[i].Free;
+      SetLength(FGrave, Length(FGrave) + 1);
+      FGrave[High(FGrave)] := FStreams[i];
     end;
   FStreams := nil;
+  if Length(FGrave) > 0 then
+    FTimer.Enabled := True;   // TickH dọn FGrave kể cả khi trang chủ đã ẩn
+end;
+
+procedure TQuickStrip.Reap(Final: Boolean);
+var
+  i, n: Integer;
+begin
+  n := 0;
+  for i := 0 to High(FGrave) do
+    if Final or FGrave[i].Finished then
+      FGrave[i].Free
+    else
+    begin
+      FGrave[n] := FGrave[i];
+      Inc(n);
+    end;
+  SetLength(FGrave, n);
 end;
 
 procedure TQuickStrip.StartStreams;
@@ -383,6 +405,13 @@ var
   jp: TJPEGImage;
   dirty: Boolean;
 begin
+  Reap(False);
+  if not FActive then
+  begin
+    if Length(FGrave) = 0 then
+      FTimer.Enabled := False;
+    Exit;
+  end;
   dirty := False;
   for i := 0 to High(FStreams) do
     if (FStreams[i] <> nil) and (i <= High(FBmps)) then

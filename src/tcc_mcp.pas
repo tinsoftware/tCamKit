@@ -24,8 +24,8 @@ function McpConfigSnippet(const Exe: string): string;
 implementation
 
 uses
-  StrUtils, Math, DateUtils, fpjson, jsonparser, base64,
-  tcc_brand, tcc_sys, tcc_cams, tcc_stream, tcc_onvif, tcc_timeline, tcc_tools, tcc_events, tcc_health, tcc_lock;
+  {$IFDEF UNIX}BaseUnix,{$ENDIF} StrUtils, Math, DateUtils, fpjson, jsonparser, base64,
+  tcc_brand, tcc_sys, tcc_cams, tcc_stream, tcc_onvif, tcc_timeline, tcc_tools, tcc_events, tcc_health, tcc_lock, tcc_gateway;
 
 const
   PROTO_VERSIONS: array[0..2] of string = ('2025-06-18', '2025-03-26', '2024-11-05');   {noi18n}
@@ -259,8 +259,39 @@ begin
     Result := DefaultOutputDir;
 end;
 
+{ kênh riêng tư (0.9): tên thư mục ghi + tên kênh kiểu Gateway ("Camera - Kênh 2") – trợ lý AI không thấy bản ghi / sự kiện của chúng }
+function CmpTimeDesc(List: TStringList; I1, I2: Integer): Integer;
+begin
+  Result := CompareValue(PtrInt(List.Objects[I2]), PtrInt(List.Objects[I1]));
+end;
+
+function PrivateNames: TStringList;
+var
+  a: TCameras;
+  i, k, ch: Integer;
+begin
+  Result := TStringList.Create;
+  Result.CaseSensitive := False;
+  Result.Sorted := True;
+  Result.Duplicates := dupIgnore;
+  a := LoadCams;
+  for i := 0 to High(a) do
+    for k := 0 to ChanCount(a[i]) - 1 do
+    begin
+      ch := ChanNo(a[i], k);
+      if not ChanPrivate(a[i], ch) then
+        Continue;
+      Result.Add(ExtractFileName(ExcludeTrailingPathDelimiter(ChanRecDir('x', a[i], ch))));
+      Result.Add(a[i].Name + ' - ' + ChanName(a[i], ch));
+      if not IsNvr(a[i]) then
+        Result.Add(a[i].Name);
+      Result.Add('id:' + a[i].Id + '#' + IntToStr(ch));
+    end;
+end;
+
 function ToolRecordings(Args: TJSONObject): TJSONObject;
 var
+  priv: TStringList;
   root, cam, dir, date: string;
   folders, days: TStrArr;
   arr, darr: TJSONArray;
@@ -274,6 +305,10 @@ begin
   root := RecRoot(Args);
   cam := JStr(Args, 'camera');
   date := JStr(Args, 'date');
+  priv := PrivateNames;
+  try
+  if (cam <> '') and (priv.IndexOf(ExtractFileName(ExcludeTrailingPathDelimiter(cam))) >= 0) then
+    raise EMcpError.CreateFmt('no recordings folder for camera "%s" – call recordings without camera to list folders', [cam]);   {noi18n}
   Result := TJSONObject.Create(['folder', root]);
   if cam = '' then
   begin
@@ -282,6 +317,8 @@ begin
     arr := TJSONArray.Create;
     for i := 0 to High(folders) do
     begin
+      if priv.IndexOf(folders[i]) >= 0 then
+        Continue;
       dir := IncludeTrailingPathDelimiter(root) + folders[i];
       days := SegDays(dir);
       segs := ListSegs(dir, 0);
@@ -346,6 +383,9 @@ begin
   Result.Add('items', arr);
   if Length(segs) > MAX_ROWS then
     Result.Add('truncated', True);
+  finally
+    priv.Free;
+  end;
 end;
 
 function ToolGatewayEvents(Args: TJSONObject): TJSONObject;
@@ -355,12 +395,14 @@ var
   fn, since: string;
   i, lim: Integer;
   d: TJSONData;
+  priv: TStringList;
 begin
   fn := IncludeTrailingPathDelimiter(DataDir) + 'gateway-events.jsonl';   {noi18n}
   lim := EnsureRange(JInt(Args, 'limit', 50), 1, MAX_ROWS);
   since := JStr(Args, 'since');
   arr := TJSONArray.Create;
   L := TStringList.Create;
+  priv := PrivateNames;
   try
     if FileExists(fn) then
       L.LoadFromFile(fn);
@@ -373,12 +415,14 @@ begin
       except
         Continue;
       end;
-      if (d is TJSONObject) and ((since = '') or (JStr(TJSONObject(d), 't') >= since)) then
+      if (d is TJSONObject) and ((since = '') or (JStr(TJSONObject(d), 't') >= since)) and
+        (priv.IndexOf(JStr(TJSONObject(d), 'channel')) < 0) then
         arr.Add(d)
       else
         d.Free;
     end;
   finally
+    priv.Free;
     L.Free;
   end;
   Result := TJSONObject.Create(['count', arr.Count, 'source', 'tCam Gateway (tCamKit-cli --gateway)']);   {noi18n}
@@ -425,6 +469,7 @@ var
   i, lim: Integer;
   since: TDateTime;
   dev, kind, s1: string;
+  priv: TStringList;
 begin
   lim := EnsureRange(JInt(Args, 'limit', 100), 1, MAX_ROWS);
   since := 0;
@@ -437,10 +482,15 @@ begin
   kind := LowerCase(JStr(Args, 'kind'));
   ev := ReadEventLog(since, 20000);
   arr := TJSONArray.Create;
+  priv := PrivateNames;
+  try
   for i := 0 to High(ev) do
   begin
     if arr.Count >= lim then
       Break;
+    if (priv.IndexOf('id:' + ev[i].CamId + '#' + IntToStr(ev[i].Ch)) >= 0) or
+      ((ev[i].Folder <> '') and (priv.IndexOf(ExtractFileName(ExcludeTrailingPathDelimiter(ev[i].Folder))) >= 0)) then
+      Continue;
     if (dev <> '') and not (SameText(ev[i].CamName, dev) or (ev[i].CamId = dev)) then
       Continue;
     if (kind <> '') and (EvKindKey(ev[i].Kind) <> kind) then
@@ -449,11 +499,42 @@ begin
       Continue;
     arr.Add(GetJSON(EventJson(ev[i])));
   end;
+  finally
+    priv.Free;
+  end;
   Result := TJSONObject.Create(['count', arr.Count,
     'source', 'Events detected by the cameras / NVRs themselves (ISAPI, Dahua CGI, ONVIF), logged while tCamKit or tCam Gateway runs']);   {noi18n}
   if not FileExists(EventLogFile) then
     Result.Add('note', 'No camera events logged yet – open tCamKit (tLive) or run tCam Gateway with --source camera.');   {noi18n}
   Result.Add('events', arr);
+end;
+
+{ giữ N ảnh mới nhất trong mcp-snapshots – trước đây không bao giờ dọn }
+procedure PruneSnapshots(const Dir: string; Keep: Integer);
+var
+  sr: TSearchRec;
+  sl: TStringList;
+  i: Integer;
+begin
+  sl := TStringList.Create;
+  try
+    if FindFirst(Dir + '*.jpg', faAnyFile, sr) = 0 then
+    try
+      repeat
+        sl.Add(sr.Name);   // tên có ngày giờ yyyy-mm-dd_hh-nn-ss nhưng tiền tố tên camera khác nhau → sắp theo thời điểm sửa
+        sl.Objects[sl.Count - 1] := TObject(PtrInt(sr.Time));
+      until FindNext(sr) <> 0;
+    finally
+      FindClose(sr);
+    end;
+    if sl.Count <= Keep then
+      Exit;
+    sl.CustomSort(@CmpTimeDesc);
+    for i := Keep to sl.Count - 1 do
+      DeleteFile(Dir + sl[i]);
+  finally
+    sl.Free;
+  end;
 end;
 
 function ToolSnapshot(Args: TJSONObject; out ImgB64: string): TJSONObject;
@@ -477,6 +558,10 @@ begin
     raise EMcpError.Create('ffmpeg is not installed yet – open tCamKit once (Settings › Tools) to download it.');   {noi18n}
   dir := IncludeTrailingPathDelimiter(DataDir) + 'mcp-snapshots' + PathDelim;   {noi18n}
   ForceDirectories(dir);
+  {$IFDEF UNIX}
+  FpChmod(dir, &700);   // ảnh camera (dữ liệu cá nhân) – chỉ tài khoản này đọc được
+  {$ENDIF}
+  PruneSnapshots(dir, 50);
   fn := dir + SafeFileName(c.Name + '_' + IntToStr(ch), 60) + '_' + FormatDateTime('yyyy-mm-dd_hh-nn-ss', Now) + '.jpg';   {noi18n}
   // luồng phụ: nhanh, ảnh vừa đủ cho trợ lý AI xem
   if not Snapshot(StreamUrlCh(c, ch, JBool(Args, 'main_stream', False)), fn, err) then
@@ -708,6 +793,9 @@ begin
   Result.Add('error', TJSONObject.Create(['code', Code, 'message', Msg]));
 end;
 
+var
+  GLockOkFor: string = '';   // CamsLockJson lúc mật khẩu khoá đã được kiểm đúng trong phiên này
+
 function CallTool(const Name: string; Args: TJSONObject; Content: TJSONArray): TJSONObject;
 var
   img, lockErr: string;
@@ -716,8 +804,13 @@ begin
   if not ((Name = 'brands') or (Name = 'rtsp_url') or (Name = 'storage_estimate')) then
   begin
     LoadCams;
-    if not LockCliOk(lockErr) then
-      raise EMcpError.Create(lockErr);
+    // PBKDF2 ~1 giây mỗi lần: nhớ lần đúng cho cả phiên MCP, theo đúng cấu hình khoá đã kiểm (đổi / đặt lại mật khẩu → kiểm lại)
+    if (GLockOkFor = '') or (GLockOkFor <> CamsLockJson) then
+    begin
+      if not LockCliOk(lockErr) then
+        raise EMcpError.Create(lockErr);
+      GLockOkFor := CamsLockJson;
+    end;
   end;
   case Name of
     'list_devices': Result := ToolListDevices(Args);

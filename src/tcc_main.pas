@@ -10,7 +10,7 @@ unit tcc_main;
 interface
 
 uses
-  Classes, SysUtils, Math, Forms, Controls, Graphics, ExtCtrls, StdCtrls, Dialogs, LCLType, Types, Menus, tcc_quick,
+  Classes, SysUtils, Math, Forms, Controls, Graphics, ExtCtrls, StdCtrls, ComCtrls, Dialogs, LCLType, Types, Menus, tcc_quick,
   tcc_ui, tcc_menu, tcc_modes, tcc_view, tcc_update, tcc_recent, tcc_cams;
 
 type
@@ -1586,6 +1586,11 @@ begin
   if ActiveView = nil then
     Exit;
   typing := (ActiveControl is TCustomEdit) or (ActiveControl is TCustomComboBox);
+  // cây thiết bị / danh sách tệp đang có tiêu điểm: phím di chuyển + gõ tìm thuộc về nó (trước: ↑↓ dời ô đang chọn, "3" đổi lưới).
+  // Enter / Delete / F3 / F5 vẫn tới chế độ (tRec: Enter = phát, Delete = xoá)
+  if ((ActiveControl is TCustomTreeView) or (ActiveControl is TCustomListView)) and not (ssCtrl in Shift) and
+    (Key in [VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT, VK_PRIOR, VK_NEXT, VK_HOME, VK_END, VK_0..VK_9, VK_A..VK_Z, VK_ADD, VK_SUBTRACT]) then
+    Exit;
   if typing and (Key <> VK_ESCAPE) and not (ssCtrl in Shift) then
     Exit;
   if ActiveView.HandleKey(Key, Shift) then
@@ -1643,6 +1648,12 @@ begin
     Header.Canvas.Font.Size := FS(8);
     x := S(66) + Max(S(130), Header.Canvas.TextWidth(Header.SubTitle)) + S(24);
     k := Header.ClientWidth - HdrBar.Width - S(16) - x;
+    // chật (1280×620 ở 175 %): bỏ chỗ dành cho khẩu hiệu dưới logo trước khi bóp thanh chuyển chế độ – trước đây k ≤ 0 → thanh biến mất
+    if Switch.NeededWidth(True) > k then
+    begin
+      x := S(66) + S(130);
+      k := Header.ClientWidth - HdrBar.Width - S(16) - x;
+    end;
     Switch.Compact := Switch.NeededWidth(False) > k;
     Switch.SetBounds(x + Max(0, (k - Switch.NeededWidth(Switch.Compact)) div 2), (Header.Height - S(44)) div 2,
       Min(k, Switch.NeededWidth(Switch.Compact)), S(44));

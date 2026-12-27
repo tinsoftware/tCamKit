@@ -31,6 +31,8 @@ type
     FStat: TLabel;
     FTimer: TTimer;
     FEv: TCamEvents;
+    FEvPrev: TCamEvents;        // FEv của lần dựng danh sách trước – Data của dòng chỉ vào đây khi dựng lại
+    FFilledAt: QWord;
     FSig: string;
     FOnPick: TEvPickEvent;
     procedure Fill;
@@ -218,16 +220,22 @@ end;
 
 procedure TEvForm.Fill;
 var
-  i, sel: Integer;
+  i, sel, nShown: Integer;
   it: TListItem;
-  sig, dev: string;
+  sig, dev, selCam: string;
   want: Integer;
+  selT: TDateTime;
 begin
   want := FKind.ItemIndex - 1;   // -1 = mọi loại
   // nhật ký chưa đổi (kích thước, giờ sửa) và bộ lọc như cũ → khỏi đọc lại tệp (có thể tới 5 MB) mỗi 2 giây
   sig := EventLogStamp + '|' + IntToStr(want) + '|' + IntToStr(FRange.ItemIndex) + '|' + IntToStr(FDev.ItemIndex);
   if sig = FSig then
     Exit;
+  // chỉ có sự kiện mới (bộ lọc như cũ) ở khoảng 7 / 30 ngày: đọc + dựng lại hàng chục nghìn dòng mỗi 2 giây làm hộp thoại ì → 15 giây / lần
+  if (FSig <> '') and (FRange.ItemIndex >= 3) and (Copy(sig, Pos('|', sig), MaxInt) = Copy(FSig, Pos('|', FSig), MaxInt)) and
+    (GetTickCount64 - FFilledAt < 15000) then
+    Exit;
+  FFilledAt := GetTickCount64;
   case FRange.ItemIndex of
     1: FEv := ReadEventLogRange(Date, 0, 20000);
     2: FEv := ReadEventLogRange(Date - 1, Date, 20000);
@@ -246,8 +254,18 @@ begin
   if dev <> '' then
     FDev.ItemIndex := Max(0, FDev.Items.IndexOf(dev));
   FSig := sig;
-  sel := FList.ItemIndex;
-  FShown := nil;
+  // giữ dòng đang chọn theo sự kiện (giờ + thiết bị), không theo số thứ tự – sự kiện mới chèn lên đầu làm lựa chọn nhảy
+  selT := 0;
+  selCam := '';
+  if (FList.Selected <> nil) and (PtrInt(FList.Selected.Data) <= High(FEvPrev)) then
+  begin
+    selT := FEvPrev[PtrInt(FList.Selected.Data)].T;
+    selCam := FEvPrev[PtrInt(FList.Selected.Data)].CamName;
+  end;
+  sel := -1;
+  FEvPrev := FEv;
+  SetLength(FShown, Length(FEv));
+  nShown := 0;
   FList.Items.BeginUpdate;
   try
     FList.Items.Clear;
@@ -257,8 +275,12 @@ begin
         Continue;
       if (dev <> '') and not SameText(FEv[i].CamName, dev) then
         Continue;
-      SetLength(FShown, Length(FShown) + 1);
-      FShown[High(FShown)] := i;
+      if nShown >= 3000 then
+        Break;
+      FShown[nShown] := i;
+      Inc(nShown);
+      if (selT > 0) and (FEv[i].T = selT) and (FEv[i].CamName = selCam) then
+        sel := FList.Items.Count;
       it := FList.Items.Add;
       it.Caption := FormatDateTime('dd"/"mm hh:nn:ss', FEv[i].T);
       it.SubItems.Add(FEv[i].CamName);
@@ -274,6 +296,7 @@ begin
   finally
     FList.Items.EndUpdate;
   end;
+  SetLength(FShown, nShown);
   if (sel >= 0) and (sel < FList.Items.Count) then
     FList.ItemIndex := sel;
   if FList.Items.Count = 0 then

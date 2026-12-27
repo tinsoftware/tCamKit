@@ -1039,7 +1039,11 @@ var
 begin
   tmp := UniqueTempFile('tcc', '.xml');
   // phong bì có WS-Security (digest + nonce của mật khẩu camera) – quyền 600 ngay khi tạo
-  WritePrivateFile(tmp, Env);
+  if not WritePrivateFile(tmp, Env) then
+  begin
+    Output := 'temp file';   {noi18n}
+    Exit(False);
+  end;
   try
     rc := RunCapture(CurlExe, ['-s', '-m', IntToStr(TimeoutS), '-H', 'Content-Type: application/soap+xml; charset=utf-8',
       '--data-binary', '@' + tmp, Url], Output, (TimeoutS + 4) * 1000);
@@ -1051,7 +1055,9 @@ end;
 
 function IsAuthFault(const O: string): Boolean;
 begin
+  // WS-Security: một số hãng trả FailedAuthentication / MessageExpired / InvalidSecurity khi Created lệch giờ
   Result := (Pos('NotAuthorized', O) > 0) or (Pos('Sender not Authorized', O) > 0) or
+    (Pos('FailedAuthentication', O) > 0) or (Pos('MessageExpired', O) > 0) or (Pos('InvalidSecurity', O) > 0) or
     (Pos('401 unauthorized', LowerCase(Copy(O, 1, 200))) > 0);
 end;
 
@@ -1210,7 +1216,11 @@ begin
   try
     // \ và " trong mật khẩu phải thoát theo cú pháp tệp cấu hình curl
     sl.Add('user = "' + StringReplace(StringReplace(User + ':' + Pass, '\', '\\', [rfReplaceAll]), '"', '\"', [rfReplaceAll]) + '"');
-    WritePrivateFile(cfg, sl.Text);   // quyền 600 ngay khi tạo, không có lúc người khác đọc được
+    if not WritePrivateFile(cfg, sl.Text) then   // tên đã có (người khác tạo sẵn) → không để curl đọc tệp lạ
+    begin
+      Body := '';
+      Exit(False);
+    end;
   finally
     sl.Free;
   end;

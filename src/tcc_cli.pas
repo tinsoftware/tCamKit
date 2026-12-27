@@ -14,7 +14,7 @@ function RunCli: Integer;
 implementation
 
 uses
-  {$IFDEF UNIX}BaseUnix,{$ENDIF}{$IFDEF WINDOWS}Windows,{$ENDIF}   // trước tcc_modes: BaseUnix cũng có kiểu TMode
+  {$IFDEF UNIX}BaseUnix, termio,{$ENDIF}{$IFDEF WINDOWS}Windows,{$ENDIF}   // trước tcc_modes: BaseUnix cũng có kiểu TMode
   Classes, SysUtils, fpjson, Math, StrUtils, DateUtils, tcc_brand, tcc_sys, tcc_i18n, tcc_modes, tcc_cams, tcc_onvif, tcc_stream,
   tcc_tools, tkit_link, tcc_kitlink, tcc_crypto, tcc_timeline, tcc_gateway, tcc_mqtt, tcc_xmenu, tcc_mcp, tcc_mcpclients, tcc_events, tcc_health, tkit_browser, tcc_nativehost, tcc_lock, tcc_forensic;
 
@@ -42,6 +42,10 @@ begin
     (a = '--mosaic') or (a = '--timelapse') or (a = '--quality') or (a = '--evidence') or (a = '--region-search') or (a = '--mask') or
     (a = '--browser-status') or (a = '--browser-install') or (a = '--browser-uninstall');
 end;
+
+{ mật khẩu camera: --pass hoặc biến môi trường TCC_CAM_PASS – tham số dòng lệnh hiện trong danh sách tiến trình (ps / Trình quản lý tác
+  vụ) của mọi người dùng trên máy, biến môi trường thì không }
+function CamPass: string; forward;
 
 { giá trị của --tên (tìm từ tham số thứ From) }
 function Opt(const Name, Def: string; From: Integer = 2): string;
@@ -98,6 +102,7 @@ begin
   WriteLn('  tCamKit-cli --rtsp-url <hãng> <IP> [--user U] [--pass P] [--port N] [--ch N] [--sub]');   {noi18n}
   WriteLn('  tCamKit-cli --list [--json]');   {noi18n}
   WriteLn('  tCamKit-cli --add <tên> --brand <hãng> --host <IP> [--user U] [--pass P] [--ch N | --chans 16] [--site <địa điểm>] [--alt <ddns:cổng,ip-vpn>] | --url <rtsp://…>');   {noi18n}
+  WriteLn('      (mật khẩu: nên dùng biến môi trường TCC_CAM_PASS thay --pass – tham số dòng lệnh hiện trong danh sách tiến trình)');   {noi18n}
   WriteLn('  tCamKit-cli --remove <tên | mã>');   {noi18n}
   WriteLn('  tCamKit-cli --import <tệp.tcc|m3u|csv|xml>  ·  --export <tệp.tcc|m3u>');   {noi18n}
   WriteLn('  tCamKit-cli --timelapse <camera> <ra.mp4> [--date yyyy-mm-dd] [--minutes 2] [--masked]   (tua nhanh cả ngày)');   {noi18n}
@@ -203,7 +208,7 @@ begin
     Exit(2);
   end;
   u := BuildUrl(Pos1(1), Pos1(2), StrToIntDef(Opt('--port', '0'), 0), Opt('--user', BRANDS[BrandIndex(Pos1(1))].User),
-    Opt('--pass', ''), StrToIntDef(Opt('--ch', '1'), 1), not Flag('--sub'));
+    CamPass, StrToIntDef(Opt('--ch', '1'), 1), not Flag('--sub'));
   if u = '' then
   begin
     WriteLn(StdErr, _('Hãng này không có mẫu đường dẫn – dùng --onvif để lấy từ camera.'));
@@ -248,7 +253,7 @@ begin
   c.Brand := LowerCase(Opt('--brand', IfThen(c.Url <> '', 'custom', '')));
   c.Host := Opt('--host', '');
   c.Port := StrToIntDef(Opt('--port', '0'), 0);
-  c.Pass := Opt('--pass', '');
+  c.Pass := CamPass;
   c.Ch := StrToIntDef(Opt('--ch', '1'), 1);
   c.Chans := Min(MAX_CHANS, StrToIntDef(Opt('--chans', '0'), 0));
   c.Site := Opt('--site', '');
@@ -371,9 +376,9 @@ begin
     Exit(2);
   if Pos('://', x) = 0 then
     x := OnvifDefaultXAddr(x);
-  if OnvifDeviceInfo(x, Opt('--user', ''), Opt('--pass', ''), mk, md, err) then
+  if OnvifDeviceInfo(x, Opt('--user', ''), CamPass, mk, md, err) then
     WriteLn(mk, ' ', md);
-  if not OnvifStreams(x, Opt('--user', ''), Opt('--pass', ''), st, err) then
+  if not OnvifStreams(x, Opt('--user', ''), CamPass, st, err) then
   begin
     WriteLn(StdErr, err);
     Exit(1);
@@ -803,13 +808,45 @@ begin
 end;
 {$ENDIF}
 
+function CamPass: string;
+begin
+  Result := Opt('--pass', EnvUtf8('TCC_CAM_PASS'));
+end;
+
 function SecretIn(const EnvName, Prompt: string): string;
+{$IFDEF UNIX}
+var
+  t0, t1: Termios;
+  tty: Boolean;
+{$ENDIF}
 begin
   Result := GetEnvironmentVariable(EnvName);
   if Result = '' then
   begin
     Write(StdErr, Prompt);
+    {$IFDEF UNIX}
+    // gõ mật khẩu không hiện chữ trên màn hình (tắt ECHO của terminal, bật lại sau)
+    tty := IsATTY(StdInputHandle) = 1;
+    if tty and (TCGetAttr(StdInputHandle, t0) = 0) then
+    begin
+      t1 := t0;
+      t1.c_lflag := t1.c_lflag and not ECHO;
+      TCSetAttr(StdInputHandle, TCSANOW, t1);
+    end
+    else
+      tty := False;
+    try
+      ReadLn(Result);
+    finally
+      if tty then
+      begin
+        TCSetAttr(StdInputHandle, TCSANOW, t0);
+        WriteLn(StdErr);
+      end;
+    end;
+    {$ELSE}
     ReadLn(Result);
+    {$ENDIF}
   end;
   Result := Trim(Result);
 end;
@@ -1781,13 +1818,20 @@ begin
   segs := ListSegs(dir, 0);
   lst := UniqueTempFile('tccrs', '.ffconcat');
   try
-    if WriteConcat(segs, t0, t1, lst) = 0 then
+    if WriteConcat(segs, t0, t1, lst, True) = 0 then
     begin
       WriteLn(StdErr, _('Không có đoạn ghi nào trong khoảng thời gian này.'));
       Exit(1);
     end;
-    RunFFOut(RegionSearchArgs(lst, rr[0], StrToFloatDef(Opt('--sens', '0.03'), 0.03, DotFmt)), 3600000, o);
+    // ffmpeg lỗi (đoạn hỏng / bị xoá) ≠ "không có thay đổi" – báo lỗi, mã thoát 1
+    if not RunFFOut(RegionSearchArgs(lst, rr[0], StrToFloatDef(Opt('--sens', '0.03'), 0.03, DotFmt)), 3600000, o) then
+    begin
+      WriteLn(StdErr, FriendlyErr(o));
+      Exit(1);
+    end;
     hits := ParseRegionHits(o, 10);
+    if RegionHadDamage(o) then
+      WriteLn(StdErr, _('Cảnh báo: có đoạn ghi hỏng / đọc dở trong khoảng này – kết quả có thể thiếu.'));
     if Flag('--json') then
     begin
       Write('[');
@@ -1850,11 +1894,13 @@ begin
   if ArgCount >= 1 then
     a := Arg(1);
   // khoá app (0.9): lệnh đụng tới danh sách camera / bản ghi cần TCC_LOCK_PASS. Không cần: trợ giúp, phiên bản, mẫu đường dẫn,
-  // tính ổ cứng, tự kiểm tra mã hóa, tKit Link, menu Explorer, cài MCP, kết nối trình duyệt, Gateway (dịch vụ chạy nền – có mật khẩu web riêng)
+  // tính ổ cứng, tự kiểm tra mã hóa, tKit Link, menu Explorer, cài MCP, kết nối trình duyệt, và CHỈ `--gateway run` (dịch vụ chạy nền, khởi động
+  // không người gõ mật khẩu – web có mật khẩu riêng). Các lệnh --gateway khác (status / channel / set / web-pass / cleanup / telegram / mqtt /
+  // install) đọc tên camera, đổi cấu hình, mở web, xoá bản ghi → cần mật khẩu khoá app như mọi lệnh khác.
   if not ((a = '') or (a = '--help') or (a = '-h') or (a = '--version') or (a = '--brands') or (a = '--rtsp-url') or
     (a = '--storage') or (a = '--selftest-crypto') or (a = '--capabilities') or (a = '--find-app') or (a = '--detect') or
     (a = '--explorer-menu') or (a = '--mcp-config') or (a = '--mcp-clients') or (a = '--mcp-install') or (a = '--mcp-uninstall') or
-    (a = '--gateway') or (a = '--moved-from') or (a = '--lock') or
+    ((a = '--gateway') and (ArgCount >= 2) and (Arg(2) = 'run')) or (a = '--moved-from') or (a = '--lock') or
     (a = '--browser-status') or (a = '--browser-install') or (a = '--browser-uninstall')) then
   begin
     LoadCams;

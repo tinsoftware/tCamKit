@@ -92,24 +92,82 @@ begin
   Result := Sha256Raw(opad + Sha256Raw(ipad + Msg));
 end;
 
+{ hex 64 ký tự (Final của tkit_sha256) → 32 byte, không qua StrToInt (PBKDF2 gọi 400 000 lần) }
+procedure HexTo32(const H: string; out B: array of Byte);
+  function Nib(C: Char): Byte; inline;
+  begin
+    case C of
+      '0'..'9': Result := Ord(C) - 48;
+      'a'..'f': Result := Ord(C) - 87;
+      'A'..'F': Result := Ord(C) - 55;
+    else
+      Result := 0;
+    end;
+  end;
+var
+  i: Integer;
+begin
+  for i := 0 to 31 do
+    B[i] := (Nib(H[i * 2 + 1]) shl 4) or Nib(H[i * 2 + 2]);
+end;
+
+{ PBKDF2-HMAC-SHA256: trạng thái SHA-256 sau khối ipad / opad tính MỘT lần rồi chép (record) cho mỗi vòng – trước đây mỗi vòng dựng lại
+  khoá đệm, nối chuỗi và đổi hex ↔ nhị phân bằng StrToInt: mở khoá app ~2,6 giây (200 000 vòng). Kết quả giống hệt (SelfTest). }
 function Pbkdf2Sha256(const Pass, Salt: string; Iter, DkLen: Integer): string;
 var
   blk, i, j: Integer;
-  u, t: string;
+  k: string;
+  pad: array[0..63] of Byte;
+  ictx, octx, c: TSha256Ctx;
+  u, t: array[0..31] of Byte;
+  blkb: array[0..3] of Byte;
 begin
   Result := '';
+  k := Pass;
+  if Length(k) > 64 then
+    k := Sha256Raw(k);
+  FillChar(pad, SizeOf(pad), 0);
+  if k <> '' then
+    Move(k[1], pad[0], Length(k));
+  for i := 0 to 63 do
+    pad[i] := pad[i] xor $36;
+  ictx.Init;
+  ictx.Update(pad, 64);
+  for i := 0 to 63 do
+    pad[i] := pad[i] xor ($36 xor $5C);
+  octx.Init;
+  octx.Update(pad, 64);
   blk := 1;
   while Length(Result) < DkLen do
   begin
-    u := HmacSha256(Pass, Salt + Chr((blk shr 24) and $FF) + Chr((blk shr 16) and $FF) + Chr((blk shr 8) and $FF) + Chr(blk and $FF));
-    t := u;
+    blkb[0] := (blk shr 24) and $FF;
+    blkb[1] := (blk shr 16) and $FF;
+    blkb[2] := (blk shr 8) and $FF;
+    blkb[3] := blk and $FF;
+    // U1 = HMAC(P, S || INT(blk))
+    c := ictx;
+    if Salt <> '' then
+      c.Update(Salt[1], Length(Salt));
+    c.Update(blkb, 4);
+    HexTo32(c.Final, u);
+    c := octx;
+    c.Update(u, 32);
+    HexTo32(c.Final, u);
+    Move(u, t, 32);
     for i := 2 to Iter do
     begin
-      u := HmacSha256(Pass, u);
-      for j := 1 to 32 do
-        t[j] := Chr(Ord(t[j]) xor Ord(u[j]));
+      c := ictx;
+      c.Update(u, 32);
+      HexTo32(c.Final, u);
+      c := octx;
+      c.Update(u, 32);
+      HexTo32(c.Final, u);
+      for j := 0 to 31 do
+        t[j] := t[j] xor u[j];
     end;
-    Result := Result + t;
+    SetLength(k, 32);
+    Move(t, k[1], 32);
+    Result := Result + k;
     Inc(blk);
   end;
   SetLength(Result, DkLen);

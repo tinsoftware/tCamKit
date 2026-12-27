@@ -65,6 +65,8 @@ type
     procedure RemoveClick(Sender: TObject);
     procedure CloseClick(Sender: TObject);
     procedure TickH(Sender: TObject);
+  private
+    FWasAlert: Boolean;
   public
     constructor CreateMap(AOwner: TComponent; const Cams: TCameras; const Site: string; OnPick: TMapPickEvent; OnAlert: TMapAlertQuery);
     destructor Destroy; override;
@@ -586,10 +588,24 @@ begin
   ModalResult := mrCancel;
 end;
 
+{ chỉ vẽ lại khi có điểm đang nháy (hoặc vừa hết nháy) – vẽ cả ảnh mặt bằng gốc (ảnh điện thoại 12 MP) 2 lần / giây tốn CPU vô ích }
 procedure TMapForm.TickH(Sender: TObject);
+var
+  i: Integer;
+  any: Boolean;
 begin
-  if Assigned(FOnAlert) and (Length(FMarks) > 0) then
+  if not Assigned(FOnAlert) or (Length(FMarks) = 0) then
+    Exit;
+  any := False;
+  for i := 0 to High(FMarks) do
+    if FOnAlert(FMarks[i].CamId, FMarks[i].Ch) then
+    begin
+      any := True;
+      Break;
+    end;
+  if any or FWasAlert then
     FBox.Invalidate;
+  FWasAlert := any;
 end;
 
 procedure ShowFloorMap(AOwner: TComponent; const Cams: TCameras; const Site: string; OnPick: TMapPickEvent; OnAlert: TMapAlertQuery);

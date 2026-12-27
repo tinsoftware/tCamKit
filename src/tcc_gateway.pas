@@ -19,7 +19,7 @@ interface
 
 uses
   Classes, SysUtils, Math, DateUtils, StrUtils, SyncObjs, Process, fpjson, jsonparser,
-  fphttpserver, httpdefs, base64,
+  fphttpserver, httpdefs, ssockets, base64,
   tcc_cams, tcc_stream, tcc_timeline, tcc_mqtt;
 
 type
@@ -397,7 +397,12 @@ begin
       sl.Add('url = "https://api.telegram.org/bot' + Token + '/sendPhoto"')
     else
       sl.Add('url = "https://api.telegram.org/bot' + Token + '/sendMessage"');
-    WritePrivateFile(cfg, sl.Text);   // quyền 600 ngay khi tạo, không có lúc người khác đọc được
+    // quyền 600 ngay khi tạo; không tạo được (tên đã có – có thể do người khác tạo sẵn ở /tmp) thì KHÔNG cho curl đọc tệp đó
+    if not WritePrivateFile(cfg, sl.Text) then
+    begin
+      Err := 'temp file';   {noi18n}
+      Exit(False);
+    end;
   finally
     sl.Free;
   end;
@@ -555,7 +560,7 @@ begin
               FLock.Leave;
             end;
           end
-          else if (Pos('Error', line) > 0) or (Pos('error', line) > 0) or (Pos('401', line) > 0) then
+          else if (Pos('Error', line) > 0) or (Pos('error', line) > 0) or HasStatus(line, '401') then
           begin
             FLock.Enter;
             FErr := FriendlyErr(line);   // che mật khẩu + câu dễ hiểu
@@ -732,8 +737,20 @@ type
     procedure Run(var StopFlag: Boolean);
   end;
 
+  { kết nối web của Gateway: FPC đọc HẾT thân yêu cầu (SetLength theo Content-Length) TRƯỚC khi tới bước kiểm tra mật khẩu, không có
+    thời gian chờ → một yêu cầu "Content-Length: 1500000000" làm phình bộ nhớ (Raspberry Pi hết RAM), kết nối bỏ dở giữ luồng mãi mãi.
+    Gateway chỉ có trang GET / HEAD → thân > 64 KB bị từ chối; đọc / ghi chờ tối đa 20 giây }
+  TGwHttpConnection = class(TFPHTTPConnection)
+  protected
+    procedure ReadRequestContent(ARequest: TFPHTTPConnectionRequest); override;
+    procedure SetupSocket; override;
+  end;
+
   { TFPHttpServer 3.2.2 để Address ở phần protected }
   TGwHttpServer = class(TFPHttpServer)
+  protected
+    function CreateConnection(Data: TSocketStream): TFPHTTPConnection; override;
+    procedure DoConnect(Sender: TObject; Data: TSocketStream); override;
   public
     property Address;
   end;
@@ -985,7 +1002,7 @@ begin
             MqttLogErr(FMqtt.Err);
         except
           on E: Exception do
-            MqttLogErr('MQTT: ' + E.Message);   {noi18n}
+            MqttLogErr('MQTT: ' + ScrubSecrets(E.Message));   {noi18n}
         end;
       Sleep(200);
       Continue;
@@ -1021,7 +1038,7 @@ begin
       end;
     except
       on E: Exception do
-        g.Log(j.Title + ': ' + E.Message);
+        g.Log(j.Title + ': ' + ScrubSecrets(E.Message));
     end;
   end;
   // tắt tử tế: offline (giữ lại) rồi DISCONNECT (broker không phát Last Will)
@@ -1030,6 +1047,39 @@ begin
     FMqtt.Publish(g.FCfg.MqttTopic + '/status', 'offline', True);
     FMqtt.Disconnect;
   end;
+end;
+
+const
+  GW_MAX_BODY = 64 * 1024;
+  GW_MAX_CONN = 64;          // kể cả người xem MJPEG / HLS đang mở
+  GW_IO_TIMEOUT = 20000;
+
+procedure TGwHttpConnection.ReadRequestContent(ARequest: TFPHTTPConnectionRequest);
+begin
+  if ARequest.ContentLength > GW_MAX_BODY then
+    raise EHTTPServer.CreateHelp('Request body too large', 413);   {noi18n}
+  inherited ReadRequestContent(ARequest);
+end;
+
+procedure TGwHttpConnection.SetupSocket;
+begin
+  inherited SetupSocket;
+  Socket.IOTimeout := GW_IO_TIMEOUT;
+end;
+
+function TGwHttpServer.CreateConnection(Data: TSocketStream): TFPHTTPConnection;
+begin
+  Result := TGwHttpConnection.Create(Self, Data);
+end;
+
+procedure TGwHttpServer.DoConnect(Sender: TObject; Data: TSocketStream);
+begin
+  if ConnectionCount >= GW_MAX_CONN then
+  begin
+    Data.Free;   // quá nhiều kết nối (dò / tấn công) – đóng ngay, không tạo luồng
+    Exit;
+  end;
+  inherited DoConnect(Sender, Data);
 end;
 
 constructor TServerThread.Create(AServer: TFPHttpServer);
@@ -1201,7 +1251,11 @@ begin
   begin
     if Terminated then
       Exit;
-    Res[i] := DeviceHealth(FCams[i]);
+    try
+      Res[i] := DeviceHealth(FCams[i]);
+    except
+      // một thiết bị trả dữ liệu lạ không làm mất kết quả của các thiết bị còn lại
+    end;
   end;
 end;
 
@@ -1317,6 +1371,7 @@ var
   n: Integer;
   last: TDateTime;
   job: TGwAlertJob;
+  old: TCamStream;
 begin
   wantWatch := C.Cfg.Motion or (C.Cfg.Mode = grMotion);
   fromCam := SameText(C.Cfg.Source, 'camera');   {noi18n}
@@ -1437,16 +1492,23 @@ begin
     Log(Format(_('Dừng ghi: %s'), [C.Title]));
   end;
   TickPre(C, want);
-  // luồng xem trên web: tắt khi 60 giây không ai xem
+  // luồng xem trên web: tắt khi 60 giây không ai xem. Gỡ khỏi kênh trong khoá, dừng NGOÀI khoá – Stop chờ ffmpeg thoát (vài giây),
+  // giữ khoá thì mọi yêu cầu web (kiểm tra mật khẩu, ảnh, HLS) đứng theo
+  old := nil;
   FLock.Enter;
   try
     if (C.Live <> nil) and (GetTickCount64 - C.LiveUsed > 60000) then
     begin
-      C.Live.Stop;
-      FreeAndNil(C.Live);
+      old := C.Live;
+      C.Live := nil;
     end;
   finally
     FLock.Leave;
+  end;
+  if old <> nil then
+  begin
+    old.Stop;
+    old.Free;
   end;
 end;
 
@@ -2225,7 +2287,7 @@ begin
     begin
       AResponse.Code := 500;
       AResponse.Content := 'Error';
-      Log('web: ' + E.Message);
+      Log('web: ' + ScrubSecrets(E.Message));
     end;
   end;
 end;
@@ -2286,7 +2348,7 @@ begin
         TickHls(FChans[i]);
       except
         on E: Exception do
-          Log(FChans[i].Title + ': ' + E.Message);
+          Log(FChans[i].Title + ': ' + ScrubSecrets(E.Message));
       end;
     if DayOf(Now) <> day then
     begin

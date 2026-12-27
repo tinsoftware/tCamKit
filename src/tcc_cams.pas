@@ -1088,8 +1088,9 @@ begin
   if C.User <> '' then Result.Add('user', C.User);
   if WithPass and (C.Pass <> '') then Result.Add('pass', Protect(C.Pass));
   Result.Add('ch', C.Ch);
-  if C.Url <> '' then Result.Add('url', C.Url);
-  if C.UrlSub <> '' then Result.Add('urlSub', C.UrlSub);
+  // tệp xuất (không mật khẩu): che cả mật khẩu nằm trong tham số đường dẫn (?pwd= / password= / token=… – camera kiểu Foscam)
+  if C.Url <> '' then Result.Add('url', IfThen(WithPass, C.Url, ScrubSecrets(C.Url)));
+  if C.UrlSub <> '' then Result.Add('urlSub', IfThen(WithPass, C.UrlSub, ScrubSecrets(C.UrlSub)));
   if C.Onvif <> '' then Result.Add('onvif', C.Onvif);
   if C.Group <> '' then Result.Add('group', C.Group);
   if C.Serial <> '' then Result.Add('serial', C.Serial);
@@ -1099,7 +1100,7 @@ begin
   begin
     a := TJSONArray.Create;
     for i := 0 to High(C.Alt) do
-      a.Add(C.Alt[i]);
+      a.Add(IfThen(WithPass, C.Alt[i], ScrubSecrets(C.Alt[i])));
     Result.Add('alt', a);
   end;
   if Length(C.ChNames) > 0 then
@@ -1227,7 +1228,8 @@ procedure WriteText(const FN, Txt: string);
 var
   sl: TStringList;
 begin
-  ForceDirectories(ExtractFileDir(FN));
+  if ExtractFileDir(FN) <> '' then   // "--export out.tcc": thư mục rỗng → ForceDirectories('') báo lỗi
+    ForceDirectories(ExtractFileDir(FN));
   sl := TStringList.Create;
   try
     sl.Text := Txt;
@@ -1538,7 +1540,7 @@ begin
         c := A[i];
         c.Pass := '';
         sl.Add('#EXTINF:-1,' + c.Name);
-        sl.Add(StreamUrl(c, True));
+        sl.Add(ScrubSecrets(StreamUrl(c, True)));
       end;
       sl.WriteBOM := False;
       sl.SaveToFile(FN);

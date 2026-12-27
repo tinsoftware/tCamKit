@@ -656,8 +656,9 @@ var
 begin
   if ExtractFileDir(FN) <> '' then
     ForceDirectories(ExtractFileDir(FN));
-  tmp := FN + '.tmp';
-  SysUtils.DeleteFile(tmp);   // tệp tạm sót lại (lần trước mất điện) có thể mang quyền cũ
+  // tên tạm riêng mỗi tiến trình / luồng: giao diện và dòng lệnh / MCP / Gateway cùng ghi một tệp không xoá / đổi tên tệp tạm của nhau
+  tmp := FN + '.' + IntToStr(GetProcessID) + '_' + IntToHex(PtrUInt(GetCurrentThreadId), 1) + '_' + IntToStr(InterlockedIncrement(GTempSeq)) + '.tmp';
+  SysUtils.DeleteFile(tmp);
   {$IFDEF UNIX}
   if Private then
     h := FileCreate(tmp, fmShareExclusive, &600)
@@ -794,15 +795,24 @@ begin
   {$IFDEF DARWIN}
   RunCapture('open', [PathOrUrl], o, 5000);
   {$ELSE}
-  RunCapture('xdg-open', [PathOrUrl], o, 5000);
+  // xdg-open có thể giữ ống stdout (app được mở thừa hưởng) → RunCapture chờ đủ 5 giây, giao diện đứng. sh chạy nền rồi thoát ngay,
+  // đường dẫn truyền bằng "$1" (không ghép vào câu lệnh)
+  RunCapture('sh', ['-c', 'xdg-open "$1" >/dev/null 2>&1 &', 'sh', PathOrUrl], o, 5000);
   {$ENDIF}
   {$ENDIF}
 end;
 
 initialization
+  {$IFDEF UNIX}
+  // ghi vào socket đã bị đầu kia đóng (broker MQTT, trình duyệt xem MJPEG / tải tệp, curl…) không được giết cả tiến trình bằng SIGPIPE
+  // (Gateway dừng mọi bản ghi rồi systemd chạy lại liên tục) – write trả lỗi EPIPE, mã xử lý lỗi như thường
+  FpSignal(SIGPIPE, SignalHandler(SIG_IGN));
+  {$ENDIF}
   // số của ffmpeg / yt-dlp / JSON luôn dùng dấu chấm thập phân – Windows tiếng Việt (dấu phẩy) đọc sai thời lượng, tiến độ…
   DefaultFormatSettings.DecimalSeparator := '.';
   DefaultFormatSettings.ThousandSeparator := ',';
+  // giờ ISO trong JSON / tên tệp (hh:nn:ss) – vùng dùng dấu chấm làm dấu giờ làm hỏng manifest, sự kiện MQTT…
+  DefaultFormatSettings.TimeSeparator := ':';
   {$IFDEF WINDOWS}
   SetEnvironmentVariableW('PYTHONIOENCODING', 'utf-8');
   SetEnvironmentVariableW('PYTHONUTF8', '1');
