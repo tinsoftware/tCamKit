@@ -110,6 +110,7 @@ type
     LblStatus: TLabel;
     Promo: TTccPromo;
     FInbox: TTimer;   // hộp thư một cửa sổ (tcc_single)
+    FInboxWait: array of TStringArray;   // đã nhận (lần mở sau không phải chờ) nhưng đang có hộp thoại – mở sau khi hộp thoại đóng
     FTray: TTrayIcon;
     FQuitting: Boolean;
     UpdTimer: TTimer;
@@ -1061,7 +1062,9 @@ begin
   // menu chuột phải Explorer đã bật: exe dời chỗ / đổi ngôn ngữ → ghi lại (skill tkit-link mục 7c)
   XMenuRefresh;
   // tự kiểm tra bản mới khi mở app – tối đa 1 lần / ngày, im lặng nếu lỗi mạng
-  if UpdateCheckDue and (GetEnvironmentVariable('TCC_OPEN') = '') and (GetEnvironmentVariable('TCC_DLG') = '') then
+  // TCC_DATA (kiểm thử / ảnh chụp / CI) tắt tự kiểm tra – không bật hộp "Có bản mới" giữa lúc chụp (CLAUDE.md)
+  if UpdateCheckDue and (GetEnvironmentVariable('TCC_DATA') = '') and (GetEnvironmentVariable('TCC_OPEN') = '') and
+    (GetEnvironmentVariable('TCC_DLG') = '') then
     StartCheck(True);
   // kiểm thử / ảnh chụp: TCC_OPEN=tlive|tscan|trec|ttool mở sẵn chế độ đó
   if ModeOfKey(GetEnvironmentVariable('TCC_OPEN'), m) then
@@ -1229,11 +1232,24 @@ begin
   if LockEnabled and LockUnlocked and ProActive and (LockIdleMin > 0) and
     (GetTickCount64 - FLastInput >= QWord(LockIdleMin) * 60000) then
     DoLock;
-  // đang có hộp thoại modal (thêm camera, nhập…): để tham số chờ trong hộp thư, khỏi mở hộp thoại chồng lên
+  // nhận ngay (lần mở sau không phải chờ 4 giây rồi báo nhầm "đang chạy") rồi xếp hàng
+  if SingleTake(a) then
+  begin
+    SetLength(FInboxWait, Length(FInboxWait) + 1);
+    FInboxWait[High(FInboxWait)] := a;
+  end;
+  if FInboxWait = nil then
+    Exit;
+  // đồng hồ vẫn chạy trong vòng lặp của hộp thoại modal (Cài đặt, Sửa camera, hỏi mật khẩu…) → không mở hộp thoại Thêm camera /
+  // Sức khoẻ chồng lên hộp đang mở; giữ lại, mở khi hộp thoại đã đóng
   if Application.ModalLevel > 0 then
+  begin
+    Application.BringToFront;
     Exit;
-  if not SingleTake(a) then
-    Exit;
+  end;
+  a := FInboxWait[0];
+  Delete(FInboxWait, 0, 1);
+  // khoá cả app: hỏi mật khẩu trước khi hiện cửa sổ (sai / huỷ: bỏ lệnh này)
   if not UnlockFull(False) then
     Exit;
   // đưa cửa sổ lên trước (đang thu nhỏ thì mở lại)

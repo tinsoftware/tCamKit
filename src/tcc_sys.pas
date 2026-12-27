@@ -69,6 +69,9 @@ function UniqueTempFile(const Prefix, Ext: string): string;
 { ghi tệp chứa bí mật (cấu hình curl có mật khẩu / token): Unix tạo mới độc quyền O_EXCL với quyền 600 ngay từ đầu (không có lúc
   người khác đọc được); Windows ghi vào thư mục tạm riêng của tài khoản. False nếu không tạo được }
 function WritePrivateFile(const FN, Content: string): Boolean;
+{ ghi tệp cấu hình an toàn: ghi "<FN>.tmp", đẩy xuống đĩa rồi đổi tên đè lên tệp cũ trong một bước – mất điện / ổ đầy giữa chừng
+  không làm mất tệp cũ (cameras.json, gateway.json…). Private: Unix quyền 600 ngay khi tạo. Lỗi → ngoại lệ (như SaveToFile) }
+procedure SaveTextFileSafe(const FN, Content: string; Private: Boolean = False);
 function HumanBytes(B: Int64): string;
 function HumanDuration(Sec: Int64): string;
 function FileSizeOf(const FN: string): Int64;
@@ -618,6 +621,50 @@ begin
   end;
 end;
 {$ENDIF}
+
+procedure SaveTextFileSafe(const FN, Content: string; Private: Boolean);
+var
+  tmp: string;
+  h: THandle;
+  ok: Boolean;
+begin
+  if ExtractFileDir(FN) <> '' then
+    ForceDirectories(ExtractFileDir(FN));
+  tmp := FN + '.tmp';
+  SysUtils.DeleteFile(tmp);   // tệp tạm sót lại (lần trước mất điện) có thể mang quyền cũ
+  {$IFDEF UNIX}
+  if Private then
+    h := FileCreate(tmp, fmShareExclusive, &600)
+  else
+    h := FileCreate(tmp, fmShareExclusive, &644);
+  {$ELSE}
+  h := FileCreate(tmp);
+  {$ENDIF}
+  if h = THandle(-1) then
+    raise EFCreateError.CreateFmt('Cannot create file "%s"', [tmp]);   {noi18n}
+  try
+    ok := (Content = '') or (FileWrite(h, Content[1], Length(Content)) = Length(Content));
+    if ok then
+      ok := FileFlush(h);
+  finally
+    FileClose(h);
+  end;
+  if not ok then
+  begin
+    SysUtils.DeleteFile(tmp);   // ổ đầy: tệp cũ còn nguyên
+    raise EWriteError.CreateFmt('Cannot write file "%s"', [FN]);   {noi18n}
+  end;
+  {$IFDEF WINDOWS}
+  ok := MoveFileExW(PWideChar(UnicodeString(tmp)), PWideChar(UnicodeString(FN)), MOVEFILE_REPLACE_EXISTING or 8 {MOVEFILE_WRITE_THROUGH});
+  {$ELSE}
+  ok := FpRename(tmp, FN) = 0;   // POSIX rename đè lên tệp cũ trong một bước
+  {$ENDIF}
+  if not ok then
+  begin
+    SysUtils.DeleteFile(tmp);
+    raise EWriteError.CreateFmt('Cannot replace file "%s"', [FN]);   {noi18n}
+  end;
+end;
 
 function UniqueTempFile(const Prefix, Ext: string): string;
 begin

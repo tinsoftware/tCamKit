@@ -3,7 +3,7 @@
 const
   EMB_LANGS = 'en';
 
-  EMB_EN: array[0..2167] of string = (
+  EMB_EN: array[0..2169] of string = (
     '      kết nối extension trình duyệt tKit tinsoftware (chuột phải IP camera › Mở camera trong tCamKit)',
     '      connect the tKit tinsoftware browser extension (right-click a camera IP › Open camera in tCamKit)',
     '      máy chủ MCP chỉ đọc cho trợ lý AI (Claude, Cursor, VS Code…) – không bao giờ trả mật khẩu camera',
@@ -1717,6 +1717,8 @@ const
     'broken / misplaced config – run --mcp-install to fix',
     'cập nhật tới %s',
     'updates until %s',
+    'ffmpeg không ghi thêm được – đang kết nối lại.',
+    'ffmpeg stopped writing – reconnecting.',
     'giờ lệch %d giây',
     'clock drift %d s',
     'hạn %s',

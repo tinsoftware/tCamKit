@@ -110,10 +110,10 @@ Kế hoạch và lộ trình: `docs/prd.md`.
   cắt 512 MB; hỗ trợ `bytes=-N`). Sắp xếp đoạn ghi / tệp tRec: sắp xếp nhanh `SortSegs` / `SortItemsDesc` (46 000 đoạn: 9,4 s → 0,2 s), `CleanupOld`
   dừng sớm khi đủ; `CamFolders` sắp tự nhiên (Kênh 2 trước Kênh 10), bỏ thư mục ẩn. tRec: thanh thời gian trong `FTlBox` cuộn được (Shift + lăn),
   `OpenFolder` (menu Explorer / kéo thả thư mục ghi, USB – `FRoot`). `CamFromUrl` giải `%xx`; `MaskUrl` = `ScrubSecrets(MaskUrlCore)` (che cả
-  pwd= / passwd= / loginpas= / token=). `SaveCams` thay nguyên tử (Windows giữ `.bak`), `LoadCams` dùng lại `.bak` / `.tmp`; `cam.key` hỏng không bị
+  pwd= / passwd= / loginpas= / token=). Ghi tệp cấu hình nguyên tử: **một cơ chế** `SaveTextFileSafe` (tcc_sys – `.tmp` + đẩy xuống đĩa + đổi tên đè một bước, Windows `MoveFileEx`; quyền 600 cho `cameras.json` / `cam.key` / `gateway.json`; cả `maps.json`, `views.json`), `LoadCams` dùng lại `.bak` (bản 0.9.0 Windows) / `.tmp`; `cam.key` hỏng không bị
   ghi đè (`.bad-…`). `.tccbak` giới hạn số vòng 10k–5M. WS-Discovery qua `UdpAsk` từng card; tự quét cổng chỉ dải riêng (`IsPrivateIPv4`). Gateway:
   `TMotionWatch.TakeErr` → nhật ký, chờ nối lại đặt lại sau 60 giây chạy ổn. `TCamRecorder.SignalStop` (dừng nhiều bản ghi song song). PTZ
-  `ContinuousMove` có `Timeout PT5S` + dừng khi mất tiêu điểm. Hộp thư một cửa sổ chờ khi `Application.ModalLevel > 0`; `%V` gốc ổ đĩa (`E:"`) sửa
+  `ContinuousMove` có `Timeout PT5S` + dừng khi mất tiêu điểm. Hộp thư một cửa sổ nhận ngay (bên gửi không báo nhầm "đang chạy"), xếp hàng `FInboxWait` và chờ khi `Application.ModalLevel > 0`, khoá cả app thì `UnlockFull` trước khi hiện cửa sổ; `%V` gốc ổ đĩa (`E:"`) sửa
   trong `HandleArgs`. Web: `/en/<lạ>` → 404 (không soft-404).
 - **1.0 – công cụ nâng cao, MQTT / HLS, ONVIF lệch giờ, tay cầm:** `tcc_forensic` (không LCL): `RegionSearchArgs` (fps 2 → scale → crop vùng →
   `select=gt(scene,…)` + `metadata=print`) / `ParseRegionHits` / `ConcatToWall` (giây trên danh sách ffconcat → giờ thật, bỏ khoảng trống),

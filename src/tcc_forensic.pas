@@ -158,23 +158,18 @@ end;
 procedure SaveMasks(const Folder: string; const R: TZones);
 var
   o: TJSONObject;
-  sl: TStringList;
 begin
   o := ReadMasksJson;
-  sl := TStringList.Create;
   try
     if o.Find(Folder) <> nil then
       o.Delete(Folder);
     if Length(R) > 0 then
       o.Add(Folder, RegionsToStr(R));
-    sl.Text := o.FormatJSON;
-    sl.WriteBOM := False;
     try
-      sl.SaveToFile(MasksFile);
+      SaveTextFileSafe(MasksFile, o.FormatJSON);   // ghi tạm rồi đổi tên – như mọi tệp cấu hình (mất điện không mất vùng che đã vẽ)
     except
     end;
   finally
-    sl.Free;
     o.Free;
   end;
 end;

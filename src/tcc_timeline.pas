@@ -132,8 +132,7 @@ var
   cams: TStrArr;
   all: TSegs;
   segs: TSegs;
-  i, k, j: Integer;
-  t: TSeg;
+  i, k, n: Integer;
   limit: TDateTime;
   fre, total: Int64;
   inUse: Boolean;
@@ -142,14 +141,19 @@ begin
   Freed := 0;
   all := nil;
   cams := CamFolders(Root);
+  n := 0;
   for i := 0 to High(cams) do
   begin
     segs := ListSegs(IncludeTrailingPathDelimiter(Root) + cams[i], 0);
-    j := Length(all);
-    SetLength(all, j + Length(segs));
+    if n + Length(segs) > Length(all) then
+      SetLength(all, Max(2 * Length(all), n + Length(segs)));
     for k := 0 to High(segs) do
-      all[j + k] := segs[k];
+    begin
+      all[n] := segs[k];
+      Inc(n);
+    end;
   end;
+  SetLength(all, n);
   // cũ nhất trước (sắp xếp nhanh – 16 camera × 30 ngày ≈ 46 000 đoạn: sắp xếp chèn mất ~10 giây, chặn vòng chính Gateway)
   SortSegs(all);
   limit := 0;
