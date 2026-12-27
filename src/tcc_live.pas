@@ -248,7 +248,7 @@ type
 implementation
 
 uses
-  StrUtils, DateUtils, Clipbrd, CheckLst, tcc_onvif, tcc_ptz, tcc_overview, tcc_brand, tcc_i18n, tcc_sys, tcc_tools, tcc_camdlg, tcc_recent, tcc_media, tcc_evdlg, tcc_healthdlg, tcc_mapdlg, tcc_timeline, tcc_nativehost, fpjson, jsonparser, tcc_lock, tcc_lockdlg, tcc_quick, tcc_license;
+  StrUtils, DateUtils, Clipbrd, CheckLst, tcc_onvif, tcc_ptz, tcc_overview, tcc_brand, tcc_i18n, tcc_sys, tcc_tools, tcc_camdlg, tcc_recent, tcc_media, tcc_evdlg, tcc_healthdlg, tcc_mapdlg, tcc_timeline, tcc_nativehost, fpjson, jsonparser, tcc_lock, tcc_lockdlg, tcc_quick, tcc_license, tcc_forensic;
 
 procedure LoadViews(out Last: TSavedView; out List: TSavedViews; out HasLast: Boolean); forward;
 procedure SaveViews(const Last: TSavedView; const List: TSavedViews); forward;
@@ -3223,7 +3223,7 @@ begin
   It(_('Tải đoạn ghi về máy…'), 'download', TA_CUT, CanPlayback(c));
   It(_('Mở thư mục ghi'), 'folder-open', TA_DIR);
   It('-', '', 0);
-  It(_('Thông tin luồng'), 'info', TA_INFO, FTiles[I].Url <> '');
+  It(_('Thông tin & chất lượng luồng'), 'gauge', TA_INFO, FTiles[I].Url <> '');
   It(_('Kết nối lại'), 'refresh-cw', TA_RECON, FTiles[I].Url <> '');
   It(_('Đổi tên kênh…'), 'text-cursor-input', TA_RENAME, IsNvr(c));
   It(_('Ẩn kênh khỏi lưới'), 'eye-off', TA_HIDE, IsNvr(c));
@@ -3243,16 +3243,22 @@ begin
   DoTileAction((Sender as TMenuItem).Tag);
 end;
 
+{ 1.0 – cố vấn chất lượng luồng: ffprobe + chạy thử 10 giây (chép nguyên, không giải mã) → FPS thật, bitrate, lỗi, nhận xét. Chỉ đọc. }
 procedure TLiveView.WorkInfo;
 var
-  inf: TStreamInfo;
+  q: TQualityReport;
+  i: Integer;
 begin
-  inf := ProbeStream(FInfoUrl);
-  if not inf.Ok then
-    raise Exception.Create(inf.Err);
-  FInfoText := Format(_('Mã hóa: %s · %d×%d · %s khung hình/giây'), [inf.Codec, inf.Width, inf.Height, FormatFloat('0.#', inf.Fps)]);
-  if inf.Audio <> '' then
-    FInfoText := FInfoText + ' · ' + _('có tiếng') + ' (' + inf.Audio + ')';
+  q := CheckQuality(FInfoUrl, 10);
+  if not q.Ok then
+    raise Exception.Create(q.Err);
+  FInfoText := Format(_('Mã hóa: %s · %d×%d · %s khung hình/giây'), [q.Codec, q.Width, q.Height, FormatFloat('0.#', q.NominalFps)]);
+  if q.Audio <> '' then
+    FInfoText := FInfoText + ' · ' + _('có tiếng') + ' (' + q.Audio + ')';
+  FInfoText := FInfoText + LineEnding + Format(_('Đo trong %.0f giây: %.1f khung hình/giây · %.0f kbps · %d lỗi luồng'),
+    [q.Seconds, q.MeasuredFps, q.Kbps, q.Errors], DotFmt) + LineEnding;
+  for i := 0 to High(q.Findings) do
+    FInfoText := FInfoText + LineEnding + '• ' + q.Findings[i];
 end;
 
 procedure TLiveView.InfoDone(Ok: Boolean; const Err: string);
@@ -3326,7 +3332,7 @@ begin
     TA_INFO:
       begin
         FInfoUrl := SlotUrl(sl, (PerPage = 1) or (FMainOn.IndexOf(key) >= 0));
-        RunWork(@WorkInfo, _('Đang kiểm tra luồng'), @InfoDone);
+        RunWork(@WorkInfo, _('Đang đo chất lượng luồng (10 giây)…'), @InfoDone);
       end;
     TA_RECON:
       if ti >= 0 then

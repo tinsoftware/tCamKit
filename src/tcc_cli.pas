@@ -16,7 +16,7 @@ implementation
 uses
   {$IFDEF UNIX}BaseUnix,{$ENDIF}{$IFDEF WINDOWS}Windows,{$ENDIF}   // trước tcc_modes: BaseUnix cũng có kiểu TMode
   Classes, SysUtils, fpjson, Math, StrUtils, DateUtils, tcc_brand, tcc_sys, tcc_i18n, tcc_modes, tcc_cams, tcc_onvif, tcc_stream,
-  tcc_tools, tkit_link, tcc_kitlink, tcc_crypto, tcc_timeline, tcc_gateway, tcc_xmenu, tcc_mcp, tcc_mcpclients, tcc_events, tcc_health, tkit_browser, tcc_nativehost, tcc_lock;
+  tcc_tools, tkit_link, tcc_kitlink, tcc_crypto, tcc_timeline, tcc_gateway, tcc_mqtt, tcc_xmenu, tcc_mcp, tcc_mcpclients, tcc_events, tcc_health, tkit_browser, tcc_nativehost, tcc_lock, tcc_forensic;
 
 const
   CMDS: array[0..17] of string = ('--version', '--help', '-h', '--detect', '--capabilities', '--find-app', '--brands',
@@ -39,7 +39,8 @@ begin
     (a = '--selftest-crypto') or (a = '--ptz') or (a = '--timeline') or (a = '--clip') or (a = '--gateway') or
     (a = '--explorer-menu') or (a = '--mcp') or (a = '--mcp-config') or (a = '--mcp-clients') or (a = '--mcp-install') or
     (a = '--mcp-uninstall') or (a = '--events') or (a = '--events-log') or (a = '--health') or (a = '--handover') or
-    (a = '--mosaic') or (a = '--browser-status') or (a = '--browser-install') or (a = '--browser-uninstall');
+    (a = '--mosaic') or (a = '--timelapse') or (a = '--quality') or (a = '--evidence') or (a = '--region-search') or (a = '--mask') or
+    (a = '--browser-status') or (a = '--browser-install') or (a = '--browser-uninstall');
 end;
 
 { giá trị của --tên (tìm từ tham số thứ From) }
@@ -74,7 +75,7 @@ begin
   begin
     if StartsStr('--', Arg(i)) then
     begin
-      if (Arg(i) <> '--sub') and (Arg(i) <> '--json') and (Arg(i) <> '--main') and (Arg(i) <> '--save') and (Arg(i) <> '--print-url') and (Arg(i) <> '--replace') and (Arg(i) <> '--stop') and (Arg(i) <> '--presets') then
+      if (Arg(i) <> '--sub') and (Arg(i) <> '--json') and (Arg(i) <> '--main') and (Arg(i) <> '--save') and (Arg(i) <> '--print-url') and (Arg(i) <> '--replace') and (Arg(i) <> '--stop') and (Arg(i) <> '--presets') and (Arg(i) <> '--masked') then
         Inc(i);
     end
     else
@@ -99,6 +100,11 @@ begin
   WriteLn('  tCamKit-cli --add <tên> --brand <hãng> --host <IP> [--user U] [--pass P] [--ch N | --chans 16] [--site <địa điểm>] [--alt <ddns:cổng,ip-vpn>] | --url <rtsp://…>');   {noi18n}
   WriteLn('  tCamKit-cli --remove <tên | mã>');   {noi18n}
   WriteLn('  tCamKit-cli --import <tệp.tcc|m3u|csv|xml>  ·  --export <tệp.tcc|m3u>');   {noi18n}
+  WriteLn('  tCamKit-cli --timelapse <camera> <ra.mp4> [--date yyyy-mm-dd] [--minutes 2] [--masked]   (tua nhanh cả ngày)');   {noi18n}
+  WriteLn('  tCamKit-cli --quality <camera> [--ch N] [--sub] [--seconds 15] [--json]   (cố vấn chất lượng luồng)');   {noi18n}
+  WriteLn('  tCamKit-cli --evidence <đoạn.mp4> [--out thư mục] [--cam tên]   (gói bằng chứng: SHA-256, ảnh tóm tắt, manifest)');   {noi18n}
+  WriteLn('  tCamKit-cli --region-search <camera> --from … --to … --rect x,y,w,h [--sens 0.03]   (tìm theo vùng)');   {noi18n}
+  WriteLn('  tCamKit-cli --mask <camera> [x,y,w,h;… | off]   (vùng che riêng tư khi xuất · --clip … --masked)');   {noi18n}
   WriteLn('  tCamKit-cli --lock status | set [--level full|live] | off   (khoá app; lệnh khác cần TCC_LOCK_PASS khi đã khoá)');   {noi18n}
   WriteLn('  tCamKit-cli --backup <tệp.tccbak>  ·  --restore <tệp.tccbak> [--replace]   (mật khẩu: TCC_BACKUP_PASS hoặc nhập)');   {noi18n}
   WriteLn('  tCamKit-cli --scan [--prefix 192.168.1] [--json]');   {noi18n}
@@ -112,6 +118,7 @@ begin
   WriteLn('  tCamKit-cli --timeline <camera | thư mục> [--date 2026-01-31] [--json]  ·  --clip <camera> --from "…" --to "…" <đoạn.mp4> [--dir <thư mục ghi>]');   {noi18n}
   WriteLn('  tCamKit-cli --gateway status | run | channel <camera> [--ch N] --record always|schedule|motion|off [--hours "1-5 08:00-18:00"] [--motion on] [--sensitivity 0.02] [--source camera|scene] [--remove]');   {noi18n}
   WriteLn('  tCamKit-cli --gateway set [--keep-days 30] [--max-use 90] [--port 8787] [--bind 0.0.0.0] [--dir …] [--pre 10] | web-pass | telegram --chat <id> | telegram-test | cleanup | install');   {noi18n}
+  WriteLn('  tCamKit-cli --gateway mqtt --host <broker> [--port 1883] [--user U] [--topic tcamkit] [--no-discovery] | mqtt off | mqtt-test');   {noi18n}
   WriteLn('  tCamKit-cli --storage [--res 0..6] [--codec h264|h264+|h265|h265+] [--fps 25] [--cams 4] [--hours 24] [--days 30] [--motion 100] [--hdd TB]');   {noi18n}
   WriteLn('  tCamKit-cli --detect <file…>  ·  --capabilities  ·  --find-app <khoá>  ·  --version');   {noi18n}
   WriteLn('  tCamKit-cli --explorer-menu on|off   (Windows: menu chuột phải t C a m K i t ▸)');   {noi18n}
@@ -755,7 +762,10 @@ begin
       WriteLn(StdErr, _('Chưa có ffmpeg.'));
       Exit(1);
     end;
-    ca := ClipArgs(lst, Pos1(2));
+    if Flag('--masked') and (Length(LoadMasks(ExtractFileName(ExcludeTrailingPathDelimiter(dir)))) > 0) then
+      ca := MaskedClipArgs(lst, Pos1(2), LoadMasks(ExtractFileName(ExcludeTrailingPathDelimiter(dir))))
+    else
+      ca := ClipArgs(lst, Pos1(2));
     SetLength(args, Length(ca) + 3);
     args[0] := '-hide_banner';
     args[1] := '-loglevel';
@@ -823,6 +833,12 @@ begin
     WriteLn(_('Telegram: đã cài đặt'))
   else
     WriteLn(_('Telegram: chưa cài đặt'));
+  // không bao giờ in mật khẩu broker
+  if G.MqttHost <> '' then
+    WriteLn(Format(_('MQTT: %s:%d, chủ đề %s, tài khoản %s, Home Assistant tự nhận: %s'), [G.MqttHost, G.MqttPort, G.MqttTopic,
+      IfThen(G.MqttUser <> '', G.MqttUser, '-'), IfThen(G.MqttDiscovery, _('bật'), _('tắt'))]))
+  else
+    WriteLn(_('MQTT: tắt'));
   for i := 0 to High(G.Channels) do
   begin
     k := CamIndexOf(cams, G.Channels[i].CamId);
@@ -984,6 +1000,64 @@ begin
     SaveGwConfig(g);
     WriteLn(_('Đã lưu cài đặt Telegram (token mã hóa).'));
     Exit(0);
+  end;
+  if sub = 'mqtt' then
+  begin
+    if LowerCase(Pos1(2)) = 'off' then
+    begin
+      g.MqttHost := '';
+      g.MqttUser := '';
+      g.MqttPass := '';
+      SaveGwConfig(g);
+      WriteLn(_('Đã tắt MQTT.'));
+      Exit(0);
+    end;
+    g.MqttHost := Trim(Opt('--host', g.MqttHost));
+    if g.MqttHost = '' then
+    begin
+      WriteLn(StdErr, _('Thiếu --host (địa chỉ broker MQTT, VD 192.168.1.10).'));
+      Exit(2);
+    end;
+    g.MqttPort := EnsureRange(StrToIntDef(Opt('--port', IntToStr(g.MqttPort)), g.MqttPort), 1, 65535);
+    v := Opt('--topic', g.MqttTopic);
+    while (Length(v) > 1) and (v[Length(v)] = '/') do
+      Delete(v, Length(v), 1);
+    if not MqttTopicOk(v) then
+    begin
+      WriteLn(StdErr, _('Sai --topic (không trống, không có ký tự + #).'));
+      Exit(2);
+    end;
+    g.MqttTopic := v;
+    g.MqttDiscovery := not Flag('--no-discovery');
+    v := Opt('--user', #0);
+    if v <> #0 then
+    begin
+      if v <> g.MqttUser then
+        g.MqttPass := '';
+      g.MqttUser := v;
+    end;
+    // mật khẩu broker: biến môi trường TCC_MQTT_PASS hoặc gõ (không nhận qua tham số – lộ trong danh sách tiến trình); trống = giữ nguyên
+    if g.MqttUser <> '' then
+    begin
+      v := SecretIn('TCC_MQTT_PASS', _('Mật khẩu broker MQTT (Enter = giữ nguyên / không có): '));
+      if v <> '' then
+        g.MqttPass := Protect(v);
+    end
+    else
+      g.MqttPass := '';
+    SaveGwConfig(g);
+    WriteLn(_('Đã lưu cài đặt MQTT (mật khẩu mã hóa).'));
+    Exit(GwStatus(g));
+  end;
+  if sub = 'mqtt-test' then
+  begin
+    if MqttTest(g, err) then
+    begin
+      WriteLn(Format(_('Đã gửi tin thử tới %s/test.'), [g.MqttTopic]));
+      Exit(0);
+    end;
+    WriteLn(StdErr, err);
+    Exit(1);
   end;
   if sub = 'telegram-test' then
   begin
@@ -1555,6 +1629,208 @@ begin
   WriteLn(_('Đã đặt khoá app (chỉ lưu bản băm, trong danh sách camera đã mã hóa).'));
 end;
 
+{ ───── 1.0: tua nhanh, chất lượng luồng, gói bằng chứng, tìm theo vùng, vùng che ───── }
+
+function RunFFOut(const Args: TStrArr; TimeoutMs: Integer; out O: string): Boolean;
+begin
+  Result := RunCapture(FFmpegExe, Args, O, TimeoutMs) = 0;
+  O := ScrubSecrets(O);
+end;
+
+{ --timelapse <camera | thư mục> <ra.mp4> [--date yyyy-mm-dd] [--minutes 2] [--masked] }
+function CmdTimelapse: Integer;
+var
+  dir, lst, o: string;
+  segs: TSegs;
+  days: TStrArr;
+  day: TDateTime;
+  src: Double;
+  i: Integer;
+  m: TZones;
+begin
+  if (Pos1(1) = '') or (Pos1(2) = '') then
+  begin
+    WriteLn(StdErr, 'tCamKit-cli --timelapse <camera> <out.mp4> [--date yyyy-mm-dd] [--minutes 2] [--masked]');   {noi18n}
+    Exit(2);
+  end;
+  if FFmpegExe = '' then
+  begin
+    WriteLn(StdErr, _('Chưa có ffmpeg.'));
+    Exit(1);
+  end;
+  dir := RecDirOf(Pos1(1));
+  if not TryStrToDate(Opt('--date', ''), day, 'yyyy-mm-dd', '-') then
+  begin
+    days := SegDays(dir);
+    if Length(days) = 0 then
+    begin
+      WriteLn(StdErr, _('Không có đoạn ghi nào trong khoảng thời gian này.'));
+      Exit(1);
+    end;
+    TryStrToDate(days[High(days)], day, 'yyyy-mm-dd', '-');
+  end;
+  segs := ListSegs(dir, day);
+  src := 0;
+  for i := 0 to High(segs) do
+    if not segs[i].IsImage then
+      src := src + (Min(segs[i].T1, day + 1) - Max(segs[i].T0, day)) * SecsPerDay;
+  lst := UniqueTempFile('tcctl', '.ffconcat');
+  try
+    if WriteConcat(segs, day, day + 1, lst) = 0 then
+    begin
+      WriteLn(StdErr, _('Không có đoạn ghi nào trong khoảng thời gian này.'));
+      Exit(1);
+    end;
+    m := nil;
+    if Flag('--masked') then
+      m := LoadMasks(ExtractFileName(ExcludeTrailingPathDelimiter(dir)));
+    if not RunFFOut(TimelapseArgs(lst, Pos1(2), src, StrToIntDef(Opt('--minutes', '2'), 2) * 60, m), 3600000, o) then
+    begin
+      WriteLn(StdErr, Trim(o));
+      Exit(1);
+    end;
+    WriteLn(Pos1(2));
+    Result := 0;
+  finally
+    DeleteFile(lst);
+  end;
+end;
+
+{ --quality <camera | rtsp://…> [--ch N] [--sub] [--seconds 15] [--json] }
+function CmdQuality: Integer;
+var
+  c: TCamera;
+  url: string;
+  q: TQualityReport;
+  i: Integer;
+  o: TJSONObject;
+  a: TJSONArray;
+begin
+  if (Pos1(1) = '') or not FindCam(Pos1(1), c) then
+  begin
+    WriteLn(StdErr, _('Không tìm thấy camera.'));
+    Exit(2);
+  end;
+  url := StreamUrlCh(c, StrToIntDef(Opt('--ch', IntToStr(ChanNo(c, 0))), ChanNo(c, 0)), not Flag('--sub'));
+  q := CheckQuality(url, StrToIntDef(Opt('--seconds', '15'), 15));
+  if Flag('--json') then
+  begin
+    o := TJSONObject.Create(['ok', q.Ok, 'codec', q.Codec, 'width', q.Width, 'height', q.Height, 'fps', RoundTo(q.NominalFps, -2),
+      'measuredFps', RoundTo(q.MeasuredFps, -2), 'kbps', RoundTo(q.Kbps, -1), 'errors', q.Errors, 'error', q.Err]);
+    a := TJSONArray.Create;
+    for i := 0 to High(q.Findings) do
+      a.Add(q.Findings[i]);
+    o.Add('findings', a);
+    WriteLn(o.AsJSON);
+    o.Free;
+  end
+  else if q.Ok then
+  begin
+    WriteLn(Format('%s · %dx%d · %.1f/%.1f fps · %.0f kbps · %d', [q.Codec, q.Width, q.Height, q.MeasuredFps, q.NominalFps, q.Kbps, q.Errors], DotFmt));
+    for i := 0 to High(q.Findings) do
+      WriteLn('- ', q.Findings[i]);
+  end
+  else
+    WriteLn(StdErr, q.Err);
+  Result := IfThen(q.Ok, 0, 1);
+end;
+
+{ --evidence <đoạn.mp4> [--out thư mục] [--cam "tên camera"] }
+function CmdEvidence: Integer;
+var
+  d, err: string;
+begin
+  if Pos1(1) = '' then
+  begin
+    WriteLn(StdErr, 'tCamKit-cli --evidence <clip.mp4> [--out dir] [--cam name]');   {noi18n}
+    Exit(2);
+  end;
+  d := MakeEvidence(Pos1(1), Opt('--cam', ExtractFileName(ExtractFileDir(ExpandFileName(Pos1(1))))),
+    Opt('--out', ExtractFileDir(ExpandFileName(Pos1(1)))), err);
+  if d = '' then
+  begin
+    WriteLn(StdErr, err);
+    Exit(1);
+  end;
+  WriteLn(d);
+  Result := 0;
+end;
+
+{ --region-search <camera> --from "…" --to "…" --rect x,y,w,h [--sens 0.03] [--json] – thời điểm vùng đó thay đổi }
+function CmdRegion: Integer;
+var
+  dir, lst, o: string;
+  t0, t1: TDateTime;
+  rr: TZones;
+  segs: TSegs;
+  hits: TDoubleArr;
+  i: Integer;
+begin
+  rr := ParseRegions(Opt('--rect', ''));
+  if (Pos1(1) = '') or (Length(rr) = 0) or not ParseWhen(Opt('--from', ''), t0) or not ParseWhen(Opt('--to', ''), t1) or (t1 <= t0) then
+  begin
+    WriteLn(StdErr, 'tCamKit-cli --region-search <camera> --from "yyyy-mm-dd hh:nn" --to "…" --rect x,y,w,h [--sens 0.03] [--json]');   {noi18n}
+    Exit(2);
+  end;
+  if FFmpegExe = '' then
+  begin
+    WriteLn(StdErr, _('Chưa có ffmpeg.'));
+    Exit(1);
+  end;
+  dir := RecDirOf(Pos1(1));
+  segs := ListSegs(dir, 0);
+  lst := UniqueTempFile('tccrs', '.ffconcat');
+  try
+    if WriteConcat(segs, t0, t1, lst) = 0 then
+    begin
+      WriteLn(StdErr, _('Không có đoạn ghi nào trong khoảng thời gian này.'));
+      Exit(1);
+    end;
+    RunFFOut(RegionSearchArgs(lst, rr[0], StrToFloatDef(Opt('--sens', '0.03'), 0.03, DotFmt)), 3600000, o);
+    hits := ParseRegionHits(o, 10);
+    if Flag('--json') then
+    begin
+      Write('[');
+      for i := 0 to High(hits) do
+        Write(IfThen(i > 0, ',', ''), '"', FormatDateTime('yyyy-mm-dd"T"hh:nn:ss', ConcatToWall(segs, t0, t1, hits[i])), '"');
+      WriteLn(']');
+    end
+    else
+      for i := 0 to High(hits) do
+        WriteLn(FormatDateTime('yyyy-mm-dd hh:nn:ss', ConcatToWall(segs, t0, t1, hits[i])));
+    Result := 0;
+  finally
+    DeleteFile(lst);
+  end;
+end;
+
+{ --mask <thư mục camera> [x,y,w,h;… | off] – vùng che riêng tư dùng khi xuất (tRec, --clip --masked, --timelapse --masked) }
+function CmdMask: Integer;
+var
+  folder, v: string;
+begin
+  folder := ExtractFileName(ExcludeTrailingPathDelimiter(RecDirOf(Pos1(1))));
+  if folder = '' then
+  begin
+    WriteLn(StdErr, 'tCamKit-cli --mask <camera> [x,y,w,h;… | off]');   {noi18n}
+    Exit(2);
+  end;
+  v := Pos1(2);
+  if v = 'off' then
+    SaveMasks(folder, nil)
+  else if v <> '' then
+  begin
+    if Length(ParseRegions(v)) = 0 then
+    begin
+      WriteLn(StdErr, 'x,y,w,h (0..1)');   {noi18n}
+      Exit(2);
+    end;
+    SaveMasks(folder, ParseRegions(v));
+  end;
+  WriteLn(folder, #9, RegionsToStr(LoadMasks(folder)));
+  Result := 0;
+end;
+
 function RunCli: Integer;
 var
   i: Integer;
@@ -1574,11 +1850,12 @@ begin
   if ArgCount >= 1 then
     a := Arg(1);
   // khoá app (0.9): lệnh đụng tới danh sách camera / bản ghi cần TCC_LOCK_PASS. Không cần: trợ giúp, phiên bản, mẫu đường dẫn,
-  // tính ổ cứng, tự kiểm tra mã hóa, tKit Link, menu Explorer, cài MCP, Gateway (dịch vụ chạy nền – có mật khẩu web riêng)
+  // tính ổ cứng, tự kiểm tra mã hóa, tKit Link, menu Explorer, cài MCP, kết nối trình duyệt, Gateway (dịch vụ chạy nền – có mật khẩu web riêng)
   if not ((a = '') or (a = '--help') or (a = '-h') or (a = '--version') or (a = '--brands') or (a = '--rtsp-url') or
     (a = '--storage') or (a = '--selftest-crypto') or (a = '--capabilities') or (a = '--find-app') or (a = '--detect') or
     (a = '--explorer-menu') or (a = '--mcp-config') or (a = '--mcp-clients') or (a = '--mcp-install') or (a = '--mcp-uninstall') or
-    (a = '--gateway') or (a = '--moved-from') or (a = '--lock')) then
+    (a = '--gateway') or (a = '--moved-from') or (a = '--lock') or
+    (a = '--browser-status') or (a = '--browser-install') or (a = '--browser-uninstall')) then
   begin
     LoadCams;
     if not LockCliOk(lockErr) then
@@ -1672,6 +1949,11 @@ begin
   else if a = '--ptz' then Result := CmdPtz
   else if a = '--timeline' then Result := CmdTimeline
   else if a = '--clip' then Result := CmdClip
+  else if a = '--timelapse' then Result := CmdTimelapse
+  else if a = '--quality' then Result := CmdQuality
+  else if a = '--evidence' then Result := CmdEvidence
+  else if a = '--region-search' then Result := CmdRegion
+  else if a = '--mask' then Result := CmdMask
   else if a = '--gateway' then Result := CmdGateway
   else if a = '--backup' then Result := CmdBackup
   else if a = '--restore' then Result := CmdRestore

@@ -140,6 +140,9 @@ function FriendlyErr(const E: string): string;
 
 { máy chủ trong đường dẫn có nhận kết nối TCP không: 1 có · 0 không · -1 không kiểm tra được (Tổng quan) }
 function UrlReachable(const Url: string; Ms: Integer): Integer;
+{ chạy tiến trình con gắn với app (Linux PR_SET_PDEATHSIG theo LUỒNG gọi – gọi từ vòng chính; Windows Job Object) – app chết
+  thì ffmpeg chết theo. Lỗi Execute → ngoại lệ như TProcess.Execute }
+procedure ExecuteGuarded(P: TProcess);
 
 implementation
 
@@ -211,6 +214,19 @@ begin
   AssignProcessToJobObject(GJob, H);
 end;
 {$ENDIF}
+
+procedure ExecuteGuarded(P: TProcess);
+begin
+  {$IFDEF LINUX}
+  if GOrphan = nil then
+    GOrphan := TOrphanGuard.Create;
+  P.OnForkEvent := @GOrphan.ChildForked;
+  {$ENDIF}
+  P.Execute;
+  {$IFDEF WINDOWS}
+  GuardWinProcess(P.ProcessHandle);
+  {$ENDIF}
+end;
 
 function InputArgs(const Url: string): TStringArray;
 begin
