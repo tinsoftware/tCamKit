@@ -110,6 +110,7 @@ type
     LblStatus: TLabel;
     Promo: TTccPromo;
     FInbox: TTimer;   // hộp thư một cửa sổ (tcc_single)
+    FInboxWait: array of TStringArray;   // đã nhận (lần mở sau không phải chờ) nhưng đang có hộp thoại – mở sau khi hộp thoại đóng
     FTray: TTrayIcon;
     FQuitting: Boolean;
     UpdTimer: TTimer;
@@ -185,7 +186,7 @@ implementation
 
 uses
   StrUtils, tcc_brand, tcc_i18n, tcc_sys, tcc_media, tcc_live, tcc_scan, tcc_rec, tcc_tool, tcc_upddlg, tcc_settings, tcc_guideform, tcc_tools, tcc_lock, tcc_lockdlg, tcc_license, tcc_timeline,
-  tkit_link, tcc_single, tcc_xmenu;
+  tkit_link, tcc_single, tcc_xmenu, tkit_browser, tcc_nativehost;
 
 type
   { hỏi máy chủ cập nhật / tải gói cập nhật trong luồng nền – giao diện hỏi Finished theo bộ đếm giờ }
@@ -1061,7 +1062,9 @@ begin
   // menu chuột phải Explorer đã bật: exe dời chỗ / đổi ngôn ngữ → ghi lại (skill tkit-link mục 7c)
   XMenuRefresh;
   // tự kiểm tra bản mới khi mở app – tối đa 1 lần / ngày, im lặng nếu lỗi mạng
-  if UpdateCheckDue and (GetEnvironmentVariable('TCC_OPEN') = '') and (GetEnvironmentVariable('TCC_DLG') = '') then
+  // TCC_DATA (kiểm thử / ảnh chụp / CI) tắt tự kiểm tra – không bật hộp "Có bản mới" giữa lúc chụp (CLAUDE.md)
+  if UpdateCheckDue and (GetEnvironmentVariable('TCC_DATA') = '') and (GetEnvironmentVariable('TCC_OPEN') = '') and
+    (GetEnvironmentVariable('TCC_DLG') = '') then
     StartCheck(True);
   // kiểm thử / ảnh chụp: TCC_OPEN=tlive|tscan|trec|ttool mở sẵn chế độ đó
   if ModeOfKey(GetEnvironmentVariable('TCC_OPEN'), m) then
@@ -1131,13 +1134,16 @@ begin
 end;
 
 { tham số lúc mở app hoặc do lần mở sau chuyển sang: "--mode tlive|tscan|trec|ttool" (tKit Link, cap "mode"),
-  tệp / thư mục (Explorer, kéo thả lên lối tắt) – mở đúng chế độ như kéo thả vào cửa sổ }
+  "--page live|scan|rec|tool|health|overview|events" (cap "page" – extension tKit tinsoftware / tkit.open),
+  "--camera <IP | tên máy>" (cap "camera" – extension tcc.open: chọn thiết bị trong danh sách; chưa có thì mở hộp Thêm camera
+  điền sẵn địa chỉ, KHÔNG tự lưu tài khoản / mật khẩu), tệp / thư mục (Explorer, kéo thả lên lối tắt) – mở đúng chế độ như kéo thả vào cửa sổ }
 procedure TMainForm.HandleArgs(const Args: TStringArray);
 var
   L: TStringList;
   i, k: Integer;
   m: TMode;
   cam: TCamera;
+  pg, h: string;
   A: TStringArray;
 begin
   // menu Explorer trên nền gốc ổ đĩa: "%V" = "E:\" → Windows tách thành E:" (dấu \ thoát dấu nháy) – sửa lại thành E:\
@@ -1152,6 +1158,42 @@ begin
   for i := 0 to High(A) - 1 do
     if (A[i] = '--mode') and ModeOfKey(A[i + 1], m) then
       OpenMode(m, '');
+  for i := 0 to High(A) - 1 do
+    if A[i] = '--camera' then
+    begin
+      h := HostOfValue(A[i + 1]);
+      if h = '' then
+        Continue;
+      OpenMode(mdLive, '');
+      if (ActiveView is TLiveView) and not TLiveView(ActiveView).FocusHost(h) then
+      begin
+        cam := Default(TCamera);
+        cam.Host := h;
+        cam.Name := h;
+        cam.Ch := 1;
+        cam.Brand := 'onvif';   {noi18n}
+        AddCamera(cam);
+      end;
+    end;
+  for i := 0 to High(A) - 1 do
+    if A[i] = '--page' then
+    begin
+      pg := LowerCase(A[i + 1]);
+      if ModeOfKey('t' + pg, m) then
+        OpenMode(m, '')
+      else if (pg = 'health') or (pg = 'overview') or (pg = 'events') then   {noi18n}
+      begin
+        OpenMode(mdLive, '');
+        if ActiveView is TLiveView then
+          case pg of
+            'health':   // khoá mức "chỉ xem": Sức khoẻ cần mật khẩu như chuột phải thiết bị › Sức khoẻ (DA_HEALTH)
+              if RequireAdmin(_('Việc này cần quyền quản trị tCamKit.')) then
+                TLiveView(ActiveView).TestHealth;
+            'overview': TLiveView(ActiveView).OverviewClick(nil);
+            'events': TLiveView(ActiveView).TestEvents;
+          end;
+      end;
+    end;
   // tKit Link (cap "add-camera" – VD tNetKit: thiết bị là camera › Thêm vào tCamKit): mở hộp thoại Thêm camera điền sẵn IP / hãng
   for i := 0 to High(A) - 1 do
     if A[i] = '--add-camera' then
@@ -1170,7 +1212,8 @@ begin
   L := TStringList.Create;
   try
     for i := 0 to High(A) do
-      if (i > 0) and ((A[i - 1] = '--moved-from') or (A[i - 1] = '--mode') or (A[i - 1] = '--add-camera') or (A[i - 1] = '--brand')) then   // giá trị của tham số – không phải tệp cần mở
+      if (i > 0) and ((A[i - 1] = '--moved-from') or (A[i - 1] = '--mode') or (A[i - 1] = '--add-camera') or (A[i - 1] = '--brand') or
+        (A[i - 1] = '--page') or (A[i - 1] = '--camera')) then   // giá trị của tham số – không phải tệp cần mở
         Continue
       else if (A[i] <> '') and (FileExists(A[i]) or DirectoryExists(A[i])) then
         L.Add(A[i]);
@@ -1189,11 +1232,24 @@ begin
   if LockEnabled and LockUnlocked and ProActive and (LockIdleMin > 0) and
     (GetTickCount64 - FLastInput >= QWord(LockIdleMin) * 60000) then
     DoLock;
-  // đang có hộp thoại modal (thêm camera, nhập…): để tham số chờ trong hộp thư, khỏi mở hộp thoại chồng lên
+  // nhận ngay (lần mở sau không phải chờ 4 giây rồi báo nhầm "đang chạy") rồi xếp hàng
+  if SingleTake(a) then
+  begin
+    SetLength(FInboxWait, Length(FInboxWait) + 1);
+    FInboxWait[High(FInboxWait)] := a;
+  end;
+  if FInboxWait = nil then
+    Exit;
+  // đồng hồ vẫn chạy trong vòng lặp của hộp thoại modal (Cài đặt, Sửa camera, hỏi mật khẩu…) → không mở hộp thoại Thêm camera /
+  // Sức khoẻ chồng lên hộp đang mở; giữ lại, mở khi hộp thoại đã đóng
   if Application.ModalLevel > 0 then
+  begin
+    Application.BringToFront;
     Exit;
-  if not SingleTake(a) then
-    Exit;
+  end;
+  a := FInboxWait[0];
+  Delete(FInboxWait, 0, 1);
+  // khoá cả app: hỏi mật khẩu trước khi hiện cửa sổ (sai / huỷ: bỏ lệnh này)
   if not UnlockFull(False) then
     Exit;
   // đưa cửa sổ lên trước (đang thu nhỏ thì mở lại)
@@ -1202,7 +1258,12 @@ begin
   Show;
   BringToFront;
   Application.BringToFront;
-  HandleArgs(a);
+  FInbox.Enabled := False;   // --page health / events mở hộp thoại – không nhận tham số mới khi hộp thoại đang mở
+  try
+    HandleArgs(a);
+  finally
+    FInbox.Enabled := True;
+  end;
 end;
 
 procedure TMainForm.OpenMode(AMode: TMode; const FileName: string);
@@ -1609,11 +1670,18 @@ begin
   {$ENDIF}
 end;
 
+{ sau Di chuyển… chính tCamKit: dịch vụ Gateway (Linux) + extension trình duyệt (ghi lại đường dẫn bản dòng lệnh mới) }
+procedure TccAfterMoveAll(const OldDir, NewDir: string);
+begin
+  TccAfterMove(OldDir, NewDir);
+  KitBrowserRefresh('tcc', TccCliExe);   {noi18n}
+end;
+
 procedure TMainForm.MovedCheck;
 var
   old: string;
 begin
-  KitOnMoved := @TccAfterMove;
+  KitOnMoved := @TccAfterMoveAll;
   Screen.Cursor := crHourGlass;
   try
     old := KitHandleMoved('tcc');

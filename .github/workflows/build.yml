@@ -486,6 +486,8 @@ jobs:
           mkdir -p out/mcp
           TCC_DATA=$PWD/out/mcp ./bin/tCamKit-cli --add 'Cong truoc' --brand hikvision --host 192.168.1.64 --user admin --pass 'matkhau-bimat'
           TCC_DATA=$PWD/out/mcp python3 tests/test_mcp.py ./bin/tCamKit-cli
+          # extension trình duyệt tKit tinsoftware (skill tkit-link mục 7d): khung tin, tcc.open, không lộ mật khẩu, --browser-install vào HOME tạm
+          python3 tests/test_nativehost.py ./bin/tCamKit-cli $PWD/out/nh
           # 0.9: khoá app – lệnh đụng camera và MCP cần TCC_LOCK_PASS; mật khẩu không nằm ở tệp nào (chỉ băm, trong danh sách đã mã hóa)
           TCC_DATA=$PWD/out/mcp TCC_NEW_LOCK_PASS=khoa1234 ./bin/tCamKit-cli --lock set --level live
           TCC_DATA=$PWD/out/mcp ./bin/tCamKit-cli --lock status | grep -q 'bật'

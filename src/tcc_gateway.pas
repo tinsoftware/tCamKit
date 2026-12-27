@@ -209,7 +209,6 @@ var
   o, c: TJSONObject;
   a: TJSONArray;
   i: Integer;
-  sl: TStringList;
 begin
   o := TJSONObject.Create;
   try
@@ -246,14 +245,8 @@ begin
       a.Add(c);
     end;
     o.Add('channels', a);
-    ForceDirectories(DataDir);
-    sl := TStringList.Create;
-    try
-      sl.Text := o.FormatJSON;
-      sl.SaveToFile(GwConfigFile);
-    finally
-      sl.Free;
-    end;
+    // có mã băm mật khẩu web + token Telegram (đã mã hóa): quyền 600, ghi tạm rồi đổi tên (mất điện không mất cấu hình)
+    SaveTextFileSafe(GwConfigFile, o.FormatJSON, True);
   finally
     o.Free;
   end;

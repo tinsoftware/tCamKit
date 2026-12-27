@@ -9,7 +9,7 @@ program tcc;
 uses
   {$IFDEF UNIX}cthreads,{$ENDIF}
   Interfaces, Forms, Dialogs, SysUtils, tcc_sys,
-  tcc_brand, tcc_cli, tcc_ui, tcc_i18n, tkit_link, tcc_update, tcc_settings, tcc_kitlink, tcc_license, tcc_single, tcc_main;
+  tcc_brand, tcc_cli, tcc_ui, tcc_i18n, tkit_link, tcc_update, tcc_settings, tcc_kitlink, tcc_license, tcc_single, tcc_main, tkit_browser, tcc_nativehost;
 
 {$R *.res}
 
@@ -34,6 +34,12 @@ begin
 end;
 
 begin
+  // trình duyệt gọi bản giao diện làm chương trình nhận (máy chỉ có tCamKit.exe – đăng ký trỏ vào exe này): phục vụ rồi thoát
+  if KitIsNativeHostLaunch then
+  begin
+    NativeHostRun;
+    Halt(0);
+  end;
   if IsCliMode then
   begin
     ExitCode := RunCli;

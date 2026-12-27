@@ -6,7 +6,7 @@ program tcccli;
 uses
   {$IFDEF UNIX}cthreads, cwstring,{$ENDIF}
   {$IFDEF WINDOWS}Windows,{$ENDIF}
-  SysUtils, tcc_cli;
+  SysUtils, tcc_cli, tkit_browser, tcc_nativehost;
 
 begin
   // mọi chuỗi trong chương trình là UTF-8 (đường dẫn, tên file tiếng Việt)
@@ -15,5 +15,10 @@ begin
   {$IFDEF WINDOWS}
   SetConsoleOutputCP(CP_UTF8);
   {$ENDIF}
-  ExitCode := RunCli;
+  // trình duyệt gọi (extension tKit tinsoftware – Native Messaging): tham số chrome-extension://… / tkit@tinsoftware.net
+  // – trước mọi xử lý khác: stdout chỉ dành cho khung tin
+  if KitIsNativeHostLaunch then
+    NativeHostRun
+  else
+    ExitCode := RunCli;
 end.
