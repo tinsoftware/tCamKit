@@ -47,7 +47,7 @@ P	**Lưới kênh (giữa)**
 TR	Việc	Cách làm
 TR	Đổi số ô	**Lưới** → Tự động (vừa số kênh, tối đa 16 ô / trang), 1, 4, **6, 8** (1 ô lớn + ô nhỏ), 9, **13** (1 ô lớn giữa), 16, 25, 36 – hoặc phím **1–9**; nhiều kênh hơn thì **Trang trước / sau** (Page Up / Page Down)
 TR	Tự xoay trang	**Lưới** › *Tự xoay trang* mỗi 10 / 20 / 30 / 60 giây – lần lượt qua các trang rồi quay lại trang đầu (màn hình giám sát)
-TR	Điều khiển PTZ	Chuột phải ô › **Điều khiển PTZ…** – giữ nút hướng / Zoom để quay, thả để dừng (hoặc phím mũi tên, + / −); chọn **Vị trí đặt trước** › Đi tới, hoặc **Lưu vị trí hiện tại** (camera / đầu ghi có PTZ qua ONVIF)
+TR	Điều khiển PTZ	Chuột phải ô › **Điều khiển PTZ…** – giữ nút hướng / Zoom để quay, thả để dừng (hoặc phím mũi tên, + / −); chọn **Vị trí đặt trước** › Đi tới, hoặc **Lưu vị trí hiện tại** (camera / đầu ghi có PTZ qua ONVIF). **Tay cầm chơi game / joystick USB (từ 1.0):** khi bảng PTZ đang mở – cần trái quay / nghiêng (đẩy nhẹ = chậm), cần phải lên / xuống = zoom, nút 1–4 = vị trí đặt trước 1–4, nút 5 / 6 = zoom ra / vào
 TR	Phóng to một ô	Bấm đúp ô (hoặc Enter); bấm đúp / Esc để thu về lưới
 TR	Di chuyển ô chọn	Phím mũi tên
 TR	Toàn màn hình	Ctrl+Enter / F11 / **Toàn màn hình** – cửa sổ ffplay độ trễ thấp, luồng chính
@@ -55,7 +55,7 @@ TR	Chụp ảnh	**Chụp ảnh** – JPG độ phân giải gốc ở `Video\tCa
 TR	Ghi hình	**Ghi hình** / **Dừng ghi** – mỗi 15 phút một tệp MP4, hình chép nguyên không nén lại
 TR	Xem lại trên đầu ghi	**Xem lại** – nhập thời điểm (giờ của đầu ghi) và số phút; Hikvision, Ezviz, Dahua, Imou, KBVision, Uniview
 /T
-P	**Chuột phải một ô:** Toàn màn hình · Phóng to / Thu về lưới · **Luồng chính (nét)** cho riêng ô đó · Chụp ảnh · Ghi hình / Dừng ghi · **Xem lại trên đầu ghi…** · **Tải đoạn ghi về máy…** (MP4) · Mở thư mục ghi · **Thông tin luồng** (mã hóa, độ phân giải, FPS) · Kết nối lại · Đổi tên kênh · Ẩn kênh khỏi lưới · Sao chép đường dẫn (không mật khẩu) · Sửa thiết bị · Mở trang quản trị.
+P	**Chuột phải một ô:** Toàn màn hình · Phóng to / Thu về lưới · **Luồng chính (nét)** cho riêng ô đó · Chụp ảnh · Ghi hình / Dừng ghi · **Xem lại trên đầu ghi…** · **Tải đoạn ghi về máy…** (MP4) · Mở thư mục ghi · **Thông tin & chất lượng luồng** (từ 1.0: đo thử 10 giây – FPS thật, bitrate, lỗi luồng, kèm nhận xét và gợi ý cài đặt; chỉ đọc, không đổi cấu hình camera) · Kết nối lại · Đổi tên kênh · Ẩn kênh khỏi lưới · Sao chép đường dẫn (không mật khẩu) · Sửa thiết bị · Mở trang quản trị.
 P	**Nhiều địa điểm, nhiều đường kết nối (từ 0.2):**
 LI	**Địa điểm** (cửa hàng, chi nhánh, nhà…): đặt trong hộp thoại thiết bị; cây hiện *Địa điểm › Đầu ghi › Kênh*. Bấm một địa điểm để xem mọi kênh của nơi đó; kéo thả thiết bị lên địa điểm khác để chuyển; chuột phải địa điểm › Đổi tên.
 LI	**Địa chỉ dự phòng**: thêm tên miền DDNS (kèm cổng RTSP đã mở, VD `cuahang.ddns.net:5541`) và / hoặc IP VPN (Tailscale `100.x.x.x`). App thử địa chỉ chính trước, không kết nối được thì **tự chuyển** sang địa chỉ kế. Góc dưới mỗi ô ghi đường đang dùng và thông tin luồng gốc: `LAN / WAN / VPN · Chính / Phụ · H.265 · 2560×1440 · 25 fps`.
@@ -92,6 +92,11 @@ LI	**Mở video khác…** / kéo thả: mở video xuất từ đầu ghi (`.mp
 LI	**Mở thư mục**, **Xóa** (hỏi lại), **Làm mới** (F5).
 LI	**Khoá / mở khoá** (từ 0.8): giữ một đoạn làm bằng chứng – không bị tự xoá khi dọn bản ghi cũ (app và Gateway), xoá tay phải xác nhận thêm; danh sách ghi *[đã khoá]* (tệp đánh dấu `<tên>.lock` cạnh tệp).
 LI	Tải đoạn ghi từ đầu ghi (tLive) dài: dòng trạng thái hiện % – **bấm dòng trạng thái để dừng**.
+P	**Công cụ nâng cao (từ 1.0)** – nút ✨ cuối thanh nút, làm trên camera đang chọn ở thanh thời gian:
+LI	**Tua nhanh cả ngày:** cả ngày ghi còn khoảng 2 phút (`tuanhanh_<ngày>.mp4`) – xem nhanh mọi chuyện trong ngày. Rất nhanh vì chỉ giải mã khung hình khoá.
+LI	**Tìm theo vùng…:** khoanh một vùng trên khung hình (cửa kho, két tiền, chỗ để xe) → tCamKit tìm **mọi lúc vùng đó thay đổi** trong đoạn đã chọn (Shift + kéo) hoặc cả ngày, đánh dấu **vạch tím** ở mép dưới hàng; **F3** nhảy tới lần kế tiếp, bấm đúp để phát.
+LI	**Vùng che riêng tư…:** khoanh các vùng cần che (khuôn mặt, cửa sổ nhà bên…) – tô đen khi **Xuất đoạn đã chọn – có che vùng** và khi tua nhanh; bản ghi gốc không đổi. Đổi vùng che cần mật khẩu khoá app (nếu đặt).
+LI	**Gói bằng chứng:** video đang chọn trong danh sách (hoặc đoạn Shift + kéo) → thư mục `Video\tCamKit\bang-chung\bang-chung_<camera>_<giờ>\` gồm video **chép nguyên từng byte**, mã **SHA-256**, ảnh tóm tắt 12 khung hình, `manifest.json` và `index.html` (in ra giấy được) – không có tài khoản / mật khẩu. Người nhận kiểm tra tệp còn nguyên bằng cách tính SHA-256 và so với mã trong gói.
 H2	6-ttool--công-cụ-camera	6. tTool – Công cụ camera
 P	**Tạo đường dẫn RTSP** – chọn hãng, nhập IP, cổng (0 = mặc định), kênh, tài khoản, mật khẩu, luồng chính / phụ → đường dẫn đầy đủ. **Sao chép đường dẫn** (dán vào VLC, đầu ghi khác…) · **Kiểm tra luồng** (mã hóa H.264 / H.265, độ phân giải, khung hình / giây, tiếng) · **Xem** · **Thêm vào lưới xem**.
 TR	Hãng	Luồng chính (kênh 1)	Ghi chú
@@ -131,6 +136,11 @@ TR	`--mosaic <camera 1> <camera 2> … <ra.mp4> --from "…" --to "…" [--dir <
 TR	`--health <tên camera|all> [--json]`	sức khoẻ thiết bị (ổ cứng, giờ, kênh, firmware) – mã thoát 3 = có vấn đề
 TR	`--handover <báo cáo.html> [--site <địa điểm>] [--title "…"] [--note "…"] [--no-snapshots]`	báo cáo bàn giao lắp đặt (không tài khoản / mật khẩu)
 TR	`--add … --onvif-url http://<IP>:<cổng>/onvif/device_service`	địa chỉ ONVIF – cổng web khác 80 thì cảnh báo / dò kênh dùng cổng này
+TR	`--timelapse <camera> <ra.mp4> [--date yyyy-mm-dd] [--minutes 2] [--masked]`	tua nhanh cả ngày (1.0)
+TR	`--region-search <camera> --from "…" --to "…" --rect x,y,w,h [--sens 0.03] [--json]`	thời điểm vùng (tỉ lệ 0..1 của khung hình) thay đổi
+TR	`--mask <camera> [x,y,w,h;… | off]` · `--clip … --masked`	vùng che riêng tư · xuất đoạn có che vùng
+TR	`--evidence <đoạn.mp4> [--out thư mục] [--cam tên]`	gói bằng chứng (SHA-256, ảnh tóm tắt, manifest)
+TR	`--quality <camera> [--ch N] [--sub] [--seconds 15] [--json]`	cố vấn chất lượng luồng (chỉ đọc)
 /T
 P	Mã thoát: 0 được · 1 lỗi / không có · 2 sai tham số.
 H3	tcam-gateway-từ-05--máy-ghi-luôn-bật-thay-đầu-ghi	tCam Gateway (từ 0.5) – máy ghi luôn bật thay đầu ghi
@@ -140,6 +150,8 @@ OL	2.	Giữ bao lâu: `tCamKit-cli --gateway set --keep-days 30 --max-use 90` (q
 OL	3.	Web cho điện thoại: `tCamKit-cli --gateway web-pass` (mật khẩu ≥ 8 ký tự, chỉ lưu bản băm) → mở `http://<IP máy Gateway>:8787`. Xem từ xa: cài **Tailscale** (hoặc WireGuard) trên máy Gateway và điện thoại – **không mở cổng ra Internet**.
 OL	4.	Cảnh báo Telegram: tạo bot bằng @BotFather, lấy mã cuộc trò chuyện, rồi `tCamKit-cli --gateway telegram --chat <mã>` (nhập token – token được mã hóa như mật khẩu camera) · `--gateway telegram-test`.
 OL	5.	Chạy: `tCamKit-cli --gateway run` (Ctrl+C để dừng) · tự chạy khi bật máy: `tCamKit-cli --gateway install` (Linux: dịch vụ systemd; Windows: in lệnh tạo tác vụ khi đăng nhập) · `--gateway status` · `--gateway cleanup`.
+OL	6.	**Home Assistant / MQTT (từ 1.0):** `tCamKit-cli --gateway mqtt --host 192.168.1.10 [--user U] [--topic tcamkit]` (mật khẩu broker hỏi riêng, mã hóa như token Telegram) · `--gateway mqtt-test` · `--gateway mqtt off`. Mỗi kênh có cảm biến chuyển động (`<chủ đề>/<kênh>/motion` ON / OFF) và ảnh chụp sự kiện (`…/snapshot`) – Home Assistant **tự nhận** (MQTT discovery), không cần sửa cấu hình.
+OL	7.	**Xem mượt trên điện thoại (HLS, từ 1.0):** trang kênh của web Gateway có **Xem mượt (HLS, ít dữ liệu)** – phát luồng phụ có tiếng, tốn ít 4G hơn nhiều so với ảnh trực tiếp. Gateway chỉ chạy khi có người xem, tự dừng sau 60 giây không ai xem. Luồng phụ H.265 có thể không phát trong trình duyệt – khi đó dùng ảnh trực tiếp.
 P	Windows: lần đầu chạy web, tường lửa sẽ hỏi – cho phép **Private networks** để điện thoại trong mạng (hoặc qua Tailscale) mở được trang. Cần: ffmpeg, curl. Mỗi kênh ghi chép nguyên hình (không nén lại) nên CPU rất nhẹ; phát hiện chuyển động dùng luồng phụ thu nhỏ 2 hình / giây.
 H2	8-câu-hỏi-thường-gặp	8. Câu hỏi thường gặp
 P	**Camera hiện "Sai tài khoản hoặc mật khẩu"?** Kiểm tra lại trong app của hãng. Ezviz dùng mã xác minh trên tem, Imou dùng Safety Code, Tapo cần *Tài khoản camera* tạo trong app Tapo (không phải tài khoản TP-Link).

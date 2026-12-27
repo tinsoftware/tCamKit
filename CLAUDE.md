@@ -58,7 +58,7 @@ Kế hoạch và lộ trình: `docs/prd.md`.
 | `tcc_mcpclients` | thêm / gỡ `mcpServers.tcamkit` vào mọi trợ lý AI trên máy (skill tkit-link mục 7a – chép `tfa_mcpclients`): Claude Desktop (cả bản Store), Claude Code, Cursor, Windsurf, Antigravity, Gemini CLI, VS Code, Cline, Codex, LM Studio; sao lưu `.bak-tcc-…`, gộp tệp hai khối `{ }`; **khác bản gốc:** `mcpServers` đặt nhầm trong `preferences` được **dời ra gốc** (bản gốc xoá – mất mục của app khác) | không |
 | `tcc_single` | **một cửa sổ**: lần mở sau (khoá `running.lock` đang giữ) ghi tham số vào `DataDir/inbox/*.args` (ghi `~….part` rồi đổi tên), cửa sổ chính hỏi 0,4 giây (`SingleTake` → `HandleArgs` – `--mode`, tệp / thư mục) và đưa cửa sổ lên trước; không nhận trong 4 giây → báo "đang chạy" như cũ. Windows `AllowSetForegroundWindow(ASFW_ANY)` | không |
 | `tcc_xmenu` | **menu chuột phải Explorer** (Windows, HKCU – skill tkit-link mục 7c): `t C a m K i t ▸` (`KitMenuTitle`) trên thư mục / nền thư mục (Xem lại bản ghi · Mở tCamKit), video `.mp4 .mkv .mov .ts .avi`, danh sách `.tcc .m3u .m3u8 .tccbak`; `MENU_REV`, `XMenuRefresh` khi mở app; Cài đặt › Chung, CLI `--explorer-menu on\|off` (CI Windows kiểm tra registry) | không |
-| `tcc_cli` | bản dòng lệnh (`--brands --rtsp-url --list --add [--chans] --remove --import --export --scan --onvif --channels --playback --probe --snapshot --record [--ch] --storage --backup --restore --selftest-crypto --ptz --timeline --clip --gateway --detect --capabilities --find-app --mcp --mcp-config --mcp-clients --mcp-install --mcp-uninstall --explorer-menu --events --events-log --health --handover --mosaic`, `--add … --onvif-url`) – mã thoát 0 / 1 / 2 | không |
+| `tcc_cli` | bản dòng lệnh (`--brands --rtsp-url --list --add [--chans] --remove --import --export --scan --onvif --channels --playback --probe --snapshot --record [--ch] --storage --backup --restore --selftest-crypto --ptz --timeline --clip --gateway --detect --capabilities --find-app --mcp --mcp-config --mcp-clients --mcp-install --mcp-uninstall --explorer-menu --events --events-log --health --handover --mosaic --timelapse --region-search --mask --evidence --quality --lock`, `--add … --onvif-url`) – mã thoát 0 / 1 / 2 | không |
 | `tcc_sys`, `tcc_i18n`, `tcc_assets`, `tcc_tools` (tải ffmpeg), `tcc_media` (`Probe`, `TFFTask`, `PlayFile`), `tcc_recent`, `tcc_update`, `tcc_license`, `tkit_*` | khung chung (chép từ tMediaKit) | không |
 | `tkit_link`, `tkit_license`, `tkit_ed25519`, `tkit_sha256` | lõi chung tKit – **chép y nguyên** từ tFolderAudit (bản gốc), không sửa ở đây – phải giống hệt từng byte mọi app | không |
 | `tcc_kitlink` | tKit Link: `KitRegisterSelf('tcc', …, TCC_CAPS)` (gồm `add-camera`: `tCamKit --add-camera <IP> [--brand hãng]` mở hộp thoại Thêm camera điền sẵn – cho tNetKit); tRec › Dung lượng mở tFolderAudit với thư mục ghi; **`tcc` chưa có trong `KIT_APPS`** (bản gốc tFolderAudit) → ghi danh / tìm app chưa chạy cho tới khi thêm dòng tCamKit ở bản gốc rồi chép `tkit_link.pas` + skill sang mọi app | không |
@@ -114,6 +114,23 @@ Kế hoạch và lộ trình: `docs/prd.md`.
   `TMotionWatch.TakeErr` → nhật ký, chờ nối lại đặt lại sau 60 giây chạy ổn. `TCamRecorder.SignalStop` (dừng nhiều bản ghi song song). PTZ
   `ContinuousMove` có `Timeout PT5S` + dừng khi mất tiêu điểm. Hộp thư một cửa sổ chờ khi `Application.ModalLevel > 0`; `%V` gốc ổ đĩa (`E:"`) sửa
   trong `HandleArgs`. Web: `/en/<lạ>` → 404 (không soft-404).
+- **1.0 – công cụ nâng cao, MQTT / HLS, ONVIF lệch giờ, tay cầm:** `tcc_forensic` (không LCL): `RegionSearchArgs` (fps 2 → scale → crop vùng →
+  `select=gt(scene,…)` + `metadata=print`) / `ParseRegionHits` / `ConcatToWall` (giây trên danh sách ffconcat → giờ thật, bỏ khoảng trống),
+  `TimelapseArgs` (`-skip_frame nokey` + setpts), vùng che `masks.json` (khoá = tên thư mục ghi của kênh) → `MaskFilter` (drawbox) / `MaskedClipArgs`,
+  `CheckQuality` (ffprobe + chạy thử chép nguyên ra tệp tạm, `-progress` lấy total_size / out_time_us; chép nguyên thì không có `frame=` → đếm gói
+  bằng ffprobe `-count_packets`, MPEG-TS in số hai lần – lấy dòng đầu), `MakeEvidence` (chép nguyên từng byte, SHA-256, `tom-tat.jpg` tile 4×3,
+  `manifest.json` + `index.html`, không tài khoản / mật khẩu). Kiểu vùng là `TZone` (`TRegion` trùng `Graphics.TRegion`). `tcc_regiondlg`
+  `PickRegions` (kéo vẽ khung, chuột phải bỏ vùng cuối). tRec nút **Công cụ nâng cao** (`FToolMenu`, `TL_*`), `TTlRow.Hits` vạch tím + F3;
+  `GrabFrame` lấy lại khung đầu đoạn khi điểm chọn quá cuối tệp (giờ kết thúc ước theo mtime). tLive `TA_INFO` = **Thông tin & chất lượng luồng**.
+  **Bẫy FPC `-O2`:** biến cục bộ gán trong `try … finally` rồi đọc sau khối có thể mất giá trị (nằm ở thanh ghi) – gán vào trường bản ghi / đối tượng.
+  `tcc_onvif`: NotAuthorized → `GetSystemDateAndTime` không xác thực, nhớ độ lệch theo host (`OnvifClockSkew`), thử lại **một lần** với Created đã
+  bù (`SoapOnce` / `PostSoap`); `tests/onvif_fake.py --skew N --pass P`. `tcc_joy` (winmm `joyGetPosEx` / Linux `/dev/input/js*`, vùng chết 0,15) –
+  `tcc_ptz` hỏi 100 ms khi bảng PTZ đang được chọn, chỉ gửi khi vận tốc đổi, Dừng chỉ khi tay cầm đã gây quay; `tests/joy_parse.pas`.
+  `tcc_mqtt` (MQTT 3.1.1 tối giản, QoS 0, LWT `<chủ đề>/status`) – kết nối do `TGwAlertThread` giữ; Home Assistant discovery
+  `homeassistant/binary_sensor|image/tcamkit_<camId>_<kênh>/config`; `mqttPass` mã hóa `Protect`; CLI `--gateway mqtt|mqtt-test`; `tests/mqtt_fake.py`.
+  Gateway HLS `/hls/<i>/index.m3u8` + `seg_NNNNN.ts` (chỉ hai mẫu tên), ffmpeg luồng phụ chép nguyên chạy từ vòng chính (`TickHls` –
+  `ExecuteGuarded` gắn PDEATHSIG / Job Object, luồng yêu cầu web sống ngắn), thư mục `DataDir/hls/<i>` quyền 700, dừng sau 60 giây không ai xem.
+  CLI `--timelapse --region-search --mask --evidence --quality`, `--clip … --masked`.
 - **Tệp tạm trong luồng nền dùng `UniqueTempFile`** (tcc_sys – mã tiến trình + luồng + bộ đếm). `GetTempFileName` của FPC chỉ trả tên chưa có, hai luồng nhận cùng tên rồi xoá tệp cấu hình curl của nhau (đã gặp ở kiểm tra sức khoẻ song song).
 - Luồng nền (`TCamStream`, quét, kiểm tra luồng) **không gọi ngược** vào giao diện: giao diện hỏi trạng thái theo bộ đếm giờ (120 – 300 ms).
 - Không giữ khóa trong lúc chờ mạng / tiến trình con. Lõi không phụ thuộc LCL để `tCamKit-cli` build bằng `fpc` thường.

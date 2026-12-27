@@ -47,7 +47,7 @@ P	**Channel grid (middle)**
 TR	Task	How
 TR	Grid size	**Grid** → Auto (fits the channel count, up to 16 tiles per page), 1, 4, **6, 8** (1 large + small tiles), 9, **13** (large tile in the centre), 16, 25, 36 – or keys **1–9**; more channels: **Previous / Next page** (Page Up / Page Down)
 TR	Page tour	**Grid** › *Page tour* every 10 / 20 / 30 / 60 seconds – cycles through the pages and back to the first (monitoring wall)
-TR	PTZ control	Right-click a tile › **PTZ control…** – hold a direction / Zoom button to move, release to stop (or arrow keys, + / −); pick a **Preset** › Go to, or **Save current position** (cameras / NVRs with PTZ over ONVIF)
+TR	PTZ control	Right-click a tile › **PTZ control…** – hold a direction / Zoom button to move, release to stop (or arrow keys, + / −); pick a **Preset** › Go to, or **Save current position** (cameras / NVRs with PTZ over ONVIF). **Gamepad / USB joystick (since 1.0):** while the PTZ panel is active – left stick pans / tilts (gentle push = slow), right stick up / down = zoom, buttons 1–4 = presets 1–4, buttons 5 / 6 = zoom out / in
 TR	Enlarge a tile	Double-click (or Enter); double-click / Esc to go back
 TR	Move the selection	Arrow keys
 TR	Full screen	Ctrl+Enter / F11 / **Full screen** – low-latency ffplay window, main stream
@@ -55,7 +55,7 @@ TR	Snapshot	**Snapshot** – full-resolution JPG in `Videos\tCamKit\<device> - <
 TR	Record	**Record** / **Stop recording** – one MP4 every 15 minutes, video copied without re-encoding
 TR	Recorder playback	**Playback** – enter the start (recorder time) and minutes; Hikvision, Ezviz, Dahua, Imou, Uniview
 /T
-P	**Right-click a tile:** Full screen · Enlarge / Back to grid · **Main stream (sharp)** for that tile · Snapshot · Record / Stop recording · **Play back from recorder…** · **Download clip from recorder…** (MP4) · Open recordings folder · **Stream info** (codec, resolution, FPS) · Reconnect · Rename channel · Hide channel from grid · Copy URL (without password) · Edit device · Open web admin.
+P	**Right-click a tile:** Full screen · Enlarge / Back to grid · **Main stream (sharp)** for that tile · Snapshot · Record / Stop recording · **Play back from recorder…** · **Download clip from recorder…** (MP4) · Open recordings folder · **Stream info & quality** (since 1.0: a 10-second test – real FPS, bitrate, stream errors, with findings and setting tips; read-only, never changes the camera) · Reconnect · Rename channel · Hide channel from grid · Copy URL (without password) · Edit device · Open web admin.
 P	**Sites and multiple connection paths (since 0.2):**
 LI	**Site** (shop, branch, home…): set in the device dialog; the tree shows *Site › NVR › Channel*. Click a site to view all its channels; drag a device onto another site to move it; right-click a site › Rename.
 LI	**Backup addresses**: add a DDNS host name (with the forwarded RTSP port, e.g. `shop.ddns.net:5541`) and / or a VPN IP (Tailscale `100.x.x.x`). The main address is tried first; if it fails the app **switches automatically** to the next one. Each tile shows the path in use and the source stream: `LAN / WAN / VPN · Main / Sub · H.265 · 2560×1440 · 25 fps`.
@@ -92,6 +92,11 @@ LI	**Open other video…** / drop: open NVR exports (`.mp4`, `.dav`, `.264`, `.h
 LI	**Open folder**, **Delete** (asks first), **Refresh** (F5).
 LI	**Lock / unlock** (since 0.8): keep a clip as evidence – never auto-deleted with old recordings (app and Gateway), a manual delete needs an extra confirmation; the list shows *[locked]* (marker file `<name>.lock` next to it).
 LI	Long NVR clip downloads (tLive) show % in the status line – **click the status line to stop**.
+P	**Advanced tools (since 1.0)** – the ✨ button at the end of the toolbar, on the camera selected on the timeline:
+LI	**Whole-day timelapse:** a full day of recording in about 2 minutes (`tuanhanh_<date>.mp4`). Very fast because only keyframes are decoded.
+LI	**Region search…:** draw an area on a frame (store-room door, safe, parking spot) → tCamKit finds **every time that area changes** in the selection (Shift + drag) or the whole day and marks it with **purple ticks** at the bottom of the row; **F3** jumps to the next, double-click plays.
+LI	**Privacy masks…:** draw areas to hide (faces, neighbours' windows…) – blacked out in **Export selection – with masks** and in timelapses; original recordings are unchanged. Changing masks needs the app lock password (if set).
+LI	**Evidence package:** the video selected in the list (or a Shift + drag selection) → folder `Videos/tCamKit/bang-chung/bang-chung_<camera>_<time>/` with the video **copied byte-for-byte**, its **SHA-256**, a 12-frame contact sheet, `manifest.json` and a printable `index.html` – no usernames / passwords. The recipient verifies integrity by computing the SHA-256 and comparing it with the package.
 H2	6-ttool--camera-tools	6. tTool – Camera tools
 P	**RTSP URL builder** – pick the brand, enter IP, port (0 = default), channel, login, main / sub stream → the full URL. **Copy URL** (paste into VLC, another NVR…) · **Check stream** (H.264 / H.265, resolution, frames per second, audio) · **View** · **Add to grid**.
 TR	Brand	Main stream (channel 1)	Notes
@@ -131,6 +136,11 @@ TR	`--mosaic <camera 1> <camera 2> … <out.mp4> --from "…" --to "…" [--dir 
 TR	`--health <camera name|all> [--json]`	device health (drives, clock, channels, firmware) – exit code 3 = problems found
 TR	`--handover <report.html> [--site <site>] [--title "…"] [--note "…"] [--no-snapshots]`	installation handover report (no usernames / passwords)
 TR	`--add … --onvif-url http://<IP>:<port>/onvif/device_service`	ONVIF address – if the web port is not 80, alerts / channel detection use this port
+TR	`--timelapse <camera> <out.mp4> [--date yyyy-mm-dd] [--minutes 2] [--masked]`	whole-day timelapse (1.0)
+TR	`--region-search <camera> --from "…" --to "…" --rect x,y,w,h [--sens 0.03] [--json]`	times when the area (0..1 of the frame) changes
+TR	`--mask <camera> [x,y,w,h;… | off]` · `--clip … --masked`	privacy masks · masked clip export
+TR	`--evidence <clip.mp4> [--out dir] [--cam name]`	evidence package (SHA-256, contact sheet, manifest)
+TR	`--quality <camera> [--ch N] [--sub] [--seconds 15] [--json]`	stream quality advisor (read-only)
 /T
 P	Exit codes: 0 ok · 1 error / not found · 2 bad arguments.
 H3	tcam-gateway-since-05--an-always-on-recorder-instead-of-an-nvr	tCam Gateway (since 0.5) – an always-on recorder instead of an NVR
@@ -140,6 +150,8 @@ OL	2.	Retention: `tCamKit-cli --gateway set --keep-days 30 --max-use 90` (older 
 OL	3.	Phone web: `tCamKit-cli --gateway web-pass` (password ≥ 8 characters, only a hash is stored) → open `http://<Gateway IP>:8787`. Remote access: install **Tailscale** (or WireGuard) on the Gateway and the phone – **do not open ports to the Internet**.
 OL	4.	Telegram alerts: create a bot with @BotFather, get the chat id, then `tCamKit-cli --gateway telegram --chat <id>` (enter the token – it is encrypted like camera passwords) · `--gateway telegram-test`.
 OL	5.	Run: `tCamKit-cli --gateway run` (Ctrl+C to stop) · start with the computer: `tCamKit-cli --gateway install` (Linux: systemd service; Windows: prints the command for a sign-in task) · `--gateway status` · `--gateway cleanup`.
+OL	6.	**Home Assistant / MQTT (since 1.0):** `tCamKit-cli --gateway mqtt --host 192.168.1.10 [--user U] [--topic tcamkit]` (the broker password is asked separately and encrypted like the Telegram token) · `--gateway mqtt-test` · `--gateway mqtt off`. Each channel gets a motion sensor (`<topic>/<channel>/motion` ON / OFF) and event snapshots (`…/snapshot`) – Home Assistant **discovers them automatically** (MQTT discovery).
+OL	7.	**Smooth phone view (HLS, since 1.0):** the Gateway channel page has **Smooth view (HLS, low data)** – the sub stream with audio, using far less mobile data than the live picture. It runs only while someone watches and stops after 60 idle seconds. H.265 sub streams may not play in browsers – use the live picture then.
 P	Windows: the firewall asks the first time the web page starts – allow **Private networks** so phones on the network (or via Tailscale) can open it. Needs ffmpeg and curl. Channels are recorded by stream copy (no re-encoding), so CPU use is very low; motion detection uses the sub stream scaled down at 2 frames per second.
 H2	8-faq	8. FAQ
 P	**"Wrong username or password"?** Double-check in the vendor app. Ezviz uses the verification code on the label, Imou the Safety Code, Tapo needs a *Camera Account* created in the Tapo app (not your TP-Link ID).

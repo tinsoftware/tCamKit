@@ -1409,8 +1409,8 @@ begin
     Exit;
   rr := nil;
   try
-    if not PickRegions(_('Tìm theo vùng'), _('Kéo chuột khoanh vùng cần theo dõi (cửa kho, két tiền, chỗ để xe…). tCamKit tìm mọi lúc vùng này thay đổi trong ' +
-      'đoạn đã chọn (Shift + kéo trên thanh thời gian) hoặc cả ngày, rồi đánh dấu vạch tím – F3 nhảy tới lần kế tiếp.'), jpg, False, rr) or (Length(rr) = 0) then
+    if not PickRegions(_('Tìm theo vùng'), _('Kéo chuột khoanh vùng cần theo dõi (cửa kho, két tiền, chỗ để xe…).') + ' ' +
+      _('tCamKit tìm mọi lúc vùng này thay đổi trong đoạn đã chọn (Shift + kéo trên thanh thời gian) hoặc cả ngày, rồi đánh dấu vạch tím – F3 nhảy tới lần kế tiếp.'), jpg, False, rr) or (Length(rr) = 0) then
       Exit;
   finally
     SysUtils.DeleteFile(jpg);
@@ -1515,8 +1515,8 @@ begin
     Exit;
   rr := LoadMasks(folder);
   try
-    if not PickRegions(_('Vùng che riêng tư'), _('Kéo chuột khoanh các vùng cần che (khuôn mặt, cửa sổ nhà bên, màn hình máy tính…) – tô đen khi Xuất có che vùng, ' +
-      'tua nhanh và gói bằng chứng của camera này. Chuột phải bỏ vùng vẽ sau cùng. Bản ghi gốc không bị đổi.'), jpg, True, rr) then
+    if not PickRegions(_('Vùng che riêng tư'), _('Kéo chuột khoanh các vùng cần che (khuôn mặt, cửa sổ nhà bên, màn hình máy tính…).') + ' ' +
+      _('Vùng che được tô đen khi Xuất có che vùng và khi tua nhanh camera này. Chuột phải bỏ vùng vẽ sau cùng. Bản ghi gốc không bị đổi.'), jpg, True, rr) then
       Exit;
   finally
     SysUtils.DeleteFile(jpg);

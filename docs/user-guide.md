@@ -134,7 +134,7 @@ have a URL: **Custom URL**.
 |---|---|
 | Grid size | **Grid** → Auto (fits the channel count, up to 16 tiles per page), 1, 4, **6, 8** (1 large + small tiles), 9, **13** (large tile in the centre), 16, 25, 36 – or keys **1–9**; more channels: **Previous / Next page** (Page Up / Page Down) |
 | Page tour | **Grid** › *Page tour* every 10 / 20 / 30 / 60 seconds – cycles through the pages and back to the first (monitoring wall) |
-| PTZ control | Right-click a tile › **PTZ control…** – hold a direction / Zoom button to move, release to stop (or arrow keys, + / −); pick a **Preset** › Go to, or **Save current position** (cameras / NVRs with PTZ over ONVIF) |
+| PTZ control | Right-click a tile › **PTZ control…** – hold a direction / Zoom button to move, release to stop (or arrow keys, + / −); pick a **Preset** › Go to, or **Save current position** (cameras / NVRs with PTZ over ONVIF). **Gamepad / USB joystick (since 1.0):** while the PTZ panel is active – left stick pans / tilts (gentle push = slow), right stick up / down = zoom, buttons 1–4 = presets 1–4, buttons 5 / 6 = zoom out / in |
 | Enlarge a tile | Double-click (or Enter); double-click / Esc to go back |
 | Move the selection | Arrow keys |
 | Full screen | Ctrl+Enter / F11 / **Full screen** – low-latency ffplay window, main stream |
@@ -143,7 +143,7 @@ have a URL: **Custom URL**.
 | Recorder playback | **Playback** – enter the start (recorder time) and minutes; Hikvision, Ezviz, Dahua, Imou, Uniview |
 
 **Right-click a tile:** Full screen · Enlarge / Back to grid · **Main stream (sharp)** for that tile · Snapshot · Record / Stop recording ·
-**Play back from recorder…** · **Download clip from recorder…** (MP4) · Open recordings folder · **Stream info** (codec, resolution, FPS) · Reconnect ·
+**Play back from recorder…** · **Download clip from recorder…** (MP4) · Open recordings folder · **Stream info & quality** (since 1.0: a 10-second test – real FPS, bitrate, stream errors, with findings and setting tips; read-only, never changes the camera) · Reconnect ·
 Rename channel · Hide channel from grid · Copy URL (without password) · Edit device · Open web admin.
 
 **Sites and multiple connection paths (since 0.2):**
@@ -218,6 +218,16 @@ tScan is **read-only**: it never tries passwords or changes device settings.
   extra confirmation; the list shows *[locked]* (marker file `<name>.lock` next to it).
 - Long NVR clip downloads (tLive) show % in the status line – **click the status line to stop**.
 
+**Advanced tools (since 1.0)** – the ✨ button at the end of the toolbar, on the camera selected on the timeline:
+- **Whole-day timelapse:** a full day of recording in about 2 minutes (`tuanhanh_<date>.mp4`). Very fast because only keyframes are decoded.
+- **Region search…:** draw an area on a frame (store-room door, safe, parking spot) → tCamKit finds **every time that area changes** in the
+  selection (Shift + drag) or the whole day and marks it with **purple ticks** at the bottom of the row; **F3** jumps to the next, double-click plays.
+- **Privacy masks…:** draw areas to hide (faces, neighbours' windows…) – blacked out in **Export selection – with masks** and in timelapses;
+  original recordings are unchanged. Changing masks needs the app lock password (if set).
+- **Evidence package:** the video selected in the list (or a Shift + drag selection) → folder `Videos/tCamKit/bang-chung/bang-chung_<camera>_<time>/`
+  with the video **copied byte-for-byte**, its **SHA-256**, a 12-frame contact sheet, `manifest.json` and a printable `index.html` – no usernames /
+  passwords. The recipient verifies integrity by computing the SHA-256 and comparing it with the package.
+
 ## 6. tTool – Camera tools
 
 **RTSP URL builder** – pick the brand, enter IP, port (0 = default), channel, login, main / sub stream → the full URL.
@@ -267,6 +277,11 @@ Estimates use an average bitrate – busy scenes and noisy nights need more.
 | `--health <camera name\|all> [--json]` | device health (drives, clock, channels, firmware) – exit code 3 = problems found |
 | `--handover <report.html> [--site <site>] [--title "…"] [--note "…"] [--no-snapshots]` | installation handover report (no usernames / passwords) |
 | `--add … --onvif-url http://<IP>:<port>/onvif/device_service` | ONVIF address – if the web port is not 80, alerts / channel detection use this port |
+| `--timelapse <camera> <out.mp4> [--date yyyy-mm-dd] [--minutes 2] [--masked]` | whole-day timelapse (1.0) |
+| `--region-search <camera> --from "…" --to "…" --rect x,y,w,h [--sens 0.03] [--json]` | times when the area (0..1 of the frame) changes |
+| `--mask <camera> [x,y,w,h;… \| off]` · `--clip … --masked` | privacy masks · masked clip export |
+| `--evidence <clip.mp4> [--out dir] [--cam name]` | evidence package (SHA-256, contact sheet, manifest) |
+| `--quality <camera> [--ch N] [--sub] [--seconds 15] [--json]` | stream quality advisor (read-only) |
 
 Exit codes: 0 ok · 1 error / not found · 2 bad arguments.
 
@@ -295,6 +310,13 @@ tRec (timeline) reads the Gateway's recordings.
    it is encrypted like camera passwords) · `--gateway telegram-test`.
 5. Run: `tCamKit-cli --gateway run` (Ctrl+C to stop) · start with the computer: `tCamKit-cli --gateway install` (Linux: systemd service;
    Windows: prints the command for a sign-in task) · `--gateway status` · `--gateway cleanup`.
+
+6. **Home Assistant / MQTT (since 1.0):** `tCamKit-cli --gateway mqtt --host 192.168.1.10 [--user U] [--topic tcamkit]` (the broker password is asked
+   separately and encrypted like the Telegram token) · `--gateway mqtt-test` · `--gateway mqtt off`. Each channel gets a motion sensor
+   (`<topic>/<channel>/motion` ON / OFF) and event snapshots (`…/snapshot`) – Home Assistant **discovers them automatically** (MQTT discovery).
+7. **Smooth phone view (HLS, since 1.0):** the Gateway channel page has **Smooth view (HLS, low data)** – the sub stream with audio, using far
+   less mobile data than the live picture. It runs only while someone watches and stops after 60 idle seconds. H.265 sub streams may not
+   play in browsers – use the live picture then.
 
 Windows: the firewall asks the first time the web page starts – allow **Private networks** so phones on the network (or via Tailscale) can open it. Needs ffmpeg and curl. Channels are recorded by stream copy (no re-encoding), so CPU use is very low; motion detection uses the sub stream scaled down at 2 frames per second.
 

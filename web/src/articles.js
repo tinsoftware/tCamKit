@@ -3531,6 +3531,112 @@ export const ARTICLES = [
       ],
     },
   },
+  {
+    id: 'region-search', topic: 'ghi-hinh', icon: 'radar', date: '2026-12-27', tools: [], related: ['playback', 'evidence', 'sync-playback'],
+    vi: {
+      slug: 'tim-nhanh-trong-ban-ghi-camera-theo-vung', name: 'Tìm nhanh trong bản ghi camera theo vùng: ai mở két, ai lấy xe',
+      title: 'Tìm nhanh trong bản ghi camera theo vùng: khoanh cửa kho, két tiền – phần mềm tìm mọi lúc có thay đổi | tCamKit',
+      desc: 'Không cần tua hàng giờ bản ghi: khoanh vùng cần theo dõi (cửa kho, két tiền, chỗ để xe), phần mềm tìm mọi thời điểm vùng đó thay đổi và đánh dấu trên thanh thời gian.',
+      h1: 'Tìm nhanh trong bản ghi camera theo vùng',
+      lead: 'Mất đồ trong kho mà không biết lúc nào – tua 24 giờ bản ghi để tìm là việc tốn cả buổi. Cách nhanh hơn: chỉ quan tâm một vùng nhỏ trong khung hình và để máy tìm lúc vùng đó thay đổi.',
+      secs: [
+        { h: 'Tìm theo vùng hoạt động thế nào?', ul: [
+          'Lấy một khung hình của camera, khoanh vùng cần theo dõi (cửa, két, kệ hàng, chỗ để xe).',
+          'Phần mềm đọc bản ghi khoảng 2 hình / giây, chỉ so sánh trong vùng đã khoanh – lá cây, người đi ngoài vùng không tính.',
+          'Mỗi lần vùng thay đổi rõ được đánh dấu trên thanh thời gian; bấm vào là xem đúng lúc đó.'] },
+        { h: 'Mẹo để kết quả chính xác', ul: [
+          'Khoanh sát vật cần theo dõi, tránh vùng có màn hình TV, cây lay, bóng đèn nhấp nháy.',
+          'Thu hẹp khoảng thời gian (VD 18:00 – 07:00) cho nhanh và ít kết quả thừa.',
+          'Ban đêm camera chuyển hồng ngoại – lúc chuyển chế độ có thể tạo một kết quả, bỏ qua là được.'] },
+        { h: 'Sau khi tìm thấy', ul: [
+          'Xem đồng bộ các camera lân cận cùng giờ để lần theo người đó.',
+          'Xuất đoạn, khoá đoạn ghi để không bị tự xoá, tạo gói bằng chứng kèm mã SHA-256 khi cần gửi cơ quan chức năng.'] },
+      ],
+      app: 'tCamKit (từ 1.0): tRec › Công cụ nâng cao › Tìm theo vùng… – khoanh vùng trên khung hình, chọn đoạn (Shift + kéo) hoặc cả ngày; kết quả là vạch tím trên thanh thời gian, F3 nhảy tới lần kế tiếp. Dòng lệnh: tCamKit-cli --region-search <camera> --from … --to … --rect x,y,w,h.',
+      faq: [
+        ['Tìm theo vùng có cần camera AI không?', 'Không – chạy trên bản ghi đã lưu trên máy tính, camera loại nào cũng được.'],
+        ['Tìm cả ngày mất bao lâu?', 'Tuỳ độ phân giải và máy; thường vài phút cho một ngày ghi của một camera, nhanh hơn nhiều so với tua tay.'],
+      ],
+    },
+    en: {
+      slug: 'search-camera-recordings-by-region', name: 'Search camera recordings by region: who opened the safe, who took the bike',
+      title: 'Search camera recordings by region: mark the store-room door or safe – the software finds every change | tCamKit',
+      desc: 'No more scrubbing through hours of footage: mark the area to watch (store-room door, safe, parking spot) and the software finds every moment that area changes, marked on the timeline.',
+      h1: 'Search camera recordings by region',
+      lead: 'Something went missing from the store room and nobody knows when – scrubbing 24 hours of footage takes a whole afternoon. Faster: care about one small area of the frame and let the computer find when it changes.',
+      secs: [
+        { h: 'How does region search work?', ul: [
+          'Take a frame from the camera and mark the area to watch (door, safe, shelf, parking spot).',
+          'The software reads the recording at about 2 frames per second and compares only inside that area – leaves or people outside it are ignored.',
+          'Every clear change is marked on the timeline; click it to watch that exact moment.'] },
+        { h: 'Tips for accurate results', ul: [
+          'Mark tightly around the object; avoid TVs, moving plants and flickering lights.',
+          'Narrow the time range (e.g. 18:00 – 07:00) for speed and fewer false hits.',
+          'At night the camera switches to infrared – the switch may produce one hit; just skip it.'] },
+        { h: 'Once you find it', ul: [
+          'Play nearby cameras in sync at the same time to follow the person.',
+          'Export the clip, lock it so it is not auto-deleted, and create an evidence package with a SHA-256 hash when you must send it to the authorities.'] },
+      ],
+      app: 'tCamKit (since 1.0): tRec › Advanced tools › Region search… – mark the area on a frame, pick a selection (Shift + drag) or the whole day; results are purple ticks on the timeline, F3 jumps to the next. Command line: tCamKit-cli --region-search <camera> --from … --to … --rect x,y,w,h.',
+      faq: [
+        ['Does region search need an AI camera?', 'No – it runs on recordings stored on the PC, so any camera works.'],
+        ['How long does a full day take?', 'It depends on resolution and the PC; usually a few minutes per camera-day, much faster than scrubbing by hand.'],
+      ],
+    },
+  },
+  {
+    id: 'home-assistant', topic: 'an-toan', icon: 'network', date: '2026-12-27', tools: [], related: ['pi-recorder', 'motion-alert', 'tailscale'],
+    vi: {
+      slug: 'dua-camera-vao-home-assistant-qua-mqtt', name: 'Đưa camera vào Home Assistant qua MQTT: cảm biến chuyển động + ảnh sự kiện',
+      title: 'Đưa camera mọi hãng vào Home Assistant qua MQTT: cảm biến chuyển động, ảnh sự kiện, tự nhận | tCamKit',
+      desc: 'Nối camera Hikvision, Dahua, Imou… vào Home Assistant không cần tích hợp riêng từng hãng: máy ghi gửi chuyển động và ảnh sự kiện qua MQTT, Home Assistant tự nhận thiết bị.',
+      h1: 'Đưa camera vào Home Assistant qua MQTT',
+      lead: 'Home Assistant có tích hợp cho một số hãng camera, nhưng nhà dùng nhiều hãng thì mỗi hãng một kiểu. MQTT là cách chung: máy ghi báo chuyển động và ảnh, Home Assistant dùng để bật đèn, gửi thông báo, chạy kịch bản.',
+      secs: [
+        { h: 'Cần chuẩn bị', ul: [
+          'Một broker MQTT (VD add-on Mosquitto của Home Assistant), tài khoản riêng cho máy ghi.',
+          'Máy ghi luôn bật (mini PC, Raspberry Pi) đang ghi / phát hiện chuyển động các camera.',
+          'Bật MQTT discovery trong Home Assistant (mặc định đã bật).'] },
+        { h: 'Sẽ có gì trong Home Assistant', ul: [
+          'Mỗi kênh camera một cảm biến chuyển động (bật khi có chuyển động, tự tắt sau khoảng 30 giây).',
+          'Ảnh chụp lúc có sự kiện – dùng trong thẻ giao diện hoặc gửi kèm thông báo điện thoại.',
+          'Trạng thái máy ghi trực tuyến / mất kết nối.'] },
+        { h: 'Ví dụ kịch bản', ul: [
+          'Có chuyển động ở cổng sau 22:00 → bật đèn sân, gửi ảnh vào điện thoại.',
+          'Cả nhà đi vắng (theo vị trí điện thoại) → mới gửi thông báo, ở nhà thì chỉ ghi lại.'] },
+      ],
+      app: 'tCamKit (từ 1.0) – tCam Gateway: tCamKit-cli --gateway mqtt --host <IP broker> --user <tài khoản> (mật khẩu hỏi riêng, lưu mã hóa) rồi --gateway mqtt-test. Home Assistant tự nhận cảm biến chuyển động và ảnh sự kiện của mọi kênh (MQTT discovery); không cần mở cổng ra Internet.',
+      faq: [
+        ['Có cần tích hợp riêng cho từng hãng camera không?', 'Không – Gateway xem camera qua RTSP / ONVIF, Home Assistant chỉ nhận MQTT nên hãng nào cũng như nhau.'],
+        ['Mật khẩu camera có gửi sang Home Assistant không?', 'Không – chỉ gửi trạng thái chuyển động, thông tin sự kiện và ảnh chụp; tài khoản camera nằm trong danh sách đã mã hóa trên máy ghi.'],
+      ],
+    },
+    en: {
+      slug: 'add-cameras-to-home-assistant-via-mqtt', name: 'Add cameras to Home Assistant via MQTT: motion sensors + event snapshots',
+      title: 'Add any-brand cameras to Home Assistant via MQTT: motion sensors, event snapshots, auto-discovery | tCamKit',
+      desc: 'Connect Hikvision, Dahua, Imou… cameras to Home Assistant without a per-brand integration: the recorder publishes motion and event snapshots over MQTT and Home Assistant discovers them.',
+      h1: 'Add cameras to Home Assistant via MQTT',
+      lead: 'Home Assistant has integrations for some camera brands, but a mixed-brand home means a different setup for each. MQTT is the common route: the recorder reports motion and snapshots, and Home Assistant uses them to switch lights, notify phones and run automations.',
+      secs: [
+        { h: 'What you need', ul: [
+          'An MQTT broker (e.g. the Mosquitto add-on for Home Assistant) with a dedicated account for the recorder.',
+          'An always-on recorder (mini PC, Raspberry Pi) recording / detecting motion on the cameras.',
+          'MQTT discovery enabled in Home Assistant (on by default).'] },
+        { h: 'What shows up in Home Assistant', ul: [
+          'One motion sensor per camera channel (on with motion, off again after about 30 seconds).',
+          'An event snapshot – for dashboard cards or phone notifications.',
+          'The recorder’s online / offline status.'] },
+        { h: 'Example automations', ul: [
+          'Motion at the back gate after 22:00 → turn on the yard light and send the snapshot to phones.',
+          'Notify only when everyone is away (phone location); otherwise just record.'] },
+      ],
+      app: 'tCamKit (since 1.0) – tCam Gateway: tCamKit-cli --gateway mqtt --host <broker IP> --user <account> (the password is asked separately and stored encrypted), then --gateway mqtt-test. Home Assistant discovers a motion sensor and event snapshot for every channel (MQTT discovery); no ports opened to the Internet.',
+      faq: [
+        ['Do I need a separate integration for each camera brand?', 'No – the Gateway reads cameras over RTSP / ONVIF and Home Assistant only sees MQTT, so every brand looks the same.'],
+        ['Are camera passwords sent to Home Assistant?', 'No – only motion state, event info and snapshots are published; camera accounts stay in the encrypted list on the recorder.'],
+      ],
+    },
+  },
 ];
 
 /** đường dẫn trang tổng hợp (không có a) hoặc một bài – giống tFolderAudit: /bai-viet/<slug vi> · /en/guides/<slug en> */

@@ -530,6 +530,28 @@ jobs:
           HOME=$H XDG_CONFIG_HOME=$H/.config ./bin/tCamKit-cli --mcp-clients | grep -q 'cursor .*đã thêm'
           HOME=$H ./bin/tCamKit-cli --mcp-uninstall cursor
           ! grep -q tcamkit $H/.cursor/mcp.json
+          # 1.0: tìm theo vùng (vật thể đỏ ở góc trên trái giây 30–35 của mỗi đoạn), tua nhanh, vùng che, gói bằng chứng, chất lượng luồng
+          R=$PWD/out/fz; mkdir -p $R/rec/Cong; export TCC_DATA=$R/data
+          for k in 0 1; do ffmpeg -hide_banner -loglevel error -f lavfi -i "color=gray:s=640x360:r=10:d=60" -vf "drawbox=x=40:y=30:w=120:h=90:color=red:t=fill:enable='between(t,30,35)'" -c:v libx264 -preset ultrafast -g 20 $R/rec/Cong/2026-12-20_08-0${k}-00.mp4; done
+          touch -d '2026-12-20 08:01:00' $R/rec/Cong/2026-12-20_08-00-00.mp4; touch -d '2026-12-20 08:02:00' $R/rec/Cong/2026-12-20_08-01-00.mp4
+          ./bin/tCamKit-cli --region-search Cong --dir $R/rec --from '2026-12-20 08:00' --to '2026-12-20 08:02' --rect 0,0,0.35,0.4 > out/rs.txt; cat out/rs.txt
+          grep -q '08:00:30' out/rs.txt && grep -q '08:01:30' out/rs.txt && test $(wc -l < out/rs.txt) -eq 2
+          test -z "$(./bin/tCamKit-cli --region-search Cong --dir $R/rec --from '2026-12-20 08:00' --to '2026-12-20 08:02' --rect 0.6,0.6,0.3,0.3)"
+          ./bin/tCamKit-cli --timelapse Cong --dir $R/rec --date 2026-12-20 --minutes 1 out/tl.mp4
+          ffprobe -v error -show_entries format=duration -of csv=p=0 out/tl.mp4 | python3 -c "import sys; d=float(sys.stdin.read()); assert 30 <= d <= 90, d"
+          ./bin/tCamKit-cli --mask $R/rec/Cong 0,0,0.35,0.4 | grep -q '0,0,0.35,0.4'
+          ./bin/tCamKit-cli --clip Cong --dir $R/rec --from '2026-12-20 08:00:28' --to '2026-12-20 08:00:40' --masked out/clipm.mp4
+          test "$(ffmpeg -v error -ss 4 -i out/clipm.mp4 -frames:v 1 -vf 'crop=100:70:50:40,scale=1:1' -f rawvideo -pix_fmt gray - | od -An -tu1 | tr -d ' ')" -lt 20
+          EV=$(./bin/tCamKit-cli --evidence $R/rec/Cong/2026-12-20_08-00-00.mp4 --out out --cam Cong)
+          test -s "$EV/tom-tat.jpg" && test -s "$EV/index.html"
+          grep -q "$(sha256sum $R/rec/Cong/2026-12-20_08-00-00.mp4 | cut -c1-64)" "$EV/manifest.json"
+          ffmpeg -hide_banner -loglevel error -f lavfi -i testsrc2=s=1280x720:r=25 -t 20 -c:v libx264 -preset ultrafast -b:v 3000k -f mpegts out/q.ts
+          python3 tests/stream_fake.py 8391 out/q.ts 20 40 & QP=$!; sleep 1
+          ./bin/tCamKit-cli --add QTest --url 'http://admin:bimat-q@127.0.0.1:8391/live.ts' >/dev/null
+          ./bin/tCamKit-cli --quality QTest --seconds 5 --json > out/q.json; cat out/q.json; kill $QP || true
+          python3 -c "import json; d=json.load(open('out/q.json')); assert d['ok'] and 20 < d['measuredFps'] < 30 and d['kbps'] > 1000 and d['findings'], d"
+          if grep -q 'bimat-q' out/q.json; then exit 1; fi
+          unset TCC_DATA
       - name: Bản dịch
         run: python3 scripts/i18n.py --check
       - name: Đóng gói Linux (x86_64, GTK2)

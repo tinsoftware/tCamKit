@@ -118,7 +118,7 @@ footer{margin-top:48px;padding-top:14px;border-top:1px solid var(--line);color:v
 <div class="tbl"><table><thead><tr><th>Task</th><th>How</th></tr></thead><tbody>
 <tr><td>Grid size</td><td><strong>Grid</strong> → Auto (fits the channel count, up to 16 tiles per page), 1, 4, <strong>6, 8</strong> (1 large + small tiles), 9, <strong>13</strong> (large tile in the centre), 16, 25, 36 – or keys <strong>1–9</strong>; more channels: <strong>Previous / Next page</strong> (Page Up / Page Down)</td></tr>
 <tr><td>Page tour</td><td><strong>Grid</strong> › <em>Page tour</em> every 10 / 20 / 30 / 60 seconds – cycles through the pages and back to the first (monitoring wall)</td></tr>
-<tr><td>PTZ control</td><td>Right-click a tile › <strong>PTZ control…</strong> – hold a direction / Zoom button to move, release to stop (or arrow keys, + / −); pick a <strong>Preset</strong> › Go to, or <strong>Save current position</strong> (cameras / NVRs with PTZ over ONVIF)</td></tr>
+<tr><td>PTZ control</td><td>Right-click a tile › <strong>PTZ control…</strong> – hold a direction / Zoom button to move, release to stop (or arrow keys, + / −); pick a <strong>Preset</strong> › Go to, or <strong>Save current position</strong> (cameras / NVRs with PTZ over ONVIF). <strong>Gamepad / USB joystick (since 1.0):</strong> while the PTZ panel is active – left stick pans / tilts (gentle push = slow), right stick up / down = zoom, buttons 1–4 = presets 1–4, buttons 5 / 6 = zoom out / in</td></tr>
 <tr><td>Enlarge a tile</td><td>Double-click (or Enter); double-click / Esc to go back</td></tr>
 <tr><td>Move the selection</td><td>Arrow keys</td></tr>
 <tr><td>Full screen</td><td>Ctrl+Enter / F11 / <strong>Full screen</strong> – low-latency ffplay window, main stream</td></tr>
@@ -126,7 +126,7 @@ footer{margin-top:48px;padding-top:14px;border-top:1px solid var(--line);color:v
 <tr><td>Record</td><td><strong>Record</strong> / <strong>Stop recording</strong> – one MP4 every 15 minutes, video copied without re-encoding</td></tr>
 <tr><td>Recorder playback</td><td><strong>Playback</strong> – enter the start (recorder time) and minutes; Hikvision, Ezviz, Dahua, Imou, Uniview</td></tr>
 </tbody></table></div>
-<p><strong>Right-click a tile:</strong> Full screen · Enlarge / Back to grid · <strong>Main stream (sharp)</strong> for that tile · Snapshot · Record / Stop recording · <strong>Play back from recorder…</strong> · <strong>Download clip from recorder…</strong> (MP4) · Open recordings folder · <strong>Stream info</strong> (codec, resolution, FPS) · Reconnect · Rename channel · Hide channel from grid · Copy URL (without password) · Edit device · Open web admin.</p>
+<p><strong>Right-click a tile:</strong> Full screen · Enlarge / Back to grid · <strong>Main stream (sharp)</strong> for that tile · Snapshot · Record / Stop recording · <strong>Play back from recorder…</strong> · <strong>Download clip from recorder…</strong> (MP4) · Open recordings folder · <strong>Stream info &amp; quality</strong> (since 1.0: a 10-second test – real FPS, bitrate, stream errors, with findings and setting tips; read-only, never changes the camera) · Reconnect · Rename channel · Hide channel from grid · Copy URL (without password) · Edit device · Open web admin.</p>
 <p><strong>Sites and multiple connection paths (since 0.2):</strong></p>
 <ul>
 <li><strong>Site</strong> (shop, branch, home…): set in the device dialog; the tree shows <em>Site › NVR › Channel</em>. Click a site to view all its channels; drag a device onto another site to move it; right-click a site › Rename.</li>
@@ -171,6 +171,13 @@ footer{margin-top:48px;padding-top:14px;border-top:1px solid var(--line);color:v
 <li><strong>Lock / unlock</strong> (since 0.8): keep a clip as evidence – never auto-deleted with old recordings (app and Gateway), a manual delete needs an extra confirmation; the list shows <em>[locked]</em> (marker file <code>&lt;name&gt;.lock</code> next to it).</li>
 <li>Long NVR clip downloads (tLive) show % in the status line – <strong>click the status line to stop</strong>.</li>
 </ul>
+<p><strong>Advanced tools (since 1.0)</strong> – the ✨ button at the end of the toolbar, on the camera selected on the timeline:</p>
+<ul>
+<li><strong>Whole-day timelapse:</strong> a full day of recording in about 2 minutes (<code>tuanhanh_&lt;date&gt;.mp4</code>). Very fast because only keyframes are decoded.</li>
+<li><strong>Region search…:</strong> draw an area on a frame (store-room door, safe, parking spot) → tCamKit finds <strong>every time that area changes</strong> in the selection (Shift + drag) or the whole day and marks it with <strong>purple ticks</strong> at the bottom of the row; <strong>F3</strong> jumps to the next, double-click plays.</li>
+<li><strong>Privacy masks…:</strong> draw areas to hide (faces, neighbours' windows…) – blacked out in <strong>Export selection – with masks</strong> and in timelapses; original recordings are unchanged. Changing masks needs the app lock password (if set).</li>
+<li><strong>Evidence package:</strong> the video selected in the list (or a Shift + drag selection) → folder <code>Videos/tCamKit/bang-chung/bang-chung_&lt;camera&gt;_&lt;time&gt;/</code> with the video <strong>copied byte-for-byte</strong>, its <strong>SHA-256</strong>, a 12-frame contact sheet, <code>manifest.json</code> and a printable <code>index.html</code> – no usernames / passwords. The recipient verifies integrity by computing the SHA-256 and comparing it with the package.</li>
+</ul>
 <h2 id="6-ttool--camera-tools">6. tTool – Camera tools</h2>
 <p><strong>RTSP URL builder</strong> – pick the brand, enter IP, port (0 = default), channel, login, main / sub stream → the full URL. <strong>Copy URL</strong> (paste into VLC, another NVR…) · <strong>Check stream</strong> (H.264 / H.265, resolution, frames per second, audio) · <strong>View</strong> · <strong>Add to grid</strong>.</p>
 <div class="tbl"><table><thead><tr><th>Brand</th><th>Main stream (channel 1)</th><th>Notes</th></tr></thead><tbody>
@@ -210,6 +217,11 @@ footer{margin-top:48px;padding-top:14px;border-top:1px solid var(--line);color:v
 <tr><td><code>--health &lt;camera name\|all&gt; [--json]</code></td><td>device health (drives, clock, channels, firmware) – exit code 3 = problems found</td></tr>
 <tr><td><code>--handover &lt;report.html&gt; [--site &lt;site&gt;] [--title &quot;…&quot;] [--note &quot;…&quot;] [--no-snapshots]</code></td><td>installation handover report (no usernames / passwords)</td></tr>
 <tr><td><code>--add … --onvif-url http://&lt;IP&gt;:&lt;port&gt;/onvif/device_service</code></td><td>ONVIF address – if the web port is not 80, alerts / channel detection use this port</td></tr>
+<tr><td><code>--timelapse &lt;camera&gt; &lt;out.mp4&gt; [--date yyyy-mm-dd] [--minutes 2] [--masked]</code></td><td>whole-day timelapse (1.0)</td></tr>
+<tr><td><code>--region-search &lt;camera&gt; --from &quot;…&quot; --to &quot;…&quot; --rect x,y,w,h [--sens 0.03] [--json]</code></td><td>times when the area (0..1 of the frame) changes</td></tr>
+<tr><td><code>--mask &lt;camera&gt; [x,y,w,h;… \| off]</code> · <code>--clip … --masked</code></td><td>privacy masks · masked clip export</td></tr>
+<tr><td><code>--evidence &lt;clip.mp4&gt; [--out dir] [--cam name]</code></td><td>evidence package (SHA-256, contact sheet, manifest)</td></tr>
+<tr><td><code>--quality &lt;camera&gt; [--ch N] [--sub] [--seconds 15] [--json]</code></td><td>stream quality advisor (read-only)</td></tr>
 </tbody></table></div>
 <p>Exit codes: 0 ok · 1 error / not found · 2 bad arguments.</p>
 <h3 id="tcam-gateway-since-05--an-always-on-recorder-instead-of-an-nvr">tCam Gateway (since 0.5) – an always-on recorder instead of an NVR</h3>
@@ -220,6 +232,8 @@ footer{margin-top:48px;padding-top:14px;border-top:1px solid var(--line);color:v
 <li>Phone web: <code>tCamKit-cli --gateway web-pass</code> (password ≥ 8 characters, only a hash is stored) → open <code>http://&lt;Gateway IP&gt;:8787</code>. Remote access: install <strong>Tailscale</strong> (or WireGuard) on the Gateway and the phone – <strong>do not open ports to the Internet</strong>.</li>
 <li>Telegram alerts: create a bot with @BotFather, get the chat id, then <code>tCamKit-cli --gateway telegram --chat &lt;id&gt;</code> (enter the token – it is encrypted like camera passwords) · <code>--gateway telegram-test</code>.</li>
 <li>Run: <code>tCamKit-cli --gateway run</code> (Ctrl+C to stop) · start with the computer: <code>tCamKit-cli --gateway install</code> (Linux: systemd service; Windows: prints the command for a sign-in task) · <code>--gateway status</code> · <code>--gateway cleanup</code>.</li>
+<li><strong>Home Assistant / MQTT (since 1.0):</strong> <code>tCamKit-cli --gateway mqtt --host 192.168.1.10 [--user U] [--topic tcamkit]</code> (the broker password is asked separately and encrypted like the Telegram token) · <code>--gateway mqtt-test</code> · <code>--gateway mqtt off</code>. Each channel gets a motion sensor (<code>&lt;topic&gt;/&lt;channel&gt;/motion</code> ON / OFF) and event snapshots (<code>…/snapshot</code>) – Home Assistant <strong>discovers them automatically</strong> (MQTT discovery).</li>
+<li><strong>Smooth phone view (HLS, since 1.0):</strong> the Gateway channel page has <strong>Smooth view (HLS, low data)</strong> – the sub stream with audio, using far less mobile data than the live picture. It runs only while someone watches and stops after 60 idle seconds. H.265 sub streams may not play in browsers – use the live picture then.</li>
 </ol>
 <p>Windows: the firewall asks the first time the web page starts – allow <strong>Private networks</strong> so phones on the network (or via Tailscale) can open it. Needs ffmpeg and curl. Channels are recorded by stream copy (no re-encoding), so CPU use is very low; motion detection uses the sub stream scaled down at 2 frames per second.</p>
 <h2 id="8-faq">8. FAQ</h2>

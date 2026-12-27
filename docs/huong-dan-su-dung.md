@@ -127,7 +127,7 @@ có sẵn đường dẫn: **Tự nhập đường dẫn**.
 |---|---|
 | Đổi số ô | **Lưới** → Tự động (vừa số kênh, tối đa 16 ô / trang), 1, 4, **6, 8** (1 ô lớn + ô nhỏ), 9, **13** (1 ô lớn giữa), 16, 25, 36 – hoặc phím **1–9**; nhiều kênh hơn thì **Trang trước / sau** (Page Up / Page Down) |
 | Tự xoay trang | **Lưới** › *Tự xoay trang* mỗi 10 / 20 / 30 / 60 giây – lần lượt qua các trang rồi quay lại trang đầu (màn hình giám sát) |
-| Điều khiển PTZ | Chuột phải ô › **Điều khiển PTZ…** – giữ nút hướng / Zoom để quay, thả để dừng (hoặc phím mũi tên, + / −); chọn **Vị trí đặt trước** › Đi tới, hoặc **Lưu vị trí hiện tại** (camera / đầu ghi có PTZ qua ONVIF) |
+| Điều khiển PTZ | Chuột phải ô › **Điều khiển PTZ…** – giữ nút hướng / Zoom để quay, thả để dừng (hoặc phím mũi tên, + / −); chọn **Vị trí đặt trước** › Đi tới, hoặc **Lưu vị trí hiện tại** (camera / đầu ghi có PTZ qua ONVIF). **Tay cầm chơi game / joystick USB (từ 1.0):** khi bảng PTZ đang mở – cần trái quay / nghiêng (đẩy nhẹ = chậm), cần phải lên / xuống = zoom, nút 1–4 = vị trí đặt trước 1–4, nút 5 / 6 = zoom ra / vào |
 | Phóng to một ô | Bấm đúp ô (hoặc Enter); bấm đúp / Esc để thu về lưới |
 | Di chuyển ô chọn | Phím mũi tên |
 | Toàn màn hình | Ctrl+Enter / F11 / **Toàn màn hình** – cửa sổ ffplay độ trễ thấp, luồng chính |
@@ -136,7 +136,7 @@ có sẵn đường dẫn: **Tự nhập đường dẫn**.
 | Xem lại trên đầu ghi | **Xem lại** – nhập thời điểm (giờ của đầu ghi) và số phút; Hikvision, Ezviz, Dahua, Imou, KBVision, Uniview |
 
 **Chuột phải một ô:** Toàn màn hình · Phóng to / Thu về lưới · **Luồng chính (nét)** cho riêng ô đó · Chụp ảnh · Ghi hình / Dừng ghi ·
-**Xem lại trên đầu ghi…** · **Tải đoạn ghi về máy…** (MP4) · Mở thư mục ghi · **Thông tin luồng** (mã hóa, độ phân giải, FPS) · Kết nối lại ·
+**Xem lại trên đầu ghi…** · **Tải đoạn ghi về máy…** (MP4) · Mở thư mục ghi · **Thông tin & chất lượng luồng** (từ 1.0: đo thử 10 giây – FPS thật, bitrate, lỗi luồng, kèm nhận xét và gợi ý cài đặt; chỉ đọc, không đổi cấu hình camera) · Kết nối lại ·
 Đổi tên kênh · Ẩn kênh khỏi lưới · Sao chép đường dẫn (không mật khẩu) · Sửa thiết bị · Mở trang quản trị.
 
 **Nhiều địa điểm, nhiều đường kết nối (từ 0.2):**
@@ -208,6 +208,16 @@ tScan **chỉ đọc**: không thử mật khẩu, không đổi cấu hình thi
   danh sách ghi *[đã khoá]* (tệp đánh dấu `<tên>.lock` cạnh tệp).
 - Tải đoạn ghi từ đầu ghi (tLive) dài: dòng trạng thái hiện % – **bấm dòng trạng thái để dừng**.
 
+**Công cụ nâng cao (từ 1.0)** – nút ✨ cuối thanh nút, làm trên camera đang chọn ở thanh thời gian:
+- **Tua nhanh cả ngày:** cả ngày ghi còn khoảng 2 phút (`tuanhanh_<ngày>.mp4`) – xem nhanh mọi chuyện trong ngày. Rất nhanh vì chỉ giải mã khung hình khoá.
+- **Tìm theo vùng…:** khoanh một vùng trên khung hình (cửa kho, két tiền, chỗ để xe) → tCamKit tìm **mọi lúc vùng đó thay đổi** trong đoạn đã
+  chọn (Shift + kéo) hoặc cả ngày, đánh dấu **vạch tím** ở mép dưới hàng; **F3** nhảy tới lần kế tiếp, bấm đúp để phát.
+- **Vùng che riêng tư…:** khoanh các vùng cần che (khuôn mặt, cửa sổ nhà bên…) – tô đen khi **Xuất đoạn đã chọn – có che vùng** và khi tua
+  nhanh; bản ghi gốc không đổi. Đổi vùng che cần mật khẩu khoá app (nếu đặt).
+- **Gói bằng chứng:** video đang chọn trong danh sách (hoặc đoạn Shift + kéo) → thư mục `Video\tCamKit\bang-chung\bang-chung_<camera>_<giờ>\` gồm
+  video **chép nguyên từng byte**, mã **SHA-256**, ảnh tóm tắt 12 khung hình, `manifest.json` và `index.html` (in ra giấy được) – không có tài
+  khoản / mật khẩu. Người nhận kiểm tra tệp còn nguyên bằng cách tính SHA-256 và so với mã trong gói.
+
 ## 6. tTool – Công cụ camera
 
 **Tạo đường dẫn RTSP** – chọn hãng, nhập IP, cổng (0 = mặc định), kênh, tài khoản, mật khẩu, luồng chính / phụ → đường dẫn đầy đủ.
@@ -258,6 +268,11 @@ tScan **chỉ đọc**: không thử mật khẩu, không đổi cấu hình thi
 | `--health <tên camera\|all> [--json]` | sức khoẻ thiết bị (ổ cứng, giờ, kênh, firmware) – mã thoát 3 = có vấn đề |
 | `--handover <báo cáo.html> [--site <địa điểm>] [--title "…"] [--note "…"] [--no-snapshots]` | báo cáo bàn giao lắp đặt (không tài khoản / mật khẩu) |
 | `--add … --onvif-url http://<IP>:<cổng>/onvif/device_service` | địa chỉ ONVIF – cổng web khác 80 thì cảnh báo / dò kênh dùng cổng này |
+| `--timelapse <camera> <ra.mp4> [--date yyyy-mm-dd] [--minutes 2] [--masked]` | tua nhanh cả ngày (1.0) |
+| `--region-search <camera> --from "…" --to "…" --rect x,y,w,h [--sens 0.03] [--json]` | thời điểm vùng (tỉ lệ 0..1 của khung hình) thay đổi |
+| `--mask <camera> [x,y,w,h;… \| off]` · `--clip … --masked` | vùng che riêng tư · xuất đoạn có che vùng |
+| `--evidence <đoạn.mp4> [--out thư mục] [--cam tên]` | gói bằng chứng (SHA-256, ảnh tóm tắt, manifest) |
+| `--quality <camera> [--ch N] [--sub] [--seconds 15] [--json]` | cố vấn chất lượng luồng (chỉ đọc) |
 
 Mã thoát: 0 được · 1 lỗi / không có · 2 sai tham số.
 
@@ -286,6 +301,13 @@ tRec (thanh thời gian) đọc được bản ghi của Gateway.
    token được mã hóa như mật khẩu camera) · `--gateway telegram-test`.
 5. Chạy: `tCamKit-cli --gateway run` (Ctrl+C để dừng) · tự chạy khi bật máy: `tCamKit-cli --gateway install` (Linux: dịch vụ systemd;
    Windows: in lệnh tạo tác vụ khi đăng nhập) · `--gateway status` · `--gateway cleanup`.
+
+6. **Home Assistant / MQTT (từ 1.0):** `tCamKit-cli --gateway mqtt --host 192.168.1.10 [--user U] [--topic tcamkit]` (mật khẩu broker hỏi riêng, mã
+   hóa như token Telegram) · `--gateway mqtt-test` · `--gateway mqtt off`. Mỗi kênh có cảm biến chuyển động (`<chủ đề>/<kênh>/motion` ON / OFF) và
+   ảnh chụp sự kiện (`…/snapshot`) – Home Assistant **tự nhận** (MQTT discovery), không cần sửa cấu hình.
+7. **Xem mượt trên điện thoại (HLS, từ 1.0):** trang kênh của web Gateway có **Xem mượt (HLS, ít dữ liệu)** – phát luồng phụ có tiếng, tốn ít 4G hơn
+   nhiều so với ảnh trực tiếp. Gateway chỉ chạy khi có người xem, tự dừng sau 60 giây không ai xem. Luồng phụ H.265 có thể không phát trong
+   trình duyệt – khi đó dùng ảnh trực tiếp.
 
 Windows: lần đầu chạy web, tường lửa sẽ hỏi – cho phép **Private networks** để điện thoại trong mạng (hoặc qua Tailscale) mở được trang. Cần: ffmpeg, curl. Mỗi kênh ghi chép nguyên hình (không nén lại) nên CPU rất nhẹ; phát hiện chuyển động dùng luồng phụ thu nhỏ 2 hình / giây.
 
