@@ -523,7 +523,7 @@ begin
     FLock.Leave;
     t0 := GetTickCount64;
     try
-      p0.Execute;
+      ExecuteGuarded(p0);   // không để ffmpeg mồ côi khi Gateway bị tắt ngang
       acc := '';
       while (not FStopFlag) and (p0.Running or (p0.Output.NumBytesAvailable > 0)) do
       begin

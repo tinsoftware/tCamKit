@@ -92,7 +92,28 @@ implementation
 uses
   {$IFDEF WINDOWS}Windows, ShellApi,{$ENDIF}
   {$IFDEF UNIX}BaseUnix, Unix,{$ENDIF}
+  {$IFDEF LINUX}syscall,{$ENDIF}
   tcc_brand;
+
+{$IFDEF LINUX}
+{ tiến trình con (sau fork, trước exec – ống chuẩn đã dup2 vào 0/1/2): đóng mọi fd thừa hưởng – FPC không đặt CLOEXEC, một ffmpeg / curl
+  chạy lâu (camera treo) giữ luôn socket nghe của web Gateway → Gateway chạy lại không mở được cổng }
+type
+  TForkCloser = class
+    procedure Forked(Sender: TObject);
+  end;
+
+var
+  GForkCloser: TForkCloser;
+
+procedure TForkCloser.Forked(Sender: TObject);
+var
+  fd: Integer;
+begin
+  for fd := 3 to 1023 do
+    Do_SysCall(syscall_nr_close, fd);
+end;
+{$ENDIF}
 
 { Tiến trình con (yt-dlp là Python) phải in UTF-8 để tên video có dấu không bị lỗi.
   Windows: đặt biến cho chính tiến trình này (khởi động) → con tự kế thừa; KHÔNG chép môi trường qua TProcess vì
@@ -282,6 +303,11 @@ begin
     p.Options := [poUsePipes, poStderrToOutPut, poNoConsole];
     p.ShowWindow := swoHIDE;
     CopyEnvUtf8(p.Environment);
+    {$IFDEF LINUX}
+    if GForkCloser = nil then
+      GForkCloser := TForkCloser.Create;
+    p.OnForkEvent := @GForkCloser.Forked;
+    {$ENDIF}
     try
       p.Execute;
     except

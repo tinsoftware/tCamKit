@@ -166,10 +166,18 @@ var
   {$ENDIF}
 
 procedure TOrphanGuard.ChildForked(Sender: TObject);
+{$IFDEF LINUX}
+var
+  fd: Integer;
+{$ENDIF}
 begin
   {$IFDEF LINUX}
   // chạy trong tiến trình con ngay sau fork (trước exec) – chỉ gọi lệnh hệ thống
   Do_SysCall(syscall_nr_prctl, 1 {PR_SET_PDEATHSIG}, 15 {SIGTERM});
+  // ống chuẩn đã dup2 vào 0/1/2 → đóng mọi fd thừa hưởng khác: socket nghe của web Gateway, ống của ffmpeg khác… (FPC không đặt CLOEXEC).
+  // Không đóng thì một ffmpeg mồ côi giữ cổng 8787 → Gateway chạy lại báo "Binding of socket failed".
+  for fd := 3 to 1023 do
+    Do_SysCall(syscall_nr_close, fd);
   {$ENDIF}
 end;
 
@@ -559,7 +567,7 @@ begin
     FProc := p;
     FLock.Leave;
     try
-      p.Execute;
+      ExecuteGuarded(p);   // luồng này sống tới khi ffmpeg dừng → PDEATHSIG an toàn
     except
       on E: Exception do
       begin

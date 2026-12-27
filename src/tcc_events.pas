@@ -711,7 +711,7 @@ begin
     p.Parameters.AddStrings(['-s', '-N', '--anyauth', '-K', cfg, '--connect-timeout', '6', '-w', codeMark + '%{http_code}', Url]);   {noi18n}
     p.Options := [poUsePipes, poNoConsole];
     try
-      p.Execute;
+      ExecuteGuarded(p);   // curl -N nghe mãi: chết theo app / Gateway
     except
       on E: Exception do
       begin
