@@ -130,7 +130,7 @@ export const ARTICLES = [
           'Ezviz: một số dòng cần bật “Dịch vụ cục bộ / RTSP” trong app; mật khẩu là mã xác minh trên tem.',
           'Camera chỉ xem qua app (P2P) như nhiều dòng giá rẻ không có RTSP – không thể tạo link.'] },
       ],
-      app: 'Công cụ Tạo link RTSP trên trang này ghép đường dẫn đúng cho 17 hãng ngay trên trình duyệt (mật khẩu không gửi đi đâu). tCamKit bản máy tính còn tự kiểm tra luồng (độ phân giải, FPS, chuẩn nén) và lấy đường dẫn qua ONVIF khi bạn không biết hãng.',
+      app: 'Công cụ Tạo link RTSP trên trang này ghép đường dẫn đúng cho hơn 15 dòng hãng ngay trên trình duyệt (mật khẩu không gửi đi đâu). tCamKit bản máy tính còn tự kiểm tra luồng (độ phân giải, FPS, chuẩn nén) và lấy đường dẫn qua ONVIF khi bạn không biết hãng.',
       faq: [
         ['Link RTSP có dùng được qua Internet không?', 'Kỹ thuật thì được nếu mở cổng 554 trên router, nhưng rất rủi ro: mật khẩu đi dạng dễ lộ và camera bị quét tấn công. Nên dùng VPN.'],
         ['Vì sao link RTSP đúng mà VLC vẫn không mở?', 'Thường do sai mật khẩu, RTSP chưa bật, cổng khác 554, hoặc tường lửa / mạng khác. Thử với luồng phụ và kiểm tra máy tính cùng mạng camera.'],
@@ -159,7 +159,7 @@ export const ARTICLES = [
           'Ezviz: some models need “Local Service / RTSP” enabled in the app; the password is the verification code on the label.',
           'App-only (P2P) cameras, common among budget models, have no RTSP – no URL can be made.'] },
       ],
-      app: 'The RTSP URL generator on this site builds the right URL for 17 brands in your browser (your password goes nowhere). tCamKit for desktop also checks the stream (resolution, FPS, codec) and gets the URL over ONVIF when you don’t know the brand.',
+      app: 'The RTSP URL generator on this site builds the right URL for 15+ brand families in your browser (your password goes nowhere). tCamKit for desktop also checks the stream (resolution, FPS, codec) and gets the URL over ONVIF when you don’t know the brand.',
       faq: [
         ['Can I use an RTSP URL over the Internet?', 'Technically yes, by forwarding port 554, but it is risky: credentials are easy to expose and cameras get scanned and attacked. Use a VPN instead.'],
         ['The RTSP URL looks right but VLC won’t open it – why?', 'Usually a wrong password, RTSP not enabled, a non-default port, or a firewall / different network. Try the sub stream and check the PC is on the camera’s network.'],

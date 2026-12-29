@@ -360,9 +360,66 @@ function productsBox(t, tt, aff) {
       ? `<a class="btn pri" href="${esc(aff[x.id])}" rel="sponsored nofollow noopener" target="_blank">${ic('external-link')}<span>${esc(tt.buy)}</span></a>`
       : x.official.map(([n, u]) => `<a class="btn" href="${esc(u)}" rel="nofollow noopener" target="_blank">${ic('external-link')}<span>${esc(n)}</span></a>`).join('');
     return `<article class="prod" id="${x.id}"><h3>${ic(x.icon)}${esc(c.name)}</h3><p class="note">${esc(tt.forL)}: ${esc(c.for)}</p><ul>${c.pts.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>
-<p class="ex">${esc(x.brands)}</p><p class="note">${ic('shield-check')} ${esc(c.note)}</p><div class="row">${btns}</div></article>`;
+<p class="ex">${esc(typeof x.brands === 'string' ? x.brands : x.brands[t.lang])}</p><p class="note">${ic('shield-check')} ${esc(c.note)}</p><div class="row">${btns}</div></article>`;
   };
   return `<section class="box"><div class="prods">${CAM_LINES.map(card).join('')}</div>${anyAff ? `<p class="note disc">${esc(tt.aff)}</p>` : ''}<p class="note">${esc(tt.neutral)}</p></section>`;
+}
+
+/** trang 404 (HTML, có lối về) */
+export function renderNotFound(lang = 'vi') {
+  const en = lang === 'en';
+  const t = T[en ? 'en' : 'vi'];
+  const links = TOOLS.map((x) => `<li><a href="${pathOf(t.lang, x.slug)}">${esc(x[t.lang].name)}</a></li>`).join('');
+  return `<!doctype html>
+<html lang="${t.lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>${en ? 'Page not found' : 'Không tìm thấy trang'} | tCamKit</title><link rel="icon" href="/favicon.svg">
+<style>body{font-family:system-ui,sans-serif;max-width:720px;margin:48px auto;padding:0 20px;color:#0F172A}a{color:#2563EB}</style></head><body>
+<h1>${en ? 'Page not found' : 'Không tìm thấy trang'}</h1>
+<p>${en ? 'The page may have moved. Try the tools or the blog:' : 'Trang có thể đã đổi địa chỉ. Thử các công cụ hoặc blog:'}</p>
+<ul>${links}<li><a href="${artPath(t.lang)}">Blog</a></li><li><a href="${pathOf(t.lang, '')}">tCamKit</a></li></ul></body></html>`;
+}
+
+/** llms.txt – mô tả site cho trợ lý AI (công cụ trả lời): làm được gì trên web, gì cần bản máy tính, các trang chính */
+export function llmsTxt() {
+  const L = (lang) => [
+    ...TOOLS.map((x) => `- [${x[lang].name}](${SITE}${pathOf(lang, x.slug)}): ${x[lang].desc}`),
+    ...PAGES.map((x) => `- [${x[lang].name}](${SITE}${pathOf(lang, x.slug)}): ${x[lang].desc}`),
+    `- [Blog](${SITE}${artPath(lang)}): ${ARTICLES.length} ${lang === 'en' ? 'guides' : 'bài hướng dẫn'}`,
+  ].join('\n');
+  return `# tCamKit
+
+> tCamKit is a free desktop app (Windows, Linux; Raspberry Pi command line) to view every IP camera / NVR brand on one screen via the open standards RTSP and ONVIF: live grid, find cameras on the LAN, record on the PC, timeline playback, health checks. Browsers cannot open RTSP, so this website offers preparation tools and guides; live viewing needs the desktop app (${INTRO_URL_EN}). Camera passwords are encrypted on the user's PC and never sent anywhere.
+
+## Tools & pages (English)
+${L('en')}
+
+## Công cụ & trang (Tiếng Việt)
+${L('vi')}
+`;
+}
+
+/** tiêu đề ≤ 70 ký tự: nguyên văn nếu vừa, không thì bản ngắn (tên + thương hiệu), không thì cắt ở dấu ngăn / chữ */
+export function fitTitle(s, alt = '') {
+  if (s.length <= 70) return s;
+  // cắt tiêu đề gốc ở dấu ngăn (giữ từ khoá đầu, thêm thương hiệu nếu còn chỗ), rồi tới tên ngắn, cuối cùng cắt ở chữ
+  for (const sep of [' | ', ' – ', ': ']) {
+    const k = s.lastIndexOf(sep, 68);
+    if (k >= 30) return k + 10 <= 70 ? s.slice(0, k) + ' | tCamKit' : s.slice(0, k);
+  }
+  if (alt && alt.length <= 70) return alt;
+  const k = s.lastIndexOf(' ', 67);
+  return s.slice(0, k > 30 ? k : 67) + '…';
+}
+
+/** mô tả ≤ 160 ký tự: cắt ở cuối câu nếu đủ dài, không thì ở dấu phẩy / chữ + "…" */
+export function fitDesc(s) {
+  if (s.length <= 160) return s;
+  const cut = s.slice(0, 158);
+  const end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('? '), cut.lastIndexOf('! '));
+  if (end >= 90) return cut.slice(0, end + 1);
+  const k = Math.max(cut.lastIndexOf(', '), cut.lastIndexOf(' – '));
+  if (k >= 110) return cut.slice(0, k) + '…';
+  return cut.slice(0, cut.lastIndexOf(' ')) + '…';
 }
 
 /** lang: vi | en · slug: '' (trang chủ) hoặc một TOOLS[].slug */
@@ -375,7 +432,7 @@ export function renderPage(lang, slug = '', basic = {}, opt = {}) {
   const topic = opt.topic || null;
   const hx = ARTICLE_HUB[t.lang === 'en' ? 'en' : 'vi'];
   const tpx = topic ? { name: topic[t.lang][0], h1: topic[t.lang][0], lead: topic[t.lang][1], title: hx.topicTitle.replace('{t}', topic[t.lang][0]),
-    desc: `${topic[t.lang][1]} ${ARTICLES.filter((a) => a.topic === topic.id).map((a) => a[t.lang].name).join(' · ')}`.slice(0, 230) } : null;
+    desc: topic[t.lang][1] } : null;   // mô tả riêng của chuyên mục (trước: nối tên bài rồi cắt 230 ký tự – đứt giữa chữ)
   const tt = tool ? tool[t.lang] : pg ? pg[t.lang] : art ? art[t.lang] : hub ? hx : topic ? tpx : null;
   const intro = t.lang === 'en' ? INTRO_URL_EN : INTRO_URL;
   // bài viết: đường dẫn riêng từng ngôn ngữ (giống tFolderAudit) – /bai-viet/<slug vi> · /en/guides/<slug en>
@@ -385,15 +442,24 @@ export function renderPage(lang, slug = '', basic = {}, opt = {}) {
   const other = href(t.lang === 'en' ? 'vi' : 'en');
   const title = tt ? tt.title : t.title;
   const desc = tt ? tt.desc : t.desc;
+  // <title> / meta description / og: vừa khung kết quả tìm kiếm (≈ 65 / 155 ký tự) – tiêu đề dài thì dùng tên ngắn + thương hiệu, mô tả cắt ở
+  // ranh giới câu / chữ. JSON-LD giữ bản đầy đủ.
+  const metaTitle = fitTitle(title, tt && tt.name ? `${tt.name} | tCamKit` : '');
+  const metaDesc = fitDesc(desc);
+  // FAQPage chỉ ở trang có hỏi đáp riêng (trang chủ, công cụ, bài viết, trang Mẹo & hỏi đáp) – trước: cùng một khối lặp ở 7 trang mỗi ngôn ngữ
   const faq = art ? art[t.lang].faq : hub || topic ? t.faq : pg ? (pg.kind === 'faq' ? CAM_FAQ[t.lang] : t.faq) : tt ? [...tt.faq, ...t.faq.slice(1)] : t.faq;
-  const ld = [
+  const faqLd = hub || topic || (pg && pg.kind !== 'faq') ? null : faq;   // khung hỏi đáp chung vẫn hiện, nhưng không khai lại FAQPage
+  // WebApplication chỉ cho trang chủ và 4 công cụ – bài viết / chuyên mục là nội dung, không phải ứng dụng
+  const isApp = !art && !hub && !topic && !pg;
+  const ld = [];
+  if (isApp) ld.push(
     {
       '@context': 'https://schema.org', '@type': 'WebApplication', name: tt ? `tCamKit – ${tt.name}` : 'tCamKit Web', url: canon, description: desc,
       applicationCategory: 'UtilitiesApplication', operatingSystem: 'Any', inLanguage: t.lang, isAccessibleForFree: true,
       offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' }, publisher: { '@type': 'Organization', name: 'tinsoftware', url: 'https://tinsoftware.net' },
     },
-    { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) },
-  ];
+  );
+  if (faqLd && faqLd.length) ld.push({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faqLd.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) });
   if (tool) {
     ld.push({ '@context': 'https://schema.org', '@type': 'HowTo', name: tt.h1, step: tt.steps.map((s, i) => ({ '@type': 'HowToStep', position: i + 1, text: s })) });
     ld.push({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
@@ -407,6 +473,10 @@ export function renderPage(lang, slug = '', basic = {}, opt = {}) {
       { '@type': 'ListItem', position: 1, name: 'tCamKit', item: abs(t.lang, '') }, { '@type': 'ListItem', position: 2, name: hx.name, item: SITE + artPath(t.lang) },
       { '@type': 'ListItem', position: 3, name: topicById(art.topic)[t.lang][0], item: SITE + topicPath(t.lang, topicById(art.topic)) },
       { '@type': 'ListItem', position: 4, name: tt.name, item: canon }] });
+    // mục có các bước đánh số đầu tiên → HowTo (trợ lý AI / kết quả tìm kiếm trích được từng bước)
+    const how = (tt.secs || []).find((x) => x.ol && x.ol.length >= 3);
+    if (how) ld.push({ '@context': 'https://schema.org', '@type': 'HowTo', name: how.h, inLanguage: t.lang,
+      step: how.ol.map((x, i) => ({ '@type': 'HowToStep', position: i + 1, text: x })) });
   } else if (topic) {
     const list = ARTICLES.filter((a) => a.topic === topic.id);
     ld.push({ '@context': 'https://schema.org', '@type': 'CollectionPage', name: tpx.h1, url: canon, inLanguage: t.lang,
@@ -454,10 +524,10 @@ ${artBox(hx.name, ARTICLES)}`;
   const cta = tool ? tt.cta : '';
   return `<!doctype html>
 <html lang="${t.lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(title)}</title><meta name="description" content="${esc(desc)}"><meta name="robots" content="index,follow,max-image-preview:large">
+<title>${esc(metaTitle)}</title><meta name="description" content="${esc(metaDesc)}"><meta name="robots" content="index,follow,max-image-preview:large">
 <link rel="canonical" href="${canon}"><link rel="alternate" hreflang="vi" href="${SITE + href('vi')}"><link rel="alternate" hreflang="en" href="${SITE + href('en')}"><link rel="alternate" hreflang="x-default" href="${SITE + href('vi')}">
 <meta property="og:type" content="${art ? 'article' : 'website'}"><meta property="og:site_name" content="tCamKit"><meta property="og:locale" content="${t.lang === 'en' ? 'en_US' : 'vi_VN'}">
-<meta property="og:title" content="${esc(title)}"><meta property="og:description" content="${esc(desc)}"><meta property="og:url" content="${canon}"><meta property="og:image" content="${SITE}/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:title" content="${esc(metaTitle)}"><meta property="og:description" content="${esc(metaDesc)}"><meta property="og:url" content="${canon}"><meta property="og:image" content="${SITE}/og.png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image"><meta name="theme-color" content="#2563eb">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/icon-192.png" sizes="192x192" type="image/png"><link rel="preload" href="/fonts/exo2-lat.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/fonts/exo2-vi.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/fonts/eco.css">
 <script type="application/ld+json">${ldj(ld)}</script>
@@ -470,7 +540,7 @@ ${tt ? `<section class="box"><h2>${ic('layout-grid')}${esc(t.toolsH)}</h2><div c
 <section class="box faq" id="faq"><h2>${ic('circle-help')}${esc(t.faqH)}</h2>${faq.map(([q, a], i) => `<details${(i === 0 && tt) || pg?.kind === 'faq' ? ' open' : ''}><summary><span>${esc(q)}</span>${ic('chevron-down')}</summary><p>${esc(a)}</p></details>`).join('')}</section>
 <section class="box desk"><h2>${ic('laptop')}${esc(t.deskH)}</h2>${cta ? `<p>${esc(cta)}</p>` : ''}<ul>${t.desk.map((x) => '<li>' + esc(x) + '</li>').join('')}</ul>
 <div class="row"><a class="btn pri" href="${DOWNLOAD_URL}" rel="noopener">${ic('download')}<span>${esc(t.deskBtn)}</span></a><a class="btn" href="${intro}">${ic('info')}<span>${esc(t.about)}</span></a><span class="note">${esc(t.deskNote)}</span></div></section><!--z:foot--></main>
-<footer><a href="https://tinsoftware.net">tinsoftware</a> · <a href="${home}">${esc(t.home)}</a> · <a href="${artPath(t.lang)}">${esc(hx.name)}</a> · <a href="/privacy">${esc(t.privacy)}</a> · <a href="/terms">${esc(t.terms)}</a></footer>
+<footer><a href="https://tinsoftware.net">tinsoftware</a> · <a href="${home}">${esc(t.home)}</a> · <a href="${artPath(t.lang)}">${esc(hx.name)}</a> · <a href="${t.lang === 'en' ? '/en/privacy' : '/privacy'}">${esc(t.privacy)}</a> · <a href="${t.lang === 'en' ? '/en/terms' : '/terms'}">${esc(t.terms)}</a></footer>
 <script>(()=>{const th=document.getElementById('th'),S=${JSON.stringify(ic('sun'))},M=${JSON.stringify(ic('moon'))},set=()=>{th.innerHTML=document.documentElement.dataset.theme==='dark'?M:S};set();th.onclick=()=>{const d=document.documentElement,n=d.dataset.theme==='dark'?'light':'dark';d.dataset.theme=n;try{localStorage.setItem('tcc-theme',n)}catch(e){}set()}})()</script>
 ${tool ? `<script type="application/json" id="tcc-ui">${ldj(u)}</script><script type="module" src="/js/${tool.js}.js"></script>` : ''}
 </body></html>`;

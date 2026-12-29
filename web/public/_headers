@@ -1,0 +1,8 @@
+# tệp tĩnh (Cloudflare Workers Assets): phông và JS có tên cố định – lưu đệm 1 ngày, chấp nhận dùng bản cũ khi đang tải lại
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
+/js/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/*
+  X-Content-Type-Options: nosniff
+  Strict-Transport-Security: max-age=31536000; includeSubDomains

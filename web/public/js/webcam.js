@@ -6,7 +6,9 @@ const v = $('wv');
 async function list() {
   try {
     const devs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput');
-    $('wd').innerHTML = devs.map((d, i) => `<option value="${d.deviceId}">${d.label || 'Camera ' + (i + 1)}</option>`).join('');
+    const keep = $('wd').value;   // dựng lại danh sách (sau khi cho phép mới có tên) – giữ thiết bị đang chọn
+    $('wd').replaceChildren(...devs.map((d, i) => new Option(d.label || 'Camera ' + (i + 1), d.deviceId)));   // tên thiết bị: chữ, không HTML
+    if (keep && devs.some((d) => d.deviceId === keep)) $('wd').value = keep;
   } catch { /* trình duyệt cũ */ }
 }
 function count() {
@@ -41,6 +43,8 @@ async function start() {
   }
 }
 function stop() {
+  // huỷ vòng đếm khung hình cũ – không thì bấm Bắt đầu lại chạy hai vòng, FPS hiện gấp đôi
+  if (raf) { if (v.cancelVideoFrameCallback) v.cancelVideoFrameCallback(raf); cancelAnimationFrame(raf); raf = 0; }
   if (stream) stream.getTracks().forEach((t) => t.stop());
   stream = null;
   v.srcObject = null;

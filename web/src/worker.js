@@ -4,7 +4,7 @@
 //  - Quản trị từ tVietCalendar › Quản trị › tCamKit › Thiết lập (basic.js): SEO trang chủ, robots, sitemap, ads.txt, mã chèn, khu vực chèn.
 //  - /privacy, /terms → trang chính sách của tCamKit trên tinsoftware.net.
 //  - Không nhận file của người dùng, không lưu gì.
-import { renderPage, renderArticle, renderHub, renderTopic, sitemap, SLUGS, SITE, INTRO_URL } from './page.js';
+import { renderPage, renderArticle, renderHub, renderTopic, sitemap, SLUGS, SITE, INTRO_URL, INTRO_URL_EN, renderNotFound, llmsTxt } from './page.js';
 import { articleBySlug, artPath, topicBySlug, topicPath, LEGACY_ROOT } from './articles.js';
 import { getBasic, getZones, zonesWith, cspWith, htmlWith, robotsTxt, sitemapWith } from './basic.js';
 
@@ -12,7 +12,10 @@ export const VERSION = '0.1.0';
 
 const CSP = "default-src 'self'; img-src 'self' data: blob: https:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; " +
   "script-src 'self' 'unsafe-inline'; connect-src 'self'; worker-src 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
-const SEC = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'Permissions-Policy': 'camera=(self), geolocation=(), microphone=()' };
+const SEC = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'strict-origin-when-cross-origin', 'Permissions-Policy': 'camera=(self), geolocation=(), microphone=()',
+  'Strict-Transport-Security': 'max-age=31536000; includeSubDomains' };
+// 404 dạng trang HTML (có lối về công cụ / blog) thay vì chữ trần
+const notFound = (lang) => new Response(renderNotFound(lang), { status: 404, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300', 'Content-Security-Policy': CSP, ...SEC } });
 
 const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
 
@@ -20,9 +23,14 @@ export default {
   async fetch(req, env = {}) {
     const url = new URL(req.url);
     const p = url.pathname.replace(/\/+$/, '') || '/';
+    // một địa chỉ cho một trang: /blog/ → /blog (canonical không có dấu / cuối)
+    if (url.pathname !== '/' && url.pathname.endsWith('/') && (req.method === 'GET' || req.method === 'HEAD')) return Response.redirect(url.origin + p + url.search, 301);
     if (p === '/api/v1/status') return json({ ok: true, app: 'tCamKit', version: VERSION, tools: SLUGS });
     if (p.startsWith('/api/')) return json({ ok: false, code: 'notfound' }, 404);
     if (p === '/privacy' || p === '/terms') return Response.redirect(INTRO_URL + p, 302);
+    if (p === '/en/privacy' || p === '/en/terms') return Response.redirect(INTRO_URL_EN + p.slice(3), 302);
+    // tóm tắt cho trợ lý AI / công cụ trả lời (llms.txt): web = công cụ chuẩn bị + blog, xem camera thật cần bản máy tính
+    if (p === '/llms.txt') return new Response(llmsTxt(), { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } });
     if (p === '/sitemap.xml') return new Response(sitemapWith(sitemap(), await getBasic(env), SITE), { headers: { 'Content-Type': 'application/xml; charset=utf-8', 'Cache-Control': 'public, max-age=3600' } });
     if (p === '/robots.txt') return new Response(robotsTxt(await getBasic(env), SITE), { headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'public, max-age=300' } });
     if (p === '/ads.txt') {
@@ -38,7 +46,7 @@ export default {
     if (bm) {
       if (req.method !== 'GET' && req.method !== 'HEAD') return new Response('Method not allowed', { status: 405 });
       const lang = bm[1] ? 'en' : 'vi', oth = lang === 'en' ? 'vi' : 'en';
-      const nf = () => new Response('Not found', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8', ...SEC } });
+      const nf = () => notFound(lang);
       let art = null, tp = null;
       if (bm[2]) {
         if (!bm[3]) return Response.redirect(url.origin + artPath(lang), 301);
@@ -67,8 +75,12 @@ export default {
       });
     }
     // đường dẫn lạ dưới /en → 404 thật (301 về trang chủ là "soft 404" – công cụ tìm kiếm coi là lỗi); còn lại: file tĩnh hoặc 404
-    if (p.startsWith('/en/') && !p.startsWith('/en/fonts')) return new Response('Not found', { status: 404, headers: { 'Content-Type': 'text/plain; charset=utf-8', ...SEC } });
-    if (env.ASSETS) return env.ASSETS.fetch(req);
-    return new Response('Not found', { status: 404 });
+    if (p.startsWith('/en/') && !p.startsWith('/en/fonts')) return notFound('en');
+    if (env.ASSETS) {
+      const r = await env.ASSETS.fetch(req);
+      if (r.status === 404 && !/\.[a-z0-9]{2,5}$/i.test(p)) return notFound('vi');   // trang lạ (không phải tệp tĩnh) → 404 HTML
+      return r;
+    }
+    return notFound('vi');
   },
 };

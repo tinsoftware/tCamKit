@@ -21,6 +21,11 @@ export const BRANDS = [
 ];
 
 /** giống UrlEncodePart: giữ A-Z a-z 0-9 - _ . ~, còn lại %XX theo từng byte UTF-8 */
+/** %xx hỏng (VD "ad%zz") không làm hỏng cả lần dán / tệp */
+function safeDecode(x) {
+  try { return decodeURIComponent(x); } catch { return x; }
+}
+
 export function enc(s) {
   return Array.from(new TextEncoder().encode(String(s))).map((b) => {
     const c = String.fromCharCode(b);
@@ -122,7 +127,9 @@ export function parseCamList(text, fileName = '') {
     const url = parts.find((x) => x.includes('://'));
     if (!url) continue;
     const m = /^([a-z]+):\/\/(?:([^:@/]*)(?::([^@/]*))?@)?([^/:]+)/i.exec(url);
-    out.push({ name: name || (parts.length > 1 ? parts[0] : '') || (m ? m[4] : url), url: url.replace(/^([a-z]+:\/\/)[^@/]*@/i, '$1'), host: m ? m[4] : '', user: m && m[2] ? decodeURIComponent(m[2]) : '', brand: 'custom', p2p: false });
+    // bỏ tài khoản trong đường dẫn và mật khẩu ở tham số (?user=…&password=… kiểu XMeye / Foscam) – tệp xuất không kèm mật khẩu
+    const clean = url.replace(/^([a-z]+:\/\/)[^@/]*@/i, '$1').replace(/([?&;](?:password|passwd|pass|pwd|loginpas|token)=)[^&;\s]*/gi, '$1');
+    out.push({ name: name || (parts.length > 1 ? parts[0] : '') || (m ? m[4] : url), url: clean, host: m ? m[4] : '', user: m && m[2] ? safeDecode(m[2]) : '', brand: 'custom', p2p: false });
     name = '';
   }
   return out;
