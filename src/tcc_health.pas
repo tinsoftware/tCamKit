@@ -446,7 +446,7 @@ begin
   o.Add('hdds', a);
   f := TJSONArray.Create;
   for i := 0 to High(H.Findings) do
-    f.Add(H.Findings[i]);
+    f.Add(ScrubSecrets(H.Findings[i]));   // báo cáo đưa cho khách – che mọi tài khoản lọt vào chữ lỗi
   o.Add('findings', f);
   if H.Err <> '' then
     o.Add('error', H.Err);

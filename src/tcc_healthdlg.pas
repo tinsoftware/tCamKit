@@ -137,7 +137,7 @@ begin
           Exit;
         Inc(Progress);
         ch := ChanNo(cams[i], k);
-        if (FFmpegExe = '') or ChanHidden(cams[i], ch) or ((cams[i].User <> '') and (cams[i].Pass = '')) then
+        if (FFmpegExe = '') or ChanHidden(cams[i], ch) or ChanPrivate(cams[i], ch) or ((cams[i].User <> '') and (cams[i].Pass = '')) then
           Continue;
         f := tmp + Format('%d_%d.jpg', [i, ch]);   {noi18n}
         if Snapshot(StreamUrlCh(cams[i], ch, False), f, serr) then

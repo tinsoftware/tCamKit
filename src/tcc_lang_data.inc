@@ -3,7 +3,7 @@
 const
   EMB_LANGS = 'en';
 
-  EMB_EN: array[0..2175] of string = (
+  EMB_EN: array[0..2177] of string = (
     '      kết nối extension trình duyệt tKit tinsoftware (chuột phải IP camera › Mở camera trong tCamKit)',
     '      connect the tKit tinsoftware browser extension (right-click a camera IP › Open camera in tCamKit)',
     '      máy chủ MCP chỉ đọc cho trợ lý AI (Claude, Cursor, VS Code…) – không bao giờ trả mật khẩu camera',
@@ -516,6 +516,8 @@ const
     'Pro trial: %d days left',
     'Dải mạng (3 số đầu của địa chỉ IP):',
     'Network range (first 3 numbers of the IP):',
+    'Dải mạng không hợp lệ – nhập dạng 192.168.1 (hoặc 192.168.1.0/24).',
+    'Invalid subnet – enter it like 192.168.1 (or 192.168.1.0/24).',
     'Dọn dẹp bản cũ',
     'Clean up old versions',
     'Dọn file tạm',

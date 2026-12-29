@@ -304,7 +304,7 @@ begin
   for i := 0 to High(FBmps) do
     FBmps[i].Free;
   FBmps := nil;
-  FCams := LoadCams;
+  FCams := LoadCamsPeek;   // chỉ hiển thị – không đổi dấu tệp mà tLive dùng để gộp khi lưu
   all := LoadPins;
   FPins := nil;
   for i := 0 to High(all) do

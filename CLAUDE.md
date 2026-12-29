@@ -147,8 +147,17 @@ Kế hoạch và lộ trình: `docs/prd.md`.
   nhận giờ đầu đoạn chọn. PTZ: gửi lại `ContinuousMove` mỗi 3 giây khi giữ cần / nút / phím (Timeout PT5S). ONVIF lệch giờ: thêm FailedAuthentication /
   MessageExpired / InvalidSecurity. tRec: danh sách chỉ ngày đang chọn (≤ 3000 dòng – 46 000 dòng làm GTK đơ 4,5 giây), thanh thời gian ≤ 45 % vùng làm việc.
   Xem nhanh / hộp Thêm camera không chờ luồng (FGrave / FreeOnTerminate). Hộp Sự kiện: 7 / 30 ngày nạp lại ≤ 15 giây / lần, giữ dòng chọn theo sự kiện.
-  CLI: `TCC_CAM_PASS`, gõ mật khẩu không hiện chữ. **Chưa làm:** giao diện giữ danh sách camera / cấu hình khoá trong bộ nhớ – `--add` / `--lock set` từ dòng
-  lệnh lúc app đang mở bị lần lưu sau của app ghi đè; chữ ký Ed25519 cho tệp cập nhật.
+  CLI: `TCC_CAM_PASS`, gõ mật khẩu không hiện chữ. **Chưa làm:** chữ ký Ed25519 cho tệp cập nhật.
+- **Rà soát lần 4:** nhiều tiến trình cùng ghi `cameras.json` – `CamsFileStamp` (SHA-256 nội dung) + `GKnownIds` lúc nạp / lưu; `SaveCams` thấy tệp
+  đã bị tiến trình khác đổi → nạp lại và **gộp theo mã** (camera nó thêm giữ, camera nó xoá không ghi lại; khoá app theo tệp trừ khi `SetCamsLockJson`
+  trong tiến trình này – `GLockLocal`), `CamsMergedTake` → tLive `LoadList`; tLive `Tick` nạp lại khi `CamsDiskChanged` (không hộp thoại). Chỉ hiển thị thì
+  dùng `LoadCamsPeek` (không đổi dấu – Xem nhanh). `MoveUrlAuth` bỏ tài khoản cả ở `Onvif` / `Alt` (CLI `--add` cũng gọi); lỗi `SoapOnce` qua `MaskUrl`; xuất
+  .tcc che `onvif`; biên bản bàn giao `ScrubSecrets` từng kết luận, bỏ ảnh kênh riêng tư / ẩn. Nhập: XML có `<!DOCTYPE` / `<!ENTITY` hoặc > 8 MB bị bỏ (bom
+  entity), tên / tài khoản ≤ 128; `.tcc` mục sai kiểu bỏ qua mục đó; CSV chọn dấu ngăn theo phần trước `://`. Dò mạng: `NormalizePrefix` (192.168.1 /
+  .0 / /24), MCP `find_cameras` chỉ dải riêng; SADP / DHIP lấy địa chỉ **nguồn** gói trả lời, WS-Discovery chỉ nhận XAddr trùng máy trả lời
+  (`tests/discovery_fake.py` trả lời từ 127.0.0.2 / .3). Thư mục dữ liệu quyền 700 (Unix); tải app tKit `--proto =https`; Exec autostart Linux thoát ký tự.
+  Web: `fitTitle` / `fitDesc` (<title> ≤ 70, mô tả ≤ 160 – JSON-LD giữ bản đủ), WebApplication chỉ trang chủ + công cụ, FAQPage chỉ trang có hỏi đáp riêng,
+  bài có `ol` ≥ 3 bước → HowTo; `llms.txt`, 404 HTML (`renderNotFound`), `/x/` → 301, HSTS, `/en/privacy|terms`, `public/_headers`.
 - **Tệp tạm trong luồng nền dùng `UniqueTempFile`** (tcc_sys – mã tiến trình + luồng + bộ đếm). `GetTempFileName` của FPC chỉ trả tên chưa có, hai luồng nhận cùng tên rồi xoá tệp cấu hình curl của nhau (đã gặp ở kiểm tra sức khoẻ song song).
 - Luồng nền (`TCamStream`, quét, kiểm tra luồng) **không gọi ngược** vào giao diện: giao diện hỏi trạng thái theo bộ đếm giờ (120 – 300 ms).
 - Không giữ khóa trong lúc chờ mạng / tiến trình con. Lõi không phụ thuộc LCL để `tCamKit-cli` build bằng `fpc` thường.

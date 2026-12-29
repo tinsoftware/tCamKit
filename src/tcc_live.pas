@@ -1271,6 +1271,9 @@ end;
 procedure TLiveView.SaveList;
 begin
   SaveCams(FCams);
+  // lần lưu vừa gộp thay đổi từ dòng lệnh / MCP (camera thêm / xoá, khoá app) → danh sách trong bộ nhớ đã cũ
+  if CamsMergedTake then
+    LoadList;
 end;
 
 procedure TLiveView.LoadList;
@@ -2332,6 +2335,13 @@ begin
   if GetTickCount64 >= FEvCheckAt then
   begin
     FEvCheckAt := GetTickCount64 + 3000;
+    // cameras.json bị tiến trình khác đổi (tCamKit-cli --add / --remove / --import / --lock…): nạp lại – không thì lần lưu sau của app
+    // phải gộp, và lưới / cây đang hiện danh sách cũ. Chờ khi không có hộp thoại (đang sửa camera)
+    if CamsDiskChanged and (Application.ModalLevel = 0) and not Busy then
+    begin
+      LoadList;
+      LockChanged;
+    end;
     ReapListeners;
     SyncListeners;
   end;

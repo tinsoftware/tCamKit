@@ -48,9 +48,9 @@ var
 begin
   Result := False;
   Err := '';
-  tmp := GetTempFileName('', 'tkit');
+  tmp := UniqueTempFile('tkit', '.zip');
   try
-    if RunCapture(CurlExe, ['-sS', '-fL', '-m', '900', '-A', AppName + '/' + AppVersion, '-o', tmp, Url], o, 960000) <> 0 then
+    if RunCapture(CurlExe, ['-sS', '-fL', '--proto', '=https', '--proto-redir', '=https', '-m', '900', '-A', AppName + '/' + AppVersion, '-o', tmp, Url], o, 960000) <> 0 then
     begin
       Err := Trim(RightStr(o, 200));
       if Err = '' then

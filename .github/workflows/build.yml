@@ -569,6 +569,24 @@ jobs:
           ffmpeg -hide_banner -loglevel error -f lavfi -i testsrc2=s=640x360:r=10 -t 20 -c:v mjpeg -f avi out/m.avi
           ./bin/tCamKit-cli --add M --url "file:$PWD/out/m.avi" >/dev/null
           ./bin/tCamKit-cli --quality M --seconds 5 --json | python3 -c "import json,sys; d=json.load(sys.stdin); assert d['ok'] and d['measuredFps'] > 5, d"
+          # rà soát lần 4: tài khoản trong địa chỉ ONVIF không lộ (sức khoẻ / biên bản / tệp xuất) · XML có DTD (bom entity) bị bỏ ngay ·
+          # .tcc sai kiểu không làm chết · CSV có ';' trong đường dẫn không mất dòng · dải quét sai dạng báo lỗi
+          export TCC_DATA=$PWD/out/r4
+          ./bin/tCamKit-cli --add OV --brand hikvision --host 127.0.0.1 --port 8999 --onvif-url 'http://admin:bimat-ov@127.0.0.1:8999/onvif/device_service' >/dev/null
+          ./bin/tCamKit-cli --health OV > out/r4h.txt 2>&1 || true
+          ./bin/tCamKit-cli --handover out/r4.html --no-snapshots >/dev/null 2>&1 || true
+          (cd out && ../bin/tCamKit-cli --export r4.tcc)
+          if grep -q 'bimat-ov' out/r4h.txt out/r4.html out/r4.tcc; then exit 1; fi
+          printf '<?xml version="1.0"?><!DOCTYPE d [<!ENTITY a "aaaaaaaaaa"><!ENTITY b "&a;&a;&a;&a;&a;&a;&a;&a;&a;&a;"><!ENTITY c "&b;&b;&b;&b;&b;&b;&b;&b;&b;&b;">]><DeviceManager><Device name="&c;&c;&c;" domain="192.168.1.90" port="37777" username="admin" connect="0"/></DeviceManager>' > out/bomb.xml
+          timeout 10 ./bin/tCamKit-cli --import out/bomb.xml > /dev/null 2>&1 || true
+          if ./bin/tCamKit-cli --list | grep -q '192.168.1.90'; then exit 1; fi
+          echo '{"cameras":[{"name":"Hong","alt":[null]},{"name":"Tot","brand":"hikvision","host":"192.168.1.91"}]}' > out/bad.tcc
+          ./bin/tCamKit-cli --import out/bad.tcc
+          ./bin/tCamKit-cli --list | grep -q 'Tot'
+          printf 'Kho,rtsp://192.168.1.92/cam;realmonitor\nCua,rtsp://192.168.1.93/live\n' > out/semi.csv
+          ./bin/tCamKit-cli --import out/semi.csv
+          ./bin/tCamKit-cli --list | grep -q 'Kho' && ./bin/tCamKit-cli --list | grep -q 'Cua'
+          if ./bin/tCamKit-cli --scan --prefix abc; then exit 1; fi
           unset TCC_DATA
       - name: Bản dịch
         run: python3 scripts/i18n.py --check

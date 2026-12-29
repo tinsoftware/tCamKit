@@ -320,6 +320,11 @@ begin
     if not ShowFwHint(GetParentForm(Self), False) then
       Exit;
   FPrefix := Trim(EPrefix.Text);
+  if (FPrefix <> '') and (NormalizePrefix(FPrefix) = '') then
+  begin
+    Info(_('Dải mạng không hợp lệ – nhập dạng 192.168.1 (hoặc 192.168.1.0/24).'));
+    Exit;
+  end;
   FList.Items.Clear;
   RunWork(@WorkScan, _('Đang dò camera'), @ScanDone);
   FTimer.Enabled := True;

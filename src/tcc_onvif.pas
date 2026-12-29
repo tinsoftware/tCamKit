@@ -49,6 +49,9 @@ function WsDiscover(TimeoutMs: Integer): TFoundDevices;
 function PortScan(const Prefix: string; TimeoutMs: Integer; var Cancel: Boolean; var Progress: Integer): TFoundDevices;
 { gộp: WS-Discovery + quét cổng dải của máy này (Prefix '' = tự lấy) }
 function DiscoverAll(const Prefix: string; var Cancel: Boolean; var Progress: Integer): TFoundDevices;
+{ dải /24 người dùng gõ ("192.168.1", "192.168.1.0", "192.168.1.0/24", "192.168.1.x") → "192.168.1"; sai dạng → '' }
+function NormalizePrefix(const P: string): string;
+function IsPrivateIPv4(const Ip: string): Boolean;
 { Windows: có card mạng đang được đặt là "Công cộng" (Public) – tường lửa chặn trả lời của camera hơn; nơi khác: False }
 function WinPublicNetwork: Boolean;
 { cổng P có trong danh sách cổng mở không }
@@ -696,14 +699,16 @@ begin
     d := Default(TFoundDevice);
     d.Ip := ip;
     // XAddrs có thể nhiều địa chỉ (IPv4 / IPv6) – lấy cái trùng IP trả lời, không thì cái đầu
-    d.Onvif := Trim(xaddrs);
-    if Pos(' ', d.Onvif) > 0 then
-    begin
-      d.Onvif := Copy(d.Onvif, 1, Pos(' ', d.Onvif) - 1);
-      for i := 0 to WordCount(xaddrs, [' ']) - 1 do
-        if IpOfUrl(ExtractWord(i + 1, xaddrs, [' '])) = ip then
-          d.Onvif := ExtractWord(i + 1, xaddrs, [' ']);
-    end;
+    // chỉ nhận XAddr trỏ đúng máy đã trả lời – máy lạ trong mạng có thể khai địa chỉ khác để hứng tài khoản khi app đăng nhập ONVIF
+    d.Onvif := '';
+    for i := 0 to WordCount(xaddrs, [' ']) - 1 do
+      if IpOfUrl(ExtractWord(i + 1, xaddrs, [' '])) = ip then
+      begin
+        d.Onvif := ExtractWord(i + 1, xaddrs, [' ']);
+        Break;
+      end;
+    if (d.Onvif = '') and (xaddrs <> '') then
+      d.Onvif := 'http://' + ip + '/onvif/device_service';   {noi18n}
     d.Name := ScopeValue(scopes, 'name');
     d.Model := ScopeValue(scopes, 'hardware');
     d.Maker := ScopeValue(scopes, 'mfr');
@@ -738,9 +743,10 @@ begin
     if Pos('<ProbeMatch', x) = 0 then
       Continue;
     d := Default(TFoundDevice);
-    d.Ip := TagValue(x, 'IPv4Address');
+    // địa chỉ nguồn của gói trả lời, không phải địa chỉ thiết bị tự khai (giả mạo được)
+    d.Ip := r[i].From;
     if not IsIPv4(d.Ip) then
-      d.Ip := r[i].From;
+      d.Ip := TagValue(x, 'IPv4Address');
     d.Model := TagValue(x, 'DeviceDescription');
     d.Serial := TagValue(x, 'DeviceSN');
     d.Mac := TagValue(x, 'MAC');
@@ -809,9 +815,9 @@ begin
       Continue;
     js := Copy(r[i].Data, p, MaxInt);
     d := Default(TFoundDevice);
-    d.Ip := JsonStr(Copy(js, Pos('IPv4Address', js), MaxInt), 'IPAddress');
+    d.Ip := r[i].From;   // địa chỉ nguồn thật (xem SADP)
     if not IsIPv4(d.Ip) then
-      d.Ip := r[i].From;
+      d.Ip := JsonStr(Copy(js, Pos('IPv4Address', js), MaxInt), 'IPAddress');
     d.Model := JsonStr(js, 'DeviceType');
     d.Serial := JsonStr(js, 'SerialNo');
     d.Mac := JsonStr(js, 'mac');
@@ -851,6 +857,32 @@ begin
   Result := (a = 10) or ((a = 172) and (b >= 16) and (b <= 31)) or ((a = 192) and (b = 168));
 end;
 
+function NormalizePrefix(const P: string): string;
+var
+  s: string;
+  i, n, v: Integer;
+begin
+  Result := '';
+  s := Trim(P);
+  if Pos('/', s) > 0 then
+    s := Copy(s, 1, Pos('/', s) - 1);
+  if WordCount(s, ['.']) = 4 then
+    s := Copy(s, 1, RPos('.', s) - 1);   // bỏ số cuối (.0 / .x / .1)
+  if WordCount(s, ['.']) <> 3 then
+    Exit;
+  n := 0;
+  for i := 1 to 3 do
+  begin
+    v := StrToIntDef(ExtractWord(i, s, ['.']), -1);
+    if (v < 0) or (v > 255) then
+      Exit;
+    Inc(n);
+  end;
+  if n = 3 then
+    Result := IntToStr(StrToInt(ExtractWord(1, s, ['.']))) + '.' + IntToStr(StrToInt(ExtractWord(2, s, ['.']))) + '.' +
+      IntToStr(StrToInt(ExtractWord(3, s, ['.'])));
+end;
+
 function DiscoverAll(const Prefix: string; var Cancel: Boolean; var Progress: Integer): TFoundDevices;
 var
   ips: TStrArr;
@@ -888,7 +920,11 @@ begin
     pres.Duplicates := dupIgnore;
     pres.Sorted := False;
     if Prefix <> '' then
-      pres.Add(Prefix)
+    begin
+      // chỉ nhận dải dạng số (trước: "127.0.0.0/24" thành tên máy → tra DNS từng địa chỉ, 40 giây rồi 0 thiết bị)
+      if NormalizePrefix(Prefix) <> '' then
+        pres.Add(NormalizePrefix(Prefix));
+    end
     else
     begin
       ips := LocalIPv4List;
@@ -1139,7 +1175,7 @@ begin
   if not PostSoap(Url, SOAP_HEAD + hdr + '<s:Body>' + Body + '</s:Body></s:Envelope>', TimeoutS, o) then
   begin
     Resp := o;
-    Err := _('Không kết nối được dịch vụ ONVIF') + ' (' + Url + ')';
+    Err := _('Không kết nối được dịch vụ ONVIF') + ' (' + MaskUrl(Url) + ')';   // địa chỉ có thể kèm tài khoản
     Exit;
   end;
   Resp := o;

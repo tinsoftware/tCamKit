@@ -270,6 +270,7 @@ begin
   end;
   // không ghi --user: dùng tài khoản mặc định của hãng (như --rtsp-url) – có mật khẩu mà thiếu tài khoản thì đường dẫn mất mật khẩu
   c.User := Opt('--user', BRANDS[BrandIndex(c.Brand)].User);
+  MoveUrlAuth(c);   // --url / --onvif-url / --alt có user:pass@ → sang User / Pass (mật khẩu không nằm trong đường dẫn đã lưu)
   a := LoadCamsCli;
   c.Name := UniqueCamName(a, c.Name, c.Id);
   SetLength(a, Length(a) + 1);
@@ -340,6 +341,11 @@ var
 begin
   cancel := False;
   prog := 0;
+  if (Opt('--prefix', '') <> '') and (NormalizePrefix(Opt('--prefix', '')) = '') then
+  begin
+    WriteLn(StdErr, _('Dải mạng không hợp lệ – nhập dạng 192.168.1 (hoặc 192.168.1.0/24).'));
+    Exit(2);
+  end;
   d := DiscoverAll(Opt('--prefix', ''), cancel, prog);
   if Flag('--json') then
   begin
@@ -1446,6 +1452,8 @@ begin
       for k := 0 to ChanCount(sel[i]) - 1 do
       begin
         ch := ChanNo(sel[i], k);
+        if ChanPrivate(sel[i], ch) or ChanHidden(sel[i], ch) then
+          Continue;   // biên bản đưa cho người khác – không kèm ảnh kênh riêng tư / đã ẩn
         f := tmp + Format('%d_%d.jpg', [i, ch]);   {noi18n}
         if Snapshot(StreamUrlCh(sel[i], ch, False), f, err) then
           snaps[i][k] := f;

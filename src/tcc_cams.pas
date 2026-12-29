@@ -156,6 +156,12 @@ procedure SaveCams(const A: TCameras);
 { True nếu cameras.json có mà không giải mã được (máy khác / mất cam.key) – LoadCams trả danh sách rỗng; lần SaveCams sau
   giữ lại tệp cũ thành cameras.json.locked-<thời gian> (không ghi đè mất dữ liệu) }
 function CamsLocked: Boolean;
+{ cameras.json đã bị tiến trình khác (dòng lệnh / MCP / extension) đổi kể từ lần LoadCams / SaveCams của tiến trình này }
+function CamsDiskChanged: Boolean;
+{ True (một lần) nếu lần SaveCams vừa rồi đã gộp thay đổi từ tiến trình khác – danh sách trong bộ nhớ của người gọi đã cũ, nên LoadCams lại }
+function CamsMergedTake: Boolean;
+{ đọc danh sách để HIỂN THỊ (Xem nhanh…) – không đổi dấu tệp / khoá đã nhớ của tiến trình (không làm SaveCams bỏ qua bước gộp) }
+function LoadCamsPeek: TCameras;
 function CamIndexOf(const A: TCameras; const Id: string): Integer;
 { tên không trùng thiết bị khác (thư mục ghi, nhật ký, tRec dựa theo tên): trùng → "Tên (2)", "Tên (3)"… – SelfId = thiết bị đang sửa }
 function UniqueCamName(const A: TCameras; const Name, SelfId: string): string;
@@ -468,6 +474,7 @@ end;
 procedure MoveUrlAuth(var C: TCamera);
 var
   u, p: string;
+  i: Integer;
 begin
   C.Url := StripUrlAuth(C.Url, u, p);
   if u <> '' then
@@ -484,6 +491,14 @@ begin
     if (p <> '') and (C.Pass = '') then
       C.Pass := p;
   end;
+  // địa chỉ ONVIF và địa chỉ dự phòng cũng không được giữ tài khoản (trước: http://admin:mk@… lộ ra lỗi sức khoẻ, báo cáo bàn giao, tệp xuất)
+  C.Onvif := StripUrlAuth(C.Onvif, u, p);
+  if (u <> '') and (C.User = '') then
+    C.User := u;
+  if (p <> '') and (C.Pass = '') then
+    C.Pass := p;
+  for i := 0 to High(C.Alt) do
+    C.Alt[i] := StripUrlAuth(C.Alt[i], u, p);
 end;
 
 function ScrubSecrets(const S: string): string;
@@ -637,6 +652,11 @@ end;
 
 var
   GLockJson: string = '';
+  GLocked: Boolean = False;     // cameras.json có mà không giải mã được (máy khác / mất cam.key)
+  GLockLocal: Boolean = False;   // SetCamsLockJson gọi trong tiến trình này từ lần nạp / lưu trước – khoá của mình thắng khi gộp
+  GStamp: string = '';           // dấu tệp (giờ sửa + kích thước) lúc nạp / lưu gần nhất
+  GKnownIds: TStringList = nil;  // mã camera có trong tệp lúc đó – phân biệt "mình xoá" với "tiến trình khác thêm"
+  GMerged: Boolean = False;
 
 function CamsLockJson: string;
 begin
@@ -646,6 +666,77 @@ end;
 procedure SetCamsLockJson(const J: string);
 begin
   GLockJson := J;
+  GLockLocal := True;
+end;
+
+{ dấu nội dung (SHA-256) – giờ sửa tệp chỉ chính xác tới giây (hai lần ghi trong một giây, cùng kích thước là lọt); tệp vài KB, băm rất nhanh }
+function CamsFileStamp: string;
+begin
+  Result := '';
+  if FileExists(CamsFile) then
+  try
+    Result := Sha256File(CamsFile);
+  except
+    Result := '?';
+  end;
+end;
+
+procedure RememberDisk(const A: TCameras);
+var
+  i: Integer;
+begin
+  if GKnownIds = nil then
+  begin
+    GKnownIds := TStringList.Create;
+    GKnownIds.Sorted := True;
+    GKnownIds.Duplicates := dupIgnore;
+  end;
+  GKnownIds.Clear;
+  for i := 0 to High(A) do
+    GKnownIds.Add(A[i].Id);
+  GStamp := CamsFileStamp;
+  GLockLocal := False;
+end;
+
+function CamsDiskChanged: Boolean;
+begin
+  Result := (GStamp <> '') and (CamsFileStamp <> GStamp);
+end;
+
+function CamsMergedTake: Boolean;
+begin
+  Result := GMerged;
+  GMerged := False;
+end;
+
+function LoadCamsPeek: TCameras;
+var
+  st, lk: string;
+  loc, lockd: Boolean;
+  ids: TStringList;
+begin
+  st := GStamp;
+  lk := GLockJson;
+  loc := GLockLocal;
+  lockd := GLocked;
+  ids := TStringList.Create;
+  try
+    if GKnownIds <> nil then
+      ids.Assign(GKnownIds);
+    Result := LoadCams;
+    GStamp := st;
+    GLockJson := lk;
+    GLockLocal := loc;
+    GLocked := lockd;
+    if GKnownIds <> nil then
+    begin
+      GKnownIds.Sorted := False;
+      GKnownIds.Assign(ids);
+      GKnownIds.Sorted := True;
+    end;
+  finally
+    ids.Free;
+  end;
 end;
 
 function ChanHidden(const C: TCamera; Ch: Integer): Boolean;
@@ -1091,7 +1182,7 @@ begin
   // tệp xuất (không mật khẩu): che cả mật khẩu nằm trong tham số đường dẫn (?pwd= / password= / token=… – camera kiểu Foscam)
   if C.Url <> '' then Result.Add('url', IfThen(WithPass, C.Url, ScrubSecrets(C.Url)));
   if C.UrlSub <> '' then Result.Add('urlSub', IfThen(WithPass, C.UrlSub, ScrubSecrets(C.UrlSub)));
-  if C.Onvif <> '' then Result.Add('onvif', C.Onvif);
+  if C.Onvif <> '' then Result.Add('onvif', IfThen(WithPass, C.Onvif, ScrubSecrets(C.Onvif)));
   if C.Group <> '' then Result.Add('group', C.Group);
   if C.Serial <> '' then Result.Add('serial', C.Serial);
   if C.Chans > 1 then Result.Add('chans', C.Chans);
@@ -1181,6 +1272,7 @@ var
   d: TJSONData;
   arr: TJSONArray;
   i: Integer;
+  c: TCamera;
 begin
   Result := nil;
   try
@@ -1199,9 +1291,12 @@ begin
       Exit;
     for i := 0 to arr.Count - 1 do
       if arr[i] is TJSONObject then
-      begin
+      try
+        // một mục sai kiểu (VD "alt":[null]) bỏ qua mục đó – không làm hỏng cả lần nhập / mở danh sách
+        c := CamFromJson(TJSONObject(arr[i]));
         SetLength(Result, Length(Result) + 1);
-        Result[High(Result)] := CamFromJson(TJSONObject(arr[i]));
+        Result[High(Result)] := c;
+      except
       end;
   finally
     d.Free;
@@ -1243,8 +1338,6 @@ begin
   {$ENDIF}
 end;
 
-var
-  GLocked: Boolean = False;
 
 function CamsLocked: Boolean;
 begin
@@ -1307,6 +1400,7 @@ begin
     end;
   except
   end;
+  RememberDisk(Result);
 end;
 
 function CamsJson(const A: TCameras; WithPass: Boolean): string;
@@ -1338,7 +1432,56 @@ end;
 procedure SaveCams(const A: TCameras);
 var
   root: TJSONObject;
+  disk, outA: TCameras;
+  known: TStringList;
+  myLock: string;
+  myLocal: Boolean;
+  i: Integer;
 begin
+  outA := A;
+  // tệp đã bị tiến trình khác đổi (VD "tCamKit-cli --add / --remove / --lock set" lúc app đang mở) → đọc lại và gộp theo mã camera,
+  // không ghi đè mất: camera nó thêm được giữ, camera nó xoá không bị ghi lại; khoá app lấy theo tệp trừ khi chính mình vừa đổi khoá
+  if not GLocked and CamsDiskChanged and (GKnownIds <> nil) then
+  begin
+    known := TStringList.Create;
+    try
+      known.Assign(GKnownIds);
+      known.Sorted := True;
+      myLock := GLockJson;
+      myLocal := GLockLocal;
+      disk := LoadCams;   // đặt lại GLockJson theo tệp
+      if not GLocked then
+      begin
+        outA := nil;
+        for i := 0 to High(A) do
+          if (CamIndexOf(disk, A[i].Id) >= 0) or (known.IndexOf(A[i].Id) < 0) then
+          begin
+            SetLength(outA, Length(outA) + 1);
+            outA[High(outA)] := A[i];
+          end
+          else
+            GMerged := True;   // tiến trình khác đã xoá camera này
+        for i := 0 to High(disk) do
+          if (CamIndexOf(A, disk[i].Id) < 0) and (known.IndexOf(disk[i].Id) < 0) then
+          begin
+            SetLength(outA, Length(outA) + 1);
+            outA[High(outA)] := disk[i];
+            GMerged := True;   // tiến trình khác đã thêm
+          end;
+        if myLocal then
+          GLockJson := myLock
+        else if GLockJson <> myLock then
+          GMerged := True;
+      end
+      else
+      begin
+        GLocked := False;   // không giải mã được tệp mới – ghi bản của mình (tệp kia được giữ lại như cũ)
+        outA := A;
+      end;
+    finally
+      known.Free;
+    end;
+  end;
   // không giải mã được tệp cũ → giữ nguyên tệp đó (đổi tên), không ghi đè
   if GLocked and FileExists(CamsFile) then
     SysUtils.RenameFile(CamsFile, CamsFile + '.locked-' + FormatDateTime('yyyymmdd-hhnnss', Now));
@@ -1347,12 +1490,13 @@ begin
   try
     root.Add('app', 'tCamKit');
     root.Add('version', 2);
-    root.Add('enc', Protect(CamsJson(A, True)));
+    root.Add('enc', Protect(CamsJson(outA, True)));
     // ghi .tmp rồi đổi tên đè một bước (trước đây xoá tệp cũ rồi mới đổi tên – mất điện đúng lúc đó là mất cả danh sách)
     SaveTextFileSafe(CamsFile, root.FormatJSON, True);
   finally
     root.Free;
   end;
+  RememberDisk(outA);
 end;
 
 function CamFromUrl(const Name, Url: string): TCamera;
@@ -1395,7 +1539,7 @@ end;
 function ImportCamsEx(const FN: string; var A: TCameras; out NoPass: Integer): Integer;
 var
   sl, parts: TStringList;
-  i: Integer;
+  i, k: Integer;
   ln, nm, ext: string;
   add: TCameras;
 begin
@@ -1437,7 +1581,11 @@ begin
         begin
           // CSV: tên,url  (hoặc chỉ url); bỏ dòng tiêu đề
           parts.StrictDelimiter := True;
-          parts.Delimiter := IfThen(Pos(';', ln) > 0, ';', ',')[1];
+          // dấu ngăn cột: chỉ xét phần trước "://" – đường dẫn RTSP có thể chứa ';' (…/cam;realmonitor) làm mất dòng
+          k := Pos('://', ln);
+          if k = 0 then
+            k := Length(ln) + 1;
+          parts.Delimiter := IfThen(Pos(';', Copy(ln, 1, k - 1)) > 0, ';', ',')[1];
           parts.DelimitedText := ln;
           if parts.Count = 0 then
             Continue;
@@ -1481,6 +1629,21 @@ var
   dom, conn: string;
 begin
   Result := nil;
+  // tệp xuất thật không có DTD: chặn "bom entity" (647 byte lồng 6 tầng → tên camera 30 MB, 9 tầng hết bộ nhớ) và tệp quá lớn
+  if FileSizeOf(FN) > 8 * 1024 * 1024 then
+    Exit;
+  with TStringList.Create do
+  try
+    try
+      LoadFromFile(FN);
+    except
+      Exit;
+    end;
+    if ContainsText(Text, '<!DOCTYPE') or ContainsText(Text, '<!ENTITY') then
+      Exit;
+  finally
+    Free;
+  end;
   try
     ReadXMLFile(doc, FN);
   except
@@ -1496,8 +1659,8 @@ begin
         c.Id := NewCamId;
         c.Brand := 'dahua';
         c.Ch := 1;
-        c.Name := Trim(UTF8Encode(e.GetAttribute('name')));
-        c.User := UTF8Encode(e.GetAttribute('username'));
+        c.Name := Copy(Trim(UTF8Encode(e.GetAttribute('name'))), 1, 128);
+        c.User := Copy(UTF8Encode(e.GetAttribute('username')), 1, 128);
         dom := Trim(UTF8Encode(e.GetAttribute('domain')));
         conn := UTF8Encode(e.GetAttribute('connect'));
         port := StrToIntDef(UTF8Encode(e.GetAttribute('port')), 0);

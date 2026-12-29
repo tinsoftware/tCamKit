@@ -308,7 +308,9 @@ begin
       L.Add('[Desktop Entry]');   {noi18n}
       L.Add('Type=Application');   {noi18n}
       L.Add('Name=tCamKit');   {noi18n}
-      L.Add('Exec="' + exe + '" --minimized');   {noi18n}
+      // Desktop Entry: trong "…" phải thoát \ " ` $ ; % viết %% (đường dẫn cài có ký tự lạ làm hỏng dòng Exec)
+      L.Add('Exec="' + StringReplace(StringReplace(StringReplace(StringReplace(StringReplace(exe, '\', '\\', [rfReplaceAll]),
+        '"', '\"', [rfReplaceAll]), '`', '\`', [rfReplaceAll]), '$', '\$', [rfReplaceAll]), '%', '%%', [rfReplaceAll]) + '" --minimized');   {noi18n}
       L.Add('X-GNOME-Autostart-enabled=true');   {noi18n}
       L.WriteBOM := False;
       L.SaveToFile(AutostartFile);

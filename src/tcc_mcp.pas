@@ -589,6 +589,10 @@ var
 begin
   cancel := False;
   prog := 0;
+  // trợ lý AI (có thể làm theo chữ chèn vào nội dung nó đọc) chỉ được quét dải mạng riêng – không quét cổng dải công cộng từ máy người dùng
+  if (JStr(Args, 'subnet_prefix') <> '') and
+    ((NormalizePrefix(JStr(Args, 'subnet_prefix')) = '') or not IsPrivateIPv4(NormalizePrefix(JStr(Args, 'subnet_prefix')) + '.1')) then
+    raise EMcpError.Create('subnet_prefix must be a private /24 such as 192.168.1 (10.x, 172.16–31.x, 192.168.x)');   {noi18n}
   f := DiscoverAll(JStr(Args, 'subnet_prefix'), cancel, prog);
   arr := TJSONArray.Create;
   for i := 0 to Min(High(f), MAX_ROWS - 1) do

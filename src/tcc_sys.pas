@@ -429,6 +429,9 @@ begin
   {$ENDIF}
 end;
 
+var
+  GDataChmod: Boolean = False;
+
 function DataDir: string;
 var
   env: string;
@@ -456,6 +459,14 @@ begin
     {$ENDIF}
   end;
   ForceDirectories(Result);
+  {$IFDEF UNIX}
+  // thư mục dữ liệu chứa tên camera, nhật ký sự kiện / thao tác, ảnh MCP (dữ liệu cá nhân) – chỉ tài khoản này vào được
+  if not GDataChmod then
+  begin
+    GDataChmod := True;
+    FpChmod(Result, &700);
+  end;
+  {$ENDIF}
 end;
 
 function AppCookiesFile: string;
