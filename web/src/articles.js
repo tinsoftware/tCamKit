@@ -3946,6 +3946,339 @@ export const ARTICLES = [
       ],
     },
   },
+  {
+    id: 'dori', topic: 'xem-camera', icon: 'radar', date: '2026-12-29', tools: [], related: ['lens', 'resolution', 'placement'],
+    vi: {
+      slug: 'dori-khoang-cach-nhan-dien-camera', name: 'DORI là gì? Tính khoảng cách camera phát hiện, nhận biết, nhận dạng người',
+      title: 'DORI là gì? Cách tính khoảng cách camera phát hiện, quan sát, nhận biết, nhận dạng (IEC 62676-4) | tCamKit',
+      desc: 'DORI (IEC 62676-4) quy định mật độ điểm ảnh để phát hiện (25 px/m), quan sát (62,5), nhận biết (125) và nhận dạng người (250 px/m). Công thức, bảng ví dụ 2MP / 4MP với ống kính góc rộng và hẹp.',
+      h1: 'DORI: tính khoảng cách camera nhận diện được người',
+      lead: 'Trả lời ngắn: DORI là bốn mức theo tiêu chuẩn IEC 62676-4 – Phát hiện (Detection) 25 điểm ảnh / mét, Quan sát (Observation) 62,5, Nhận biết (Recognition) 125 và Nhận dạng (Identification) 250 điểm ảnh / mét. Khoảng cách tối đa = số điểm ảnh ngang ÷ (mật độ cần × 2 × tan(góc nhìn ngang ÷ 2)). Ví dụ camera 1920 điểm ảnh ngang, góc nhìn 90° nhận dạng được người trong khoảng 3,8 m.',
+      secs: [
+        { h: 'Bốn mức DORI nghĩa là gì?', ul: [
+          'Phát hiện – 25 px/m: biết có người / xe xuất hiện.',
+          'Quan sát – 62,5 px/m: thấy hành động, trang phục, hướng đi.',
+          'Nhận biết – 125 px/m: nhận ra người quen với độ chắc chắn cao.',
+          'Nhận dạng – 250 px/m: đủ chi tiết để xác định danh tính người lạ (bằng chứng).'] },
+        { h: 'Công thức', ol: [
+          'Bề rộng cảnh ở khoảng cách d (m) = 2 × d × tan(góc nhìn ngang ÷ 2).',
+          'Mật độ điểm ảnh (px/m) = số điểm ảnh ngang ÷ bề rộng cảnh.',
+          'Khoảng cách tối đa cho một mức = số điểm ảnh ngang ÷ (mật độ của mức × 2 × tan(góc ÷ 2)).'] },
+        { h: 'Bảng ví dụ (nhận dạng / nhận biết / quan sát / phát hiện)', ul: [
+          '2MP (1920 px), ống 2,8 mm (≈ 90°): 3,8 m / 7,7 m / 15,4 m / 38 m.',
+          '2MP (1920 px), ống 6 mm (≈ 50°): 8,2 m / 16,5 m / 33 m / 82 m.',
+          '4MP (2560 px), ống 2,8 mm (≈ 90°): 5,1 m / 10,2 m / 20,5 m / 51 m.',
+          '4MP (2560 px), ống 6 mm (≈ 50°): 11 m / 22 m / 44 m / 110 m.'] },
+        { h: 'Áp dụng khi lắp đặt', ul: [
+          'Cửa ra vào, quầy thu ngân cần nhận dạng: đặt camera trong khoảng cách nhận dạng, ngang tầm mặt, không ngược sáng.',
+          'Bãi xe, sân rộng chỉ cần quan sát / phát hiện: ống góc rộng, đặt cao.',
+          'Ban đêm, nén mạnh, ống kính bẩn làm giảm chi tiết – nên để dư 20 – 30 % so với bảng.'] },
+      ],
+      app: 'Trong tCamKit, chuột phải ô camera › Thông tin & chất lượng luồng cho biết độ phân giải và bitrate thật của luồng – dùng số điểm ảnh ngang thật để tính DORI; tLive phóng to số (lăn chuột trên ô) giúp kiểm tra nhanh có nhìn rõ mặt ở cửa ra vào hay không.',
+      faq: [
+        ['Camera 4MP có nhận dạng được người ở 10 m không?', 'Với ống 2,8 mm (≈ 90°) thì không – chỉ khoảng 5 m; cần ống 6 – 8 mm hoặc camera đặt gần hơn.'],
+        ['Mật độ 250 px/m có đủ đọc biển số không?', 'Thường cần khoảng 200 – 300 px/m tuỳ cỡ chữ và góc; camera chuyên đọc biển số còn cần tốc độ màn trập nhanh.'],
+        ['DORI có tính ban đêm không?', 'Tiêu chuẩn tính trong điều kiện tốt; ban đêm hồng ngoại và nhiễu làm giảm chi tiết nên cần dư khoảng cách.'],
+      ],
+    },
+    en: {
+      slug: 'dori-camera-detection-recognition-distance', name: 'What is DORI? Calculate camera detection, recognition and identification distance',
+      title: 'What is DORI? How to calculate camera detection, observation, recognition and identification distance (IEC 62676-4) | tCamKit',
+      desc: 'DORI (IEC 62676-4) defines pixel density for detection (25 px/m), observation (62.5), recognition (125) and identification (250 px/m). Formula and examples for 2MP / 4MP with wide and narrow lenses.',
+      h1: 'DORI: how far can a camera identify a person?',
+      lead: 'Short answer: DORI is four levels from IEC 62676-4 – Detection 25 pixels per metre, Observation 62.5, Recognition 125 and Identification 250 pixels per metre. Maximum distance = horizontal pixels ÷ (required density × 2 × tan(horizontal FOV ÷ 2)). For example a camera with 1920 horizontal pixels and a 90° field of view identifies people up to about 3.8 m.',
+      secs: [
+        { h: 'What the four DORI levels mean', ul: [
+          'Detection – 25 px/m: you can tell a person / vehicle is present.',
+          'Observation – 62.5 px/m: you see actions, clothing, direction.',
+          'Recognition – 125 px/m: you can recognise someone you know with high certainty.',
+          'Identification – 250 px/m: enough detail to establish a stranger’s identity (evidence).'] },
+        { h: 'Formula', ol: [
+          'Scene width at distance d (m) = 2 × d × tan(horizontal FOV ÷ 2).',
+          'Pixel density (px/m) = horizontal pixels ÷ scene width.',
+          'Maximum distance for a level = horizontal pixels ÷ (level density × 2 × tan(FOV ÷ 2)).'] },
+        { h: 'Examples (identify / recognise / observe / detect)', ul: [
+          '2MP (1920 px), 2.8 mm lens (≈ 90°): 3.8 m / 7.7 m / 15.4 m / 38 m.',
+          '2MP (1920 px), 6 mm lens (≈ 50°): 8.2 m / 16.5 m / 33 m / 82 m.',
+          '4MP (2560 px), 2.8 mm lens (≈ 90°): 5.1 m / 10.2 m / 20.5 m / 51 m.',
+          '4MP (2560 px), 6 mm lens (≈ 50°): 11 m / 22 m / 44 m / 110 m.'] },
+        { h: 'Applying it on site', ul: [
+          'Entrances and tills that need identification: mount within identification distance, near face height, not against the light.',
+          'Car parks and yards needing observation / detection: wide lens, mounted high.',
+          'Night, heavy compression and dirty lenses reduce detail – leave a 20–30 % margin.'] },
+      ],
+      app: 'In tCamKit, right-click a camera tile › Stream info & quality shows the real resolution and bitrate – use the real horizontal pixel count for DORI; digital zoom in tLive (scroll on a tile) quickly checks whether faces at the entrance are clear.',
+      faq: [
+        ['Can a 4MP camera identify a person at 10 m?', 'Not with a 2.8 mm (≈ 90°) lens – only about 5 m; use a 6–8 mm lens or mount it closer.'],
+        ['Is 250 px/m enough to read licence plates?', 'Usually about 200–300 px/m depending on character size and angle; dedicated plate cameras also need a fast shutter.'],
+        ['Does DORI account for night time?', 'The standard assumes good conditions; infrared and noise at night reduce detail, so allow extra margin.'],
+      ],
+    },
+  },
+  {
+    id: 'onvif-profiles', topic: 'ket-noi', icon: 'network', date: '2026-12-29', tools: [], related: ['onvif', 'nvr-dvr', 'cam-alerts'],
+    vi: {
+      slug: 'onvif-profile-s-g-t-m-khac-nhau', name: 'ONVIF Profile S, G, T, M khác nhau thế nào? Chọn camera, đầu ghi tương thích',
+      title: 'ONVIF Profile S, G, T, M khác nhau thế nào? Chọn camera, đầu ghi khác hãng tương thích | tCamKit',
+      desc: 'ONVIF Profile S (xem luồng, PTZ), T (H.265, sự kiện, hình ảnh nâng cao), G (ghi và xem lại trên thiết bị), M (dữ liệu phân tích, nhận dạng đối tượng). Profile nào cần cho đầu ghi khác hãng, phần mềm xem, AI.',
+      h1: 'ONVIF Profile S, G, T, M khác nhau thế nào?',
+      lead: 'Trả lời ngắn: "hỗ trợ ONVIF" chưa đủ – phải xem Profile. Profile S: xem luồng, PTZ, âm thanh cơ bản. Profile T: thay thế dần S, thêm H.265, sự kiện chuyển động / che camera, chỉnh hình ảnh. Profile G: ghi và tìm / xem lại bản ghi lưu trên thiết bị. Profile M: dữ liệu phân tích (người, xe, đối tượng). Camera và đầu ghi / phần mềm phải cùng hỗ trợ Profile của tính năng bạn cần.',
+      secs: [
+        { h: 'Các Profile thường gặp', ul: [
+          'Profile S: luồng video (RTSP), PTZ, âm thanh, cấu hình cơ bản – mức tối thiểu để đầu ghi khác hãng xem được camera.',
+          'Profile T: H.264 / H.265, luồng qua HTTPS, sự kiện (chuyển động, che camera), chỉnh hình ảnh (độ sáng, ngày / đêm) – nên chọn cho camera mới.',
+          'Profile G: thiết bị có lưu trữ (thẻ nhớ, ổ cứng) cho phép tìm và phát lại bản ghi qua ONVIF.',
+          'Profile M: siêu dữ liệu và sự kiện phân tích – phân loại người / xe, đếm, dùng cho hệ thống AI.',
+          'Profile A, C, D: kiểm soát ra vào (cửa, thẻ) – không liên quan xem camera.'] },
+        { h: 'Chọn thiết bị theo nhu cầu', ol: [
+          'Chỉ cần xem và ghi trên đầu ghi khác hãng: camera Profile S hoặc T.',
+          'Muốn đầu ghi nhận cảnh báo chuyển động của camera: Profile T (hoặc S có sự kiện).',
+          'Muốn xem lại bản ghi trên thẻ nhớ camera từ phần mềm khác: Profile G.',
+          'Muốn đưa nhận dạng người / xe của camera sang hệ thống khác: Profile M.',
+          'Kiểm tra trên trang conformance của ONVIF theo đúng mã sản phẩm, không chỉ dựa vào tờ rơi.'] },
+        { h: 'Lưu ý thực tế', ul: [
+          'Nhiều hãng phải bật ONVIF và tạo tài khoản ONVIF riêng trong cài đặt mạng.',
+          'Tính năng thông minh độc quyền (vượt hàng rào, đếm người) thường chỉ đầy đủ khi dùng đầu ghi cùng hãng.',
+          'ONVIF dùng giờ trong xác thực – giờ camera lệch nhiều có thể bị từ chối.'] },
+      ],
+      app: 'tCamKit dùng ONVIF chuẩn: lấy đường dẫn luồng (GetStreamUri), dò kênh, điều khiển PTZ và vị trí đặt trước, nhận sự kiện qua PullPoint, đọc thông tin và giờ thiết bị cho kiểm tra sức khoẻ; tự xử lý giờ camera lệch. Thiết bị chưa bật ONVIF vẫn xem được qua RTSP theo mẫu đường dẫn của hãng.',
+      faq: [
+        ['Camera có ONVIF có chắc gắn được đầu ghi khác hãng không?', 'Thường xem được hình (Profile S / T), nhưng sự kiện thông minh và xem lại có thể thiếu – kiểm tra Profile và thử trước.'],
+        ['Profile S có bị bỏ không?', 'Profile T được xem là bản kế tiếp; nhiều thiết bị mới hỗ trợ cả hai. Chọn T cho thiết bị mới.'],
+        ['RTSP và ONVIF khác gì?', 'RTSP là giao thức truyền luồng; ONVIF là bộ chuẩn để tìm, cấu hình, lấy đường dẫn RTSP, PTZ, sự kiện.'],
+      ],
+    },
+    en: {
+      slug: 'onvif-profile-s-g-t-m-differences', name: 'ONVIF Profile S, G, T and M: what is the difference? Choosing compatible cameras and NVRs',
+      title: 'ONVIF Profile S, G, T and M: what is the difference? Choosing compatible multi-brand cameras and NVRs | tCamKit',
+      desc: 'ONVIF Profile S (streaming, PTZ), T (H.265, events, advanced imaging), G (on-device recording and playback), M (analytics metadata, object classification). Which profile you need for mixed-brand NVRs, viewers and AI.',
+      h1: 'ONVIF Profile S, G, T and M: what is the difference?',
+      lead: 'Short answer: "ONVIF support" is not enough – check the Profile. Profile S: streaming, PTZ, basic audio. Profile T: gradually replacing S, adds H.265, motion / tampering events and imaging settings. Profile G: recording and searching / playing back footage stored on the device. Profile M: analytics metadata (people, vehicles, objects). The camera and the NVR / software must both support the profile for the feature you need.',
+      secs: [
+        { h: 'Common profiles', ul: [
+          'Profile S: video streaming (RTSP), PTZ, audio, basic configuration – the minimum for a third-party NVR to show the camera.',
+          'Profile T: H.264 / H.265, HTTPS streaming, events (motion, tampering), imaging (brightness, day / night) – the one to choose for new cameras.',
+          'Profile G: devices with storage (SD card, disk) let you search and play back recordings over ONVIF.',
+          'Profile M: metadata and analytics events – person / vehicle classification, counting, for AI systems.',
+          'Profiles A, C, D: access control (doors, cards) – unrelated to viewing.'] },
+        { h: 'Choose by need', ol: [
+          'Just view and record on another brand’s NVR: camera with Profile S or T.',
+          'NVR should receive the camera’s motion alerts: Profile T (or S with events).',
+          'Play back the camera’s SD-card recordings from other software: Profile G.',
+          'Send the camera’s person / vehicle detection to another system: Profile M.',
+          'Check the ONVIF conformant products list for the exact model, not just the brochure.'] },
+        { h: 'Practical notes', ul: [
+          'Many brands need ONVIF enabled and a separate ONVIF account in the network settings.',
+          'Proprietary smart features (line crossing, people counting) are often complete only with the same brand’s NVR.',
+          'ONVIF uses time in authentication – a badly skewed camera clock can be rejected.'] },
+      ],
+      app: 'tCamKit uses standard ONVIF: stream URIs (GetStreamUri), channel detection, PTZ and presets, events via PullPoint, device info and time for health checks; camera clock skew is handled automatically. Devices without ONVIF still work over RTSP using the brand’s URL pattern.',
+      faq: [
+        ['Will any ONVIF camera work with another brand’s NVR?', 'Video usually works (Profile S / T), but smart events and playback may be missing – check the profile and test first.'],
+        ['Is Profile S being retired?', 'Profile T is considered its successor; many new devices support both. Choose T for new equipment.'],
+        ['What is the difference between RTSP and ONVIF?', 'RTSP is the streaming protocol; ONVIF is the standard suite to discover, configure, get RTSP URLs, PTZ and events.'],
+      ],
+    },
+  },
+  {
+    id: 'maintenance', topic: 'an-toan', icon: 'list', date: '2026-12-29', tools: [], related: ['nvr-health', 'firmware', 'ntp-time'],
+    vi: {
+      slug: 'bao-tri-he-thong-camera-dinh-ky-checklist', name: 'Bảo trì hệ thống camera định kỳ: checklist hằng tháng, quý, năm',
+      title: 'Bảo trì hệ thống camera định kỳ: checklist hằng tháng, hằng quý, hằng năm cho gia đình, cửa hàng | tCamKit',
+      desc: 'Checklist bảo trì camera giám sát: kiểm tra bản ghi và ổ cứng hằng tháng, giờ hệ thống, ống kính, dây và nguồn hằng quý, firmware, mật khẩu, UPS hằng năm – để không phát hiện mất bản ghi khi cần nhất.',
+      h1: 'Bảo trì hệ thống camera định kỳ',
+      lead: 'Trả lời ngắn: lỗi thường gặp nhất của hệ thống camera là "tưởng đang ghi mà không ghi" – ổ cứng hỏng, kênh mất kết nối, giờ lệch. Mỗi tháng nên mở xem lại một đoạn của từng camera và kiểm tra tình trạng ổ cứng; mỗi quý lau ống kính, kiểm tra dây, nguồn, giờ; mỗi năm cập nhật firmware, đổi mật khẩu, kiểm tra pin UPS.',
+      secs: [
+        { h: 'Hằng tháng (10 phút)', ol: [
+          'Xem lại một đoạn của từng camera ở ngày gần nhất – có hình, đúng giờ, không có khoảng trống lạ.',
+          'Kiểm tra trạng thái ổ cứng đầu ghi (Bình thường / Lỗi) và số ngày lưu còn đủ.',
+          'Kiểm tra kênh nào báo mất kết nối, mất hình.',
+          'Thử nhận một cảnh báo (chuyển động / người) xem còn hoạt động.'] },
+        { h: 'Hằng quý', ol: [
+          'Lau ống kính, vòm che (bụi, mạng nhện làm hồng ngoại loá ban đêm).',
+          'Kiểm tra giờ đầu ghi / camera, bật đồng bộ NTP.',
+          'Kiểm tra dây, đầu nối ngoài trời, nguồn PoE, nhiệt độ tủ đầu ghi.',
+          'Xem ban đêm từng camera: đèn hồng ngoại, độ rõ.'] },
+        { h: 'Hằng năm', ol: [
+          'Cập nhật firmware từ trang chính thức của hãng (sao lưu cấu hình trước).',
+          'Đổi mật khẩu quản trị, rà soát tài khoản người dùng, xoá tài khoản không còn dùng.',
+          'Kiểm tra pin UPS, thời gian lưu điện thực tế.',
+          'Đánh giá lại góc lắp: cây mọc, biển hiệu mới che khuất.',
+          'Lập lại biên bản tình trạng hệ thống (ảnh từng kênh, số ngày lưu).'] },
+      ],
+      app: 'tCamKit giúp tự động phần lớn checklist: Sức khoẻ & bàn giao đọc tình trạng ổ cứng, giờ lệch, kênh mất kết nối, firmware cũ (chỉ đọc, qua API chính thức / ONVIF) và tạo báo cáo HTML có ảnh từng kênh, không chứa mật khẩu; tCam Gateway tự kiểm tra sức khoẻ mỗi 6 giờ và báo Telegram khi có vấn đề mới; tRec cho thấy khoảng trống bản ghi ngay trên thanh thời gian.',
+      faq: [
+        ['Bao lâu nên thay ổ cứng đầu ghi?', 'Ổ chuyên dụng giám sát thường dùng 3 – 5 năm; thay sớm khi báo lỗi, có khoảng trống bản ghi hoặc tiếng kêu lạ.'],
+        ['Có cần khởi động lại đầu ghi định kỳ không?', 'Không bắt buộc; nhiều đầu ghi có lịch tự khởi động lại hằng tuần – có thể bật nếu thiết bị hay treo.'],
+        ['Kiểm tra camera ban đêm thế nào cho nhanh?', 'Xem lại một đoạn lúc 2 – 3 giờ sáng của từng camera thay vì phải ra hiện trường.'],
+      ],
+    },
+    en: {
+      slug: 'cctv-system-maintenance-checklist', name: 'CCTV system maintenance: monthly, quarterly and yearly checklist',
+      title: 'CCTV system maintenance: monthly, quarterly and yearly checklist for homes and shops | tCamKit',
+      desc: 'CCTV maintenance checklist: check recordings and disks monthly; system time, lenses, cables and power quarterly; firmware, passwords and UPS yearly – so you don’t discover missing footage when you need it most.',
+      h1: 'CCTV system maintenance checklist',
+      lead: 'Short answer: the most common CCTV failure is "we thought it was recording but it wasn’t" – a failed disk, a disconnected channel, a skewed clock. Every month play back a clip from each camera and check the disk status; every quarter clean lenses and check cables, power and time; every year update firmware, change passwords and test the UPS battery.',
+      secs: [
+        { h: 'Monthly (10 minutes)', ol: [
+          'Play back a clip from each camera on a recent day – picture present, correct time, no odd gaps.',
+          'Check the NVR disk status (Normal / Error) and that retention days are still enough.',
+          'Check which channels report disconnection or video loss.',
+          'Trigger one alert (motion / person) to confirm it still works.'] },
+        { h: 'Quarterly', ol: [
+          'Clean lenses and domes (dust and cobwebs cause infrared glare at night).',
+          'Check NVR / camera time and enable NTP sync.',
+          'Check cables, outdoor connectors, PoE power and NVR cabinet temperature.',
+          'Review each camera at night: IR illuminators and clarity.'] },
+        { h: 'Yearly', ol: [
+          'Update firmware from the vendor’s official site (back up the configuration first).',
+          'Change admin passwords, review user accounts, remove unused ones.',
+          'Test the UPS battery and real runtime.',
+          'Re-check camera angles: grown trees or new signs blocking the view.',
+          'Redo a system status report (snapshot per channel, retention days).'] },
+      ],
+      app: 'tCamKit automates most of the checklist: Health & handover reads disk status, clock skew, disconnected channels and old firmware (read-only, official APIs / ONVIF) and produces an HTML report with a snapshot per channel and no passwords; tCam Gateway runs a health check every 6 hours and sends a Telegram alert on new problems; tRec shows recording gaps right on the timeline.',
+      faq: [
+        ['How often should NVR disks be replaced?', 'Surveillance drives usually last 3–5 years; replace earlier on errors, recording gaps or unusual noise.'],
+        ['Should the NVR be rebooted regularly?', 'Not required; many NVRs offer a weekly auto-reboot – enable it if the device tends to hang.'],
+        ['How can I check cameras at night quickly?', 'Play back a clip around 2–3 a.m. from each camera instead of going on site.'],
+      ],
+    },
+  },
+  {
+    id: 'record-mode', topic: 'ghi-hinh', icon: 'hard-drive', date: '2026-12-29', tools: ['tinh-o-cung-camera'], related: ['storage', 'pre-event', 'auto-record'],
+    vi: {
+      slug: 'ghi-lien-tuc-hay-ghi-theo-chuyen-dong', name: 'Ghi liên tục, theo lịch hay theo chuyển động: chọn kiểu ghi nào?',
+      title: 'Ghi liên tục, theo lịch hay theo chuyển động: so sánh dung lượng, rủi ro mất hình, cách chọn | tCamKit',
+      desc: 'So sánh 4 kiểu ghi camera: liên tục 24/7 (4MP H.265 ≈ 43 GB / ngày ở 4 Mbps), theo lịch, theo chuyển động và theo cảnh báo AI của camera – tiết kiệm ổ cứng bao nhiêu, rủi ro bỏ sót và cách kết hợp an toàn.',
+      h1: 'Ghi liên tục, theo lịch hay theo chuyển động?',
+      lead: 'Trả lời ngắn: ghi liên tục an toàn nhất nhưng tốn ổ nhất (luồng 4 Mbps ≈ 43 GB mỗi ngày). Ghi theo chuyển động tiết kiệm 50 – 80 % ổ nhưng có thể bỏ sót khi phát hiện không nhạy hoặc thiếu vài giây đầu. Cách cân bằng phổ biến: ghi liên tục ở cửa ra vào, quầy tiền; ghi theo chuyển động (có ghi trước sự kiện 5 – 10 giây) ở các góc ít quan trọng; ghi theo lịch cho giờ đóng cửa.',
+      secs: [
+        { h: '4 kiểu ghi', ul: [
+          'Liên tục 24/7: không bỏ sót, dễ tra cứu; tốn ổ nhất.',
+          'Theo lịch: chỉ ghi giờ cần (VD ngoài giờ làm việc) – hợp văn phòng.',
+          'Theo chuyển động (phân tích hình): tiết kiệm, nhưng lá cây, đèn xe gây ghi thừa; phát hiện kém thì bỏ sót.',
+          'Theo cảnh báo của camera (người / xe, vượt hàng rào): ít ghi nhầm hơn chuyển động thường, cần camera có AI.'] },
+        { h: 'Dung lượng tham khảo (một camera)', ul: [
+          '2 Mbps (1080p H.265): ≈ 21,6 GB / ngày ghi liên tục.',
+          '4 Mbps (4MP H.265): ≈ 43 GB / ngày ghi liên tục.',
+          'Ghi theo chuyển động: thường 20 – 50 % con số trên, tuỳ độ đông người.'] },
+        { h: 'Kết hợp an toàn', ol: [
+          'Camera quan trọng (cửa, quầy tiền, kho): ghi liên tục.',
+          'Camera phụ: ghi theo chuyển động / cảnh báo, bật ghi trước sự kiện 5 – 10 giây và ghi tiếp sau sự kiện 30 – 60 giây.',
+          'Đặt số ngày lưu tối thiểu (VD 30 ngày) và kiểm tra lại sau một tuần chạy thực tế.',
+          'Định kỳ xem lại khoảng trống bản ghi để chắc kiểu ghi đang hoạt động đúng.'] },
+      ],
+      app: 'tCam Gateway hỗ trợ cả bốn kiểu cho từng kênh: --record always / schedule (VD "1-5 08:00-18:00") / motion, ghi trước sự kiện --pre 10, và --source camera để ghi theo cảnh báo người / xe của chính camera; tự xoá bản ghi cũ theo số ngày hoặc % ổ. Trong tLive có tự ghi khi camera báo người / xe. Công cụ tính ổ cứng trên web ước lượng dung lượng theo kiểu ghi.',
+      faq: [
+        ['Ghi theo chuyển động có bị mất vài giây đầu không?', 'Có thể – bật ghi trước sự kiện (pre-record) để bản ghi bắt đầu trước lúc phát hiện vài giây.'],
+        ['Ghi liên tục có làm ổ cứng nhanh hỏng hơn không?', 'Ổ chuyên dụng giám sát được thiết kế ghi 24/7; ghi liên tục không đáng lo nếu dùng đúng loại ổ.'],
+        ['Nên chọn số ngày lưu bao nhiêu?', 'Cửa hàng, văn phòng thường 15 – 30 ngày; nơi có yêu cầu riêng theo ngành / hợp đồng thì theo quy định đó.'],
+      ],
+    },
+    en: {
+      slug: 'continuous-vs-motion-vs-scheduled-recording', name: 'Continuous, scheduled or motion recording: which mode to choose?',
+      title: 'Continuous, scheduled or motion recording: storage, risk of missing footage and how to choose | tCamKit',
+      desc: 'Compare 4 camera recording modes: continuous 24/7 (4MP H.265 ≈ 43 GB per day at 4 Mbps), scheduled, motion and camera AI alerts – how much disk you save, the risk of missing events and how to combine them safely.',
+      h1: 'Continuous, scheduled or motion recording?',
+      lead: 'Short answer: continuous recording is safest but uses the most disk (a 4 Mbps stream ≈ 43 GB per day). Motion recording saves 50–80 % of disk but can miss events when detection is weak or lose the first seconds. A common balance: continuous at entrances and tills; motion recording (with 5–10 s pre-record) on less important views; scheduled recording for closed hours.',
+      secs: [
+        { h: '4 recording modes', ul: [
+          'Continuous 24/7: nothing missed, easy to search; uses the most disk.',
+          'Scheduled: records only the hours you need (e.g. outside business hours) – good for offices.',
+          'Motion (image analysis): saves space, but leaves and headlights cause extra recording; weak detection misses events.',
+          'Camera alerts (person / vehicle, line crossing): fewer false recordings than plain motion, needs an AI camera.'] },
+        { h: 'Storage per camera (reference)', ul: [
+          '2 Mbps (1080p H.265): ≈ 21.6 GB per day continuous.',
+          '4 Mbps (4MP H.265): ≈ 43 GB per day continuous.',
+          'Motion recording: typically 20–50 % of that, depending on activity.'] },
+        { h: 'Combine safely', ol: [
+          'Important cameras (entrance, till, storeroom): continuous.',
+          'Secondary cameras: motion / alert recording with 5–10 s pre-record and 30–60 s post-record.',
+          'Set a minimum retention (e.g. 30 days) and re-check after a week of real use.',
+          'Periodically review recording gaps to confirm the mode works as intended.'] },
+      ],
+      app: 'tCam Gateway supports all four per channel: --record always / schedule (e.g. "1-5 08:00-18:00") / motion, pre-record --pre 10, and --source camera to record on the camera’s own person / vehicle alerts; old recordings are deleted by days or disk %. tLive can auto-record when a camera reports people / vehicles. The web storage calculator estimates disk use by mode.',
+      faq: [
+        ['Does motion recording lose the first seconds?', 'It can – enable pre-record so the recording starts a few seconds before detection.'],
+        ['Does continuous recording wear disks out faster?', 'Surveillance drives are designed for 24/7 writing; continuous recording is fine with the right drive.'],
+        ['How many days should I keep?', 'Shops and offices typically 15–30 days; follow industry or contract requirements where they apply.'],
+      ],
+    },
+  },
+  {
+    id: 'recording-gaps', topic: 'ghi-hinh', icon: 'history', date: '2026-12-29', tools: [], related: ['nvr-health', 'hdd-choice', 'ups'],
+    vi: {
+      slug: 'ban-ghi-camera-bi-mat-doan-nguyen-nhan', name: 'Bản ghi camera bị mất đoạn, có khoảng trống: nguyên nhân và cách kiểm tra',
+      title: 'Bản ghi camera bị mất đoạn, có khoảng trống: 8 nguyên nhân (ổ cứng, mạng, mất điện, ghi theo chuyển động…) và cách kiểm tra | tCamKit',
+      desc: 'Xem lại thì thiếu vài phút / vài giờ? Nguyên nhân thường là ổ cứng lỗi hoặc đầy, camera mất kết nối, mất điện, kiểu ghi theo chuyển động / lịch, giờ bị chỉnh, đầu ghi quá tải. Cách tìm đúng nguyên nhân.',
+      h1: 'Bản ghi camera bị mất đoạn: nguyên nhân và cách kiểm tra',
+      lead: 'Trả lời ngắn: khoảng trống trong bản ghi gần như luôn do một trong tám nguyên nhân – kiểu ghi theo chuyển động / lịch (không phải lỗi), camera mất kết nối với đầu ghi, mất điện, ổ cứng lỗi hoặc ghi đè vì đầy, đầu ghi khởi động lại / treo, giờ hệ thống bị chỉnh nhảy, băng thông đầu ghi quá tải, hoặc thẻ nhớ camera hỏng. Xem nhật ký đầu ghi đúng thời điểm có khoảng trống là cách nhanh nhất để biết nguyên nhân.',
+      secs: [
+        { h: '8 nguyên nhân thường gặp', ol: [
+          'Kiểu ghi theo chuyển động / theo lịch: khoảng trống là bình thường khi không có chuyển động / ngoài lịch.',
+          'Camera mất kết nối (dây, switch PoE, wifi, camera khởi động lại).',
+          'Mất điện đầu ghi / switch, không có UPS.',
+          'Ổ cứng lỗi, có sector hỏng, hoặc bị tháo ra.',
+          'Ổ đầy và ghi đè – đoạn cũ bị xoá sớm hơn mong đợi (bitrate cao hơn tính toán).',
+          'Đầu ghi treo / tự khởi động lại (nhiệt độ cao, firmware lỗi).',
+          'Giờ hệ thống bị chỉnh nhảy (đổi giờ tay, NTP sai) làm đoạn ghi nằm sai chỗ trên thanh thời gian.',
+          'Băng thông vào đầu ghi vượt giới hạn khi thêm camera độ phân giải cao.'] },
+        { h: 'Cách kiểm tra', ol: [
+          'Ghi lại chính xác giờ bắt đầu và kết thúc khoảng trống, kênh nào bị.',
+          'Mở nhật ký (log) đầu ghi đúng thời điểm: mất kết nối camera, lỗi ổ cứng, mất điện, khởi động lại.',
+          'Nhiều kênh cùng mất một lúc → đầu ghi / nguồn / ổ cứng; một kênh → camera / dây của kênh đó.',
+          'Kiểm tra tình trạng ổ cứng và số ngày thực lưu so với thiết lập.',
+          'Kiểm tra kiểu ghi và lịch ghi của kênh.'] },
+        { h: 'Phòng ngừa', ul: [
+          'UPS cho đầu ghi và switch PoE.',
+          'Ổ cứng chuyên dụng giám sát, theo dõi tình trạng định kỳ.',
+          'Đồng bộ giờ NTP; không chỉnh giờ tay trên đầu ghi đang ghi.',
+          'Bật cảnh báo "mất kết nối camera" / "lỗi ổ cứng" gửi về điện thoại.'] },
+      ],
+      app: 'tRec của tCamKit hiện mỗi camera một hàng trên thanh thời gian 24 giờ – khoảng trống thấy ngay, vạch đỏ là cảnh báo do camera phát hiện; Sức khoẻ & bàn giao đọc tình trạng ổ cứng, giờ lệch và kênh mất kết nối của đầu ghi (chỉ đọc). Khi tCamKit / tCam Gateway tự ghi, đoạn ghi dạng MP4 phân mảnh không hỏng khi mất điện, ffmpeg rớt mạng hay treo được tự chạy lại.',
+      faq: [
+        ['Mất đoạn ghi có khôi phục được không?', 'Nếu đầu ghi không ghi (mất kết nối, mất điện) thì không có dữ liệu để khôi phục; ổ hỏng thì có thể nhờ dịch vụ cứu dữ liệu nhưng tốn kém.'],
+        ['Vì sao chỉ giữ được ít ngày hơn tính toán?', 'Bitrate thực cao hơn cài đặt (ban đêm nhiễu, cảnh nhiều chuyển động) hoặc ổ có phân vùng hỏng – đo bitrate thật và kiểm tra ổ.'],
+        ['Khoảng trống đúng vào giờ đổi giờ hệ thống thì sao?', 'Đoạn ghi có thể nằm sai vị trí trên thanh thời gian chứ không mất – tìm ở ngày / giờ lân cận.'],
+      ],
+    },
+    en: {
+      slug: 'camera-recording-gaps-missing-footage-causes', name: 'Camera recordings have gaps: causes and how to check',
+      title: 'Camera recordings have gaps or missing footage: 8 causes (disk, network, power, motion mode…) and how to check | tCamKit',
+      desc: 'Playback missing minutes or hours? Usually a failing or full disk, camera disconnection, power loss, motion / scheduled recording, clock changes or an overloaded NVR. How to find the real cause.',
+      h1: 'Camera recordings have gaps: causes and how to check',
+      lead: 'Short answer: recording gaps almost always come from one of eight causes – motion / scheduled recording (not a fault), camera disconnected from the NVR, power loss, a failing disk or overwrite because it is full, the NVR rebooting / hanging, the system clock jumping, NVR bandwidth overload, or a failed camera SD card. Reading the NVR log at the exact time of the gap is the fastest way to find out which.',
+      secs: [
+        { h: '8 common causes', ol: [
+          'Motion / scheduled recording: gaps are normal with no motion / outside the schedule.',
+          'Camera disconnected (cable, PoE switch, Wi-Fi, camera reboot).',
+          'Power loss at the NVR / switch without a UPS.',
+          'Disk failing, bad sectors, or removed.',
+          'Disk full and overwriting – old footage deleted sooner than expected (higher bitrate than planned).',
+          'NVR hanging / rebooting (overheating, faulty firmware).',
+          'System clock jumped (manual change, wrong NTP) so segments sit in the wrong place on the timeline.',
+          'Incoming bandwidth over the NVR limit after adding high-resolution cameras.'] },
+        { h: 'How to check', ol: [
+          'Note the exact start and end of the gap and which channels.',
+          'Open the NVR log at that time: camera disconnection, disk errors, power loss, reboot.',
+          'Many channels at once → NVR / power / disk; one channel → that camera / cable.',
+          'Check disk status and real retention days against the setting.',
+          'Check the channel’s recording mode and schedule.'] },
+        { h: 'Prevention', ul: [
+          'UPS for the NVR and PoE switch.',
+          'Surveillance-grade disks, checked regularly.',
+          'NTP time sync; never change the clock manually on a recording NVR.',
+          'Enable "camera disconnected" / "disk error" alerts to your phone.'] },
+      ],
+      app: 'tCamKit tRec shows each camera as a row on a 24-hour timeline – gaps are visible at a glance and red ticks are camera-detected alerts; Health & handover reads the NVR disk status, clock skew and disconnected channels (read-only). When tCamKit / tCam Gateway records, segments are fragmented MP4 that survive power loss, and ffmpeg is restarted automatically after network drops or stalls.',
+      faq: [
+        ['Can missing footage be recovered?', 'If the NVR was not recording (disconnection, power loss) there is no data; for a failed disk a data recovery service may help but is costly.'],
+        ['Why are fewer days kept than planned?', 'The real bitrate is higher than configured (night noise, busy scenes) or the disk has bad areas – measure the real bitrate and check the disk.'],
+        ['What if the gap is exactly when the clock was changed?', 'The footage may just be in the wrong place on the timeline rather than lost – look at nearby hours / days.'],
+      ],
+    },
+  },
 ];
 
 /** đường dẫn trang tổng hợp (không có a) hoặc một bài – giống tFolderAudit: /bai-viet/<slug vi> · /en/guides/<slug en> */
