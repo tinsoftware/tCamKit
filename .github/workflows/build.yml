@@ -588,6 +588,57 @@ jobs:
           ./bin/tCamKit-cli --list | grep -q 'Kho' && ./bin/tCamKit-cli --list | grep -q 'Cua'
           if ./bin/tCamKit-cli --scan --prefix abc; then exit 1; fi
           unset TCC_DATA
+          # kiểm tra cấu hình toàn hệ thống (tcc_audit – chỉ đọc): tài khoản admin, nhiều thiết bị dùng chung mật khẩu, ổ lỗi, luồng phụ
+          # bitrate / fps cao, kế hoạch lưu trữ theo dung lượng thật – báo cáo / JSON / MCP không lộ mật khẩu
+          export TCC_DATA=$PWD/out/audit; AU=http://127.0.0.1:8665/onvif/device_service
+          python3 tests/events_fake.py 8665 & AEP=$!
+          ffmpeg -hide_banner -loglevel error -f lavfi -i testsrc2=s=1280x720:r=30 -t 12 -c:v libx264 -preset ultrafast -b:v 3000k -f mpegts out/aud.ts
+          python3 tests/stream_fake.py 8393 out/aud.ts 12 80 & ASP=$!; sleep 1
+          ./bin/tCamKit-cli --add 'Kho A' --brand hikvision --host 127.0.0.1 --user admin --pass matkhau --onvif-url $AU >/dev/null
+          ./bin/tCamKit-cli --add 'Kho B' --brand dahua --host 127.0.0.1 --user admin --pass matkhau --chans 2 --onvif-url $AU >/dev/null
+          ./bin/tCamKit-cli --add 'Cua' --url 'http://xem:bimat-audit-9f3@127.0.0.1:8393/live.ts' >/dev/null
+          TCC_CAM_PASS='bimat-audit-9f3' ./bin/tCamKit-cli --add 'San' --brand hikvision --host 127.0.0.1 --port 8998 --user xem >/dev/null
+          AR=$PWD/out/audrec; mkdir -p $AR/A $AR/B
+          ffmpeg -hide_banner -loglevel error -f lavfi -i testsrc=s=320x180:r=10 -t 3 -c:v libx264 -preset ultrafast out/audseg.mp4
+          for d in 20 21 22 23; do for h in 00 01 02 03; do cp out/audseg.mp4 $AR/A/2026-12-${d}_${h}-00-00.mp4; done; done
+          for d in 20 21 22; do for h in 00 01; do cp out/audseg.mp4 $AR/B/2026-12-${d}_${h}-00-00.mp4; done; done
+          for h in 00 01 02 03 04 05; do cp out/audseg.mp4 $AR/B/2026-12-23_${h}-00-00.mp4; done
+          export SEG=$(stat -c %s out/audseg.mp4)
+          set +e; ./bin/tCamKit-cli --audit --json --out out/audit.html --dir $AR > out/audit.json; rc=$?; set -e
+          test $rc = 3   # ổ lỗi của đầu ghi giả = nguy hiểm → mã thoát 3
+          python3 - <<'EOF'
+          import json, os
+          seg = int(os.environ['SEG'])
+          d = json.load(open('out/audit.json', encoding='utf-8'))
+          codes = {}
+          for f in d['findings']:
+              codes.setdefault(f['code'], []).append(f)
+          assert {f['device'] for f in codes['admin_account']} == {'Kho A', 'Kho B'}, codes.get('admin_account')
+          sp = codes['shared_password']
+          assert len(sp) == 2 and any('Cua' in f['text'] and 'San' in f['text'] for f in sp), sp
+          assert 'hdd_error' in codes and 'sub_bitrate_high' in codes and 'fps_high' in codes and 'clock_drift' in codes, sorted(codes)
+          assert d['streams_tested'] == 5 and d['devices'] == 4 and 0 <= d['score'] < 90 and d['grade'] in 'BCD', d
+          cams = {c['camera']: c for c in d['storage_plan']['cameras']}
+          assert cams['A']['bytes_per_day'] == 4 * seg and cams['B']['jump'] and not cams['A']['jump'], cams
+          assert 'bitrate_jump' in codes, sorted(codes)
+          print('audit OK', d['score'], d['grade'], len(d['findings']))
+          EOF
+          grep -q 'Kho A' out/audit.html && grep -q 'shared_password' out/audit.json
+          if grep -q -e 'bimat-audit-9f3' -e 'matkhau' out/audit.html out/audit.json; then exit 1; fi
+          ./bin/tCamKit-cli --audit --no-stream-test --dir $AR > out/audit.txt || true
+          grep -q 'Điểm' out/audit.txt
+          if grep -q 'bimat-audit-9f3' out/audit.txt; then exit 1; fi
+          # kế hoạch lưu trữ: A = 4 đoạn / ngày (bỏ ngày cũ nhất ghi dở), B ngày cuối tăng 200 %
+          ./bin/tCamKit-cli --storage-plan --dir $AR --json > out/plan.json
+          python3 -c "import json,os; p=json.load(open('out/plan.json')); s=int(os.environ['SEG']); c={x['camera']:x for x in p['cameras']}; assert p['ok'] and c['A']['bytes_per_day']==4*s and c['A']['days_kept']==4 and c['B']['jump'] and c['B']['jump_percent']==200 and p['bytes_per_day']==c['A']['bytes_per_day']+c['B']['bytes_per_day'] and p['days_until_full']>0, p"
+          ./bin/tCamKit-cli --storage-plan --dir $AR | grep -q 'A: '
+          if ./bin/tCamKit-cli --storage-plan --dir $PWD/out/khong-co; then exit 1; fi
+          # MCP system_audit: không lộ mật khẩu
+          printf '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"system_audit","arguments":{"stream_test":false,"folder":"%s"}}}\n' $AR | ./bin/tCamKit-cli --mcp > out/mcpaudit.json
+          grep -q 'shared_password' out/mcpaudit.json
+          if grep -q -e 'bimat-audit-9f3' -e 'matkhau' out/mcpaudit.json; then exit 1; fi
+          kill $AEP $ASP || true
+          unset TCC_DATA SEG
       - name: Bản dịch
         run: python3 scripts/i18n.py --check
       - name: Đóng gói Linux (x86_64, GTK2)

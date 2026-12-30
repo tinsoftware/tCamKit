@@ -1097,6 +1097,12 @@ begin
     if ActiveView is TLiveView then
       TLiveView(ActiveView).TestHealth;
   end;
+  if GetEnvironmentVariable('TCC_DLG') = 'audit' then   // kiểm tra hệ thống chạy ngay (ảnh chụp / thử)
+  begin
+    OpenMode(mdLive, '');
+    if ActiveView is TLiveView then
+      TLiveView(ActiveView).TestAudit;
+  end;
   if GetEnvironmentVariable('TCC_DLG') = 'events' then
   begin
     OpenMode(mdLive, '');
