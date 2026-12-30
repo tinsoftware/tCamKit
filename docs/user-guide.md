@@ -118,6 +118,13 @@ this computer, **offline NVR channels**, model, serial number, firmware and its 
 changes settings, sets the clock or upgrades firmware. **Handover report…** builds an HTML page (print / save as PDF from the browser) for the
 owner / customer: sites, every device, a snapshot of each channel, drives and estimated days of recording, findings – **no usernames / passwords**.
 
+**System check (since 1.0.3):** the **System check** button (next to Health) reviews the configuration of every camera / NVR and scores it 0–100:
+device health (drives, clock skew, offline channels, old firmware), a short test of each channel's sub stream (H.265 sub stream, bitrate too
+high, low FPS / stream errors), accounts (using admin, devices without a password, **several devices sharing one password** – compared only on
+this PC, never written out), remote access over an Internet address instead of a VPN, hidden channels that still record, a recording drive about
+to fill. Every finding has a fix; the HTML report `kiem-tra-he-thong_<date>.html` prints / saves as PDF and contains no usernames / passwords.
+Read-only – no settings changed, no passwords tried; with the app lock on it needs the password.
+
 **Floor plan (since 0.7):** the **Map** button – one plan image per site (a photo of the drawing, a map screenshot, a hand sketch…). Turn on
 **Place cameras**, pick a channel and click the image to place it; drag to move, right-click to remove. When viewing: click a camera point to
 view that channel in the grid; points **flash orange** while that channel has a camera alert. The image and positions stay on this computer
@@ -238,6 +245,9 @@ tScan is **read-only**: it never tries passwords or changes device settings.
 - **Evidence package:** the video selected in the list (or a Shift + drag selection) → folder `Videos/tCamKit/bang-chung/bang-chung_<camera>_<time>/`
   with the video **copied byte-for-byte**, its **SHA-256**, a 12-frame contact sheet, `manifest.json` and a printable `index.html` – no usernames /
   passwords. The recipient verifies integrity by computing the SHA-256 and comparing it with the package.
+- **Storage plan (since 1.0.3):** the **actual** daily recording volume of each camera (average of the last 7 days), how many days are kept, free
+  space on the recording drive, **days until full** at the current rate and how long the whole drive would keep; cameras whose latest day jumped
+  (bitrate change, night noise, moving trees) are flagged.
 
 ## 6. tTool – Camera tools
 
@@ -294,6 +304,8 @@ Estimates use an average bitrate – busy scenes and noisy nights need more.
 | `--mask <camera> [x,y,w,h;… \| off]` · `--clip … --masked` | privacy masks · masked clip export |
 | `--evidence <clip.mp4> [--out dir] [--cam name]` | evidence package (SHA-256, contact sheet, manifest) |
 | `--quality <camera> [--ch N] [--sub] [--seconds 15] [--json]` | stream quality advisor (read-only) |
+| `--audit [--json] [--out report.html] [--no-stream-test] [--seconds 6]` | whole-system configuration check with a score (exit code 3 = danger findings) |
+| `--storage-plan [--dir <recordings>] [--json]` | storage plan from the actual recording volume |
 
 Exit codes: 0 ok · 1 error / not found · 2 bad arguments.
 
@@ -333,6 +345,12 @@ tRec (timeline) reads the Gateway's recordings.
 7. **Smooth phone view (HLS, since 1.0):** the Gateway channel page has **Smooth view (HLS, low data)** – the sub stream with audio, using far
    less mobile data than the live picture. It runs only while someone watches and stops after 60 idle seconds. H.265 sub streams may not
    play in browsers – use the live picture then.
+8. **Nightly recording self-check (since 1.0.3):** every day at 03:30 the Gateway checks **yesterday's** recordings of channels set to record:
+   **gaps** longer than 5 minutes during recording hours, channels that **recorded nothing all day**, **damaged files** (0 bytes, too small,
+   unreadable) and actual retention versus the setting. Problems (or a change from the previous night) are sent to Telegram; the result also shows
+   on the Gateway web page, MQTT `<topic>/rec_check` and a Home Assistant "Recording check" sensor. `--gateway set --rec-check on|off
+   --rec-check-at 03:30 --rec-check-gap 5` · run now: `--gateway rec-check [--date …]` (exit code 3 = problems). Light on a Raspberry Pi: only the
+   first / last file of each continuous run and suspicious files are test-read.
 
 Windows: the firewall asks the first time the web page starts – allow **Private networks** so phones on the network (or via Tailscale) can open it. Needs ffmpeg and curl. Channels are recorded by stream copy (no re-encoding), so CPU use is very low; motion detection uses the sub stream scaled down at 2 frames per second.
 

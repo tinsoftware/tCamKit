@@ -90,8 +90,12 @@ type
     FWkProc: TProcess;        // ffmpeg của tìm theo vùng – CancelRegion dừng (FWkLock)
     FWkLock: TCriticalSection;
     FWkStop: Boolean;
+    FPlanRoot, FPlanText: string;   // kế hoạch lưu trữ: việc nền ghi, PlanDone đọc
     procedure CancelRegion;
     procedure ToolsClick(Sender: TObject);
+    procedure DoStoragePlan;
+    procedure WorkPlan;
+    procedure PlanDone(Ok: Boolean; const Err: string);
     procedure ToolPick(Sender: TObject);
     function CurRow(out Rw: TTlRow): Boolean;
     function GrabFrame(const Rw: TTlRow; out Jpg: string): Boolean;
@@ -155,7 +159,7 @@ type
 implementation
 
 uses
-  StrUtils, DateUtils, Menus, tcc_brand, tcc_i18n, tcc_sys, tcc_media, tcc_tools, tcc_recent, tcc_kitlink, tcc_lock, tcc_regiondlg, tcc_stream, tcc_lockdlg;
+  StrUtils, DateUtils, Menus, tcc_brand, tcc_i18n, tcc_sys, tcc_media, tcc_tools, tcc_recent, tcc_kitlink, tcc_lock, tcc_regiondlg, tcc_stream, tcc_lockdlg, tcc_audit;
 
 const
   SPEEDS: array[0..4] of Integer = (1, 2, 4, 8, 16);
@@ -1309,6 +1313,7 @@ const
   TL_MASK = 3;
   TL_MASKCLIP = 4;
   TL_EVIDENCE = 5;
+  TL_PLAN = 6;
 
 procedure TRecView.ToolsClick(Sender: TObject);
 var
@@ -1334,7 +1339,8 @@ begin
     Add(_('Vùng che riêng tư…'), TL_MASK);
     Add(_('Xuất đoạn đã chọn – có che vùng'), TL_MASKCLIP);
     Add(_('Gói bằng chứng (SHA-256, ảnh tóm tắt)'), TL_EVIDENCE);
-    FToolMenu.SetIcons(['skip-forward', 'scan-search', 'eye-off', 'film', 'badge-check']);
+    Add(_('Kế hoạch lưu trữ'), TL_PLAN);
+    FToolMenu.SetIcons(['skip-forward', 'scan-search', 'eye-off', 'film', 'badge-check', 'hard-drive']);
   end;
   b := Sender as TControl;
   p := b.ClientToScreen(Types.Point(0, b.Height));
@@ -1346,6 +1352,12 @@ begin
   if Busy then
   begin
     Info(_('Đang có việc khác chạy – chờ xong hoặc bấm dòng trạng thái để dừng.'));
+    Exit;
+  end;
+  // kế hoạch lưu trữ chỉ đọc kích thước tệp – không cần ffmpeg
+  if (Sender as TMenuItem).Tag = TL_PLAN then
+  begin
+    DoStoragePlan;
     Exit;
   end;
   if not FFmpegReady then
@@ -1360,6 +1372,29 @@ begin
     TL_MASKCLIP: DoMaskedClip;
     TL_EVIDENCE: DoEvidence;
   end;
+end;
+
+{ kế hoạch lưu trữ: quét thư mục ghi ở nền (nhiều nghìn đoạn) rồi hiện kết quả }
+procedure TRecView.DoStoragePlan;
+begin
+  FPlanRoot := Root;
+  FPlanText := '';
+  RunWork(@WorkPlan, _('Đang tính kế hoạch lưu trữ'), @PlanDone);
+end;
+
+procedure TRecView.WorkPlan;
+begin
+  FPlanText := StoragePlanText(StoragePlan(FPlanRoot));
+end;
+
+procedure TRecView.PlanDone(Ok: Boolean; const Err: string);
+begin
+  if not Ok then
+  begin
+    Fail(Err);
+    Exit;
+  end;
+  Info(_('Kế hoạch lưu trữ (theo dung lượng ghi thật, trung bình 7 ngày gần nhất)') + LineEnding + LineEnding + FPlanText);
 end;
 
 function TRecView.CurRow(out Rw: TTlRow): Boolean;

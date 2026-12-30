@@ -16,7 +16,7 @@ implementation
 uses
   {$IFDEF UNIX}BaseUnix, termio,{$ENDIF}{$IFDEF WINDOWS}Windows,{$ENDIF}   // trước tcc_modes: BaseUnix cũng có kiểu TMode
   Classes, SysUtils, fpjson, Math, StrUtils, DateUtils, tcc_brand, tcc_sys, tcc_i18n, tcc_modes, tcc_cams, tcc_onvif, tcc_stream,
-  tcc_tools, tkit_link, tcc_kitlink, tcc_crypto, tcc_timeline, tcc_gateway, tcc_mqtt, tcc_xmenu, tcc_mcp, tcc_mcpclients, tcc_events, tcc_health, tkit_browser, tcc_nativehost, tcc_lock, tcc_forensic;
+  tcc_tools, tkit_link, tcc_kitlink, tcc_crypto, tcc_timeline, tcc_gateway, tcc_mqtt, tcc_xmenu, tcc_mcp, tcc_mcpclients, tcc_events, tcc_health, tkit_browser, tcc_nativehost, tcc_lock, tcc_forensic, tcc_audit;
 
 const
   CMDS: array[0..17] of string = ('--version', '--help', '-h', '--detect', '--capabilities', '--find-app', '--brands',
@@ -40,7 +40,7 @@ begin
     (a = '--explorer-menu') or (a = '--mcp') or (a = '--mcp-config') or (a = '--mcp-clients') or (a = '--mcp-install') or
     (a = '--mcp-uninstall') or (a = '--events') or (a = '--events-log') or (a = '--health') or (a = '--handover') or
     (a = '--mosaic') or (a = '--timelapse') or (a = '--quality') or (a = '--evidence') or (a = '--region-search') or (a = '--mask') or
-    (a = '--browser-status') or (a = '--browser-install') or (a = '--browser-uninstall');
+    (a = '--browser-status') or (a = '--browser-install') or (a = '--browser-uninstall') or (a = '--audit') or (a = '--storage-plan');
 end;
 
 { mật khẩu camera: --pass hoặc biến môi trường TCC_CAM_PASS – tham số dòng lệnh hiện trong danh sách tiến trình (ps / Trình quản lý tác
@@ -79,7 +79,7 @@ begin
   begin
     if StartsStr('--', Arg(i)) then
     begin
-      if (Arg(i) <> '--sub') and (Arg(i) <> '--json') and (Arg(i) <> '--main') and (Arg(i) <> '--save') and (Arg(i) <> '--print-url') and (Arg(i) <> '--replace') and (Arg(i) <> '--stop') and (Arg(i) <> '--presets') and (Arg(i) <> '--masked') then
+      if (Arg(i) <> '--sub') and (Arg(i) <> '--json') and (Arg(i) <> '--main') and (Arg(i) <> '--save') and (Arg(i) <> '--print-url') and (Arg(i) <> '--replace') and (Arg(i) <> '--stop') and (Arg(i) <> '--presets') and (Arg(i) <> '--masked') and (Arg(i) <> '--no-stream-test') then
         Inc(i);
     end
     else
@@ -124,12 +124,15 @@ begin
   WriteLn('  tCamKit-cli --gateway status | run | channel <camera> [--ch N] --record always|schedule|motion|off [--hours "1-5 08:00-18:00"] [--motion on] [--sensitivity 0.02] [--source camera|scene] [--remove]');   {noi18n}
   WriteLn('  tCamKit-cli --gateway set [--keep-days 30] [--max-use 90] [--port 8787] [--bind 0.0.0.0] [--dir …] [--pre 10] | web-pass | telegram --chat <id> | telegram-test | cleanup | install');   {noi18n}
   WriteLn('  tCamKit-cli --gateway mqtt --host <broker> [--port 1883] [--user U] [--topic tcamkit] [--no-discovery] | mqtt off | mqtt-test');   {noi18n}
+  WriteLn('  tCamKit-cli --gateway rec-check [--date yyyy-mm-dd] [--json]  ·  set --rec-check on|off [--rec-check-at 03:30] [--rec-check-gap 5]');   {noi18n}
   WriteLn('  tCamKit-cli --storage [--res 0..6] [--codec h264|h264+|h265|h265+] [--fps 25] [--cams 4] [--hours 24] [--days 30] [--motion 100] [--hdd TB]');   {noi18n}
   WriteLn('  tCamKit-cli --detect <file…>  ·  --capabilities  ·  --find-app <khoá>  ·  --version');   {noi18n}
   WriteLn('  tCamKit-cli --explorer-menu on|off   (Windows: menu chuột phải t C a m K i t ▸)');   {noi18n}
   WriteLn('  tCamKit-cli --events <tên camera|all> [--seconds 60] [--json] [--log]  ·  --events-log [--limit 50] [--json]');   {noi18n}
   WriteLn('  tCamKit-cli --mosaic <camera 1> <camera 2> … <ra.mp4> --from "2026-01-31 08:30" --to "2026-01-31 08:35" [--dir <thư mục ghi>]');   {noi18n}
   WriteLn('  tCamKit-cli --health <tên camera|all> [--json]  ·  --handover <báo cáo.html> [--site S] [--title T] [--note N] [--no-snapshots]');   {noi18n}
+  WriteLn('  tCamKit-cli --audit [--json] [--out báo-cáo.html] [--no-stream-test] [--seconds 6] [--dir <thư mục ghi>]   (kiểm tra cấu hình toàn hệ thống – chỉ đọc)');   {noi18n}
+  WriteLn('  tCamKit-cli --storage-plan [--dir <thư mục ghi>] [--json]   (kế hoạch lưu trữ theo dung lượng ghi thật)');   {noi18n}
   WriteLn('  tCamKit-cli --mcp  ·  --mcp-config  ·  --mcp-clients  ·  --mcp-install <tên|all>  ·  --mcp-uninstall <tên|all>');   {noi18n}
   WriteLn(_('      máy chủ MCP chỉ đọc cho trợ lý AI (Claude, Cursor, VS Code…) – không bao giờ trả mật khẩu camera'));
   WriteLn('  tCamKit-cli --browser-status  ·  --browser-install [chrome,edge,chromium,brave,cốc cốc,firefox]  ·  --browser-uninstall [ds]');   {noi18n}
@@ -882,6 +885,10 @@ begin
       IfThen(G.MqttUser <> '', G.MqttUser, '-'), IfThen(G.MqttDiscovery, _('bật'), _('tắt'))]))
   else
     WriteLn(_('MQTT: tắt'));
+  if G.RecCheck then
+    WriteLn(Format(_('Tự kiểm tra bản ghi: mỗi ngày lúc %s (báo mất đoạn dài hơn %d phút)'), [G.RecCheckAt, G.RecCheckGap]))
+  else
+    WriteLn(_('Tự kiểm tra bản ghi: tắt'));
   for i := 0 to High(G.Channels) do
   begin
     k := CamIndexOf(cams, G.Channels[i].CamId);
@@ -906,6 +913,8 @@ var
   m: TGwRecMode;
   sl: TStringList;
   fz: Int64;
+  day: TDateTime;
+  rc: TRecCheck;
 begin
   sub := LowerCase(Pos1(1));
   g := LoadGwConfig;
@@ -1009,6 +1018,24 @@ begin
     g.WebUser := Opt('--user', g.WebUser);
     g.Cooldown := Max(10, StrToIntDef(Opt('--cooldown', IntToStr(g.Cooldown)), g.Cooldown));
     g.PreSec := EnsureRange(StrToIntDef(Opt('--pre', IntToStr(g.PreSec)), g.PreSec), 0, 120);
+    v := LowerCase(Opt('--rec-check', ''));
+    if v <> '' then
+    begin
+      if (v <> 'on') and (v <> 'off') then
+      begin
+        WriteLn(StdErr, _('--rec-check: on | off'));
+        Exit(2);
+      end;
+      g.RecCheck := v = 'on';
+    end;
+    v := Opt('--rec-check-at', g.RecCheckAt);
+    if not RecCheckAtOk(v) then
+    begin
+      WriteLn(StdErr, _('Sai --rec-check-at (giờ dạng HH:MM, VD 03:30).'));
+      Exit(2);
+    end;
+    g.RecCheckAt := v;
+    g.RecCheckGap := EnsureRange(StrToIntDef(Opt('--rec-check-gap', IntToStr(g.RecCheckGap)), g.RecCheckGap), 1, 720);
     SaveGwConfig(g);
     Exit(GwStatus(g));
   end;
@@ -1111,6 +1138,29 @@ begin
     end;
     WriteLn(StdErr, err);
     Exit(1);
+  end;
+  if sub = 'rec-check' then
+  begin
+    // kiểm tra ngay (đồng bộ) bản ghi một ngày – mặc định hôm qua; mã thoát 3 = có vấn đề (như --health)
+    day := Date - 1;
+    v := Opt('--date', '');
+    if (v <> '') and not ((Length(v) = 10) and TryEncodeDate(StrToIntDef(Copy(v, 1, 4), 0), StrToIntDef(Copy(v, 6, 2), 0),
+      StrToIntDef(Copy(v, 9, 2), 0), day)) then
+    begin
+      WriteLn(StdErr, _('Sai --date (dạng yyyy-mm-dd).'));
+      Exit(2);
+    end;
+    fn := IfThen(g.OutDir <> '', g.OutDir, DefaultOutputDir);
+    rc := RecCheckRun(RecCheckInputs(g, LoadCamsCli, fn), day, fn, g, False, nil);
+    if Length(rc.Chans) = 0 then
+      WriteLn(StdErr, _('Chưa có kênh nào đặt ghi (tCamKit-cli --gateway channel <camera> --record always).'));
+    if Flag('--json') then
+      WriteLn(RecCheckJson(rc))
+    else
+      WriteLn(RecCheckText(rc));
+    if rc.Problems > 0 then
+      Exit(3);
+    Exit(0);
   end;
   if sub = 'cleanup' then
   begin
@@ -1477,6 +1527,71 @@ begin
   end;
   WriteLn(dst);
   Result := 0;
+end;
+
+{ --audit [--json] [--out báo-cáo.html] [--no-stream-test] [--seconds 6] [--dir <thư mục ghi>]: kiểm tra cấu hình toàn hệ thống (chỉ đọc)
+  – mã thoát 0 = không có mục nguy hiểm, 3 = có mục nguy hiểm, 1 = chưa có thiết bị }
+function CmdAudit: Integer;
+var
+  a: TCameras;
+  ao: TAuditOptions;
+  st: TAuditState;
+  rep: TAuditReport;
+  dst: string;
+  L: TStringList;
+  i: Integer;
+begin
+  a := LoadCamsCli;
+  if Length(a) = 0 then
+  begin
+    WriteLn(StdErr, _('Không thấy thiết bị.'));
+    Exit(1);
+  end;
+  ao := DefaultAuditOptions;
+  ao.StreamTest := not Flag('--no-stream-test') and (FFmpegExe <> '');
+  ao.StreamSecs := StrToIntDef(Opt('--seconds', '6'), 6);
+  ao.RecRoot := Opt('--dir', DefaultOutputDir);
+  st := Default(TAuditState);
+  if not Flag('--json') then
+    WriteLn(StdErr, Format(_('Kiểm tra %d thiết bị…'), [Length(a)]));
+  rep := AuditSystem(a, ao, st);
+  dst := Opt('--out', '');
+  if dst <> '' then
+  begin
+    L := TStringList.Create;
+    try
+      L.Text := AuditHtml(rep);
+      L.WriteBOM := False;
+      L.SaveToFile(dst);
+    finally
+      L.Free;
+    end;
+  end;
+  if Flag('--json') then
+    WriteLn(AuditJson(rep))
+  else
+  begin
+    WriteLn(AuditSummary(rep, MaxInt));
+    if dst <> '' then
+      WriteLn(dst);
+  end;
+  Result := 0;
+  for i := 0 to High(rep.Findings) do
+    if rep.Findings[i].Sev = asDanger then
+      Result := 3;
+end;
+
+{ --storage-plan [--dir <thư mục ghi>] [--json]: dung lượng ghi thật / ngày, số ngày tới khi đầy ổ }
+function CmdStoragePlan: Integer;
+var
+  p: TStoragePlan;
+begin
+  p := StoragePlan(Opt('--dir', DefaultOutputDir));
+  if Flag('--json') then
+    WriteLn(StoragePlanJson(p))
+  else
+    WriteLn(StoragePlanText(p));
+  Result := IfThen(p.Ok, 0, 1);
 end;
 
 { --events-log [--limit 50] [--json]: cảnh báo đã ghi nhật ký (mới nhất trước) }
@@ -1941,6 +2056,10 @@ begin
     Result := CmdHealth
   else if a = '--handover' then
     Result := CmdHandover
+  else if a = '--audit' then
+    Result := CmdAudit
+  else if a = '--storage-plan' then
+    Result := CmdStoragePlan
   else if a = '--mcp-config' then
     WriteLn(McpConfigSnippet(McpExePath))
   else if (a = '--mcp-clients') or (a = '--mcp-install') or (a = '--mcp-uninstall') then

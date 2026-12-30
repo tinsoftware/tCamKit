@@ -139,6 +139,68 @@ export const TOOLS = [
       cta: 'tCamKit for desktop imports the Dahua .xml directly, asks for passwords once and shows everything on one grid.',
     },
   },
+  {
+    slug: 'tinh-khoang-cach-camera', icon: 'radar', js: 'dori',
+    vi: {
+      name: 'Tính khoảng cách nhận diện camera (DORI)',
+      title: 'Tính khoảng cách camera nhận diện người (DORI, IEC 62676-4) theo độ phân giải và ống kính | tCamKit',
+      desc: 'Nhập độ phân giải và ống kính (2,8 – 12 mm) để biết camera phát hiện, quan sát, nhận biết, nhận dạng người tới bao nhiêu mét theo chuẩn DORI IEC 62676-4.',
+      h1: 'Tính khoảng cách nhận diện camera (DORI)',
+      lead: 'Camera 4MP ống 2,8 mm nhận rõ mặt người ở bao xa? Chọn độ phân giải và ống kính – biết ngay khoảng cách phát hiện, quan sát, nhận biết, nhận dạng theo tiêu chuẩn IEC 62676-4.',
+      steps: ['Chọn độ phân giải (số điểm ảnh ngang) của camera.', 'Chọn tiêu cự ống kính, hoặc nhập góc nhìn ngang ghi trong thông số camera.', 'Đọc bảng khoảng cách tối đa cho 4 mức DORI.', 'Nhập khoảng cách cần quan sát (VD cửa ra vào cách 6 m) để biết đạt mức nào.'],
+      faq: [
+        ['DORI là gì?', 'Bốn mức chi tiết theo IEC 62676-4: Phát hiện 25 điểm ảnh / mét, Quan sát 62,5, Nhận biết 125, Nhận dạng 250 điểm ảnh / mét.'],
+        ['Góc nhìn tính thế nào khi chỉ biết tiêu cự?', 'Công cụ ước theo cảm biến 1/2,8" phổ biến: 2,8 mm ≈ 90°, 4 mm ≈ 70°, 6 mm ≈ 50°. Thông số hãng có góc nhìn thì nhập trực tiếp cho chính xác.'],
+        ['Kết quả có đúng ban đêm không?', 'Tiêu chuẩn tính trong điều kiện tốt; ban đêm, nén mạnh, ống bẩn làm giảm chi tiết – nên để dư 20 – 30 %.'],
+      ],
+      cta: 'tCamKit bản máy tính đo độ phân giải và bitrate thật của từng luồng (Thông tin & chất lượng luồng) và phóng to số để kiểm tra mặt người ở cửa ra vào.',
+    },
+    en: {
+      name: 'Camera identification distance (DORI)',
+      title: 'Camera detection and identification distance calculator (DORI, IEC 62676-4) by resolution and lens | tCamKit',
+      desc: 'Enter resolution and lens (2.8–12 mm) to see how far a camera detects, observes, recognises and identifies people under the DORI standard IEC 62676-4.',
+      h1: 'Camera identification distance calculator (DORI)',
+      lead: 'How far can a 4MP camera with a 2.8 mm lens identify a face? Pick resolution and lens to get detection, observation, recognition and identification distances per IEC 62676-4.',
+      steps: ['Pick the camera resolution (horizontal pixels).', 'Pick the lens focal length, or type the horizontal field of view from the datasheet.', 'Read the maximum distance for the 4 DORI levels.', 'Enter the distance you need to cover (e.g. a door 6 m away) to see which level you get.'],
+      faq: [
+        ['What is DORI?', 'Four detail levels from IEC 62676-4: Detection 25 pixels per metre, Observation 62.5, Recognition 125, Identification 250 pixels per metre.'],
+        ['How is the field of view estimated from the focal length?', 'Based on the common 1/2.8" sensor: 2.8 mm ≈ 90°, 4 mm ≈ 70°, 6 mm ≈ 50°. If the datasheet gives the angle, type it for accuracy.'],
+        ['Is it valid at night?', 'The standard assumes good conditions; night, heavy compression and dirty lenses reduce detail – leave a 20–30 % margin.'],
+      ],
+      cta: 'tCamKit for desktop measures the real resolution and bitrate of each stream (Stream info & quality) and digital zoom checks faces at the entrance.',
+    },
+  },
+  {
+    slug: 'tinh-nguon-poe', icon: 'network', js: 'poe',
+    vi: {
+      name: 'Tính nguồn PoE và switch cho camera',
+      title: 'Tính nguồn PoE và chọn switch cho camera IP: công suất, chuẩn af / at / bt, băng thông | tCamKit',
+      desc: 'Nhập số camera thường, camera xoay PTZ và thiết bị khác – biết tổng công suất PoE (có dự phòng), chuẩn PoE af / at / bt cần, số cổng switch và băng thông cổng uplink.',
+      h1: 'Tính nguồn PoE và chọn switch cho camera',
+      lead: 'Switch PoE 8 cổng 120 W có đủ cho 6 camera và 1 PTZ? Nhập số thiết bị và công suất – biết tổng nguồn cần (dự phòng 25 %), chuẩn PoE từng cổng, số cổng và băng thông uplink.',
+      steps: ['Nhập số camera thường và công suất mỗi camera (xem thông số, thường 4 – 8 W; có đèn hồng ngoại / đèn màu 8 – 12 W).', 'Nhập số camera xoay PTZ và công suất (thường 25 – 60 W).', 'Nhập thiết bị PoE khác (điểm phát wifi, chuông cửa…) nếu có.', 'Nhập bitrate trung bình mỗi camera để tính băng thông cổng uplink tới đầu ghi.'],
+      faq: [
+        ['PoE af, at, bt khác nhau thế nào?', '802.3af cấp tối đa 15,4 W ở switch (12,95 W tới thiết bị), 802.3at (PoE+) 30 W (25,5 W), 802.3bt loại 3 là 60 W (51 W), loại 4 là 90 W (71,3 W).'],
+        ['Vì sao cần dự phòng công suất?', 'Camera hồng ngoại, sưởi kính, PTZ khi quay tiêu thụ cao hơn lúc bình thường; switch chạy sát công suất dễ ngắt cổng. Dự phòng 20 – 30 % là thông lệ.'],
+        ['Dây mạng PoE dài tối đa bao nhiêu?', '100 m mỗi đoạn (Ethernet); xa hơn cần bộ kéo dài PoE hoặc switch trung gian.'],
+      ],
+      cta: 'tCamKit bản máy tính xem mọi camera trên switch PoE / đầu ghi bất kể hãng, dò camera trong mạng và kiểm tra sức khoẻ đầu ghi.',
+    },
+    en: {
+      name: 'PoE budget and switch calculator',
+      title: 'PoE budget and switch calculator for IP cameras: power, af / at / bt, uplink bandwidth | tCamKit',
+      desc: 'Enter fixed cameras, PTZ cameras and other devices to get the total PoE budget (with headroom), the PoE standard needed (af / at / bt), switch ports and uplink bandwidth.',
+      h1: 'PoE budget and switch calculator for cameras',
+      lead: 'Is an 8-port 120 W PoE switch enough for 6 cameras and 1 PTZ? Enter devices and wattage to get the power you need (25 % headroom), the PoE class per port, port count and uplink bandwidth.',
+      steps: ['Enter the number of fixed cameras and their wattage (datasheet; usually 4–8 W, 8–12 W with IR / colour LEDs).', 'Enter PTZ cameras and their wattage (usually 25–60 W).', 'Enter other PoE devices (access points, door stations…) if any.', 'Enter the average bitrate per camera to size the uplink to the NVR.'],
+      faq: [
+        ['What is the difference between PoE af, at and bt?', '802.3af supplies up to 15.4 W at the switch (12.95 W at the device), 802.3at (PoE+) 30 W (25.5 W), 802.3bt type 3 is 60 W (51 W) and type 4 is 90 W (71.3 W).'],
+        ['Why add power headroom?', 'IR illuminators, heaters and moving PTZ cameras draw more than average; a switch run near its limit can shut ports down. 20–30 % headroom is common practice.'],
+        ['How long can a PoE cable be?', '100 m per segment (Ethernet); beyond that use a PoE extender or an intermediate switch.'],
+      ],
+      cta: 'tCamKit for desktop views every camera on a PoE switch / NVR regardless of brand, finds cameras on the network and checks NVR health.',
+    },
+  },
 ];
 
 
@@ -224,6 +286,12 @@ export const UI = {
     },
     res: 'Độ phân giải', codec: 'Chuẩn nén', fps: 'Khung hình / giây', cams: 'Số camera', hours: 'Giờ ghi / ngày', motion: '% thời gian có ghi', days: 'Số ngày lưu', kbps: 'Bitrate tự nhập (kbps)', hdd: 'Ổ cứng có sẵn (TB)',
     need: 'Mỗi camera khoảng %1 kbps. Cần %2 cho %3 camera trong %4 ngày → nên dùng ổ %5.', daysOut: 'Lưu được khoảng %1 ngày.', storeNote: 'Ước lượng theo bitrate trung bình; đầu ghi giữ lại khoảng 7% ổ cho hệ thống.',
+    dRes: 'Độ phân giải', dLens: 'Ống kính', dCustom: 'Tự nhập góc nhìn', dFov: 'Góc nhìn ngang (°)', dDist: 'Khoảng cách cần quan sát (m)', dLevel: 'Mức', dMax: 'Xa tối đa',
+    dLevels: ['Nhận dạng (danh tính)', 'Nhận biết (người quen)', 'Quan sát (hành động)', 'Phát hiện (có người / xe)'],
+    dAt: 'Ở %1 m: %2 điểm ảnh / mét · bề rộng cảnh %3 m → %4', dNone: 'chưa đạt mức Phát hiện', dNote: 'Theo IEC 62676-4. Góc nhìn ước theo cảm biến 1/2,8" khi chỉ chọn tiêu cự; ban đêm / nén mạnh nên để dư 20 – 30 %.',
+    pCams: 'Camera thường', pCamW: 'W mỗi camera', pPtz: 'Camera xoay PTZ', pPtzW: 'W mỗi PTZ', pOther: 'Thiết bị PoE khác', pOtherW: 'W mỗi thiết bị', pKbps: 'Bitrate mỗi camera (kbps)', pHead: 'Dự phòng (%)',
+    pOut: 'Tổng %1 W → cần nguồn PoE ít nhất %2 W cho %3 cổng.', pStd: 'Chuẩn PoE cổng cao nhất: %1.', pPorts: 'Switch gợi ý: %1 cổng PoE (còn %2 cổng trống để mở rộng).', pUp: 'Băng thông về đầu ghi: %1 Mbps → %2.',
+    pUp100: 'cổng 100 Mbps đủ', pUp1g: 'cần cổng uplink 1 Gbps', pUp10g: 'cần uplink 10 Gbps hoặc chia nhiều switch', pNote: 'af 15,4 W · at 30 W · bt loại 3 60 W · bt loại 4 90 W (công suất ở switch). Dây mạng tối đa 100 m.',
     start: 'Bật camera', stopCam: 'Tắt camera', snap: 'Chụp ảnh', resTry: 'Độ phân giải thử', cam: 'Camera',
     info: '%1 × %2 · %3 khung hình/giây · %4', low: 'độ phân giải thấp', ok: 'Camera đang chạy.', denied: 'Bạn chưa cho phép dùng camera – bấm biểu tượng camera trên thanh địa chỉ để cho phép.', none: 'Không thấy camera nào.', noApi: 'Trình duyệt không hỗ trợ camera (cần HTTPS và trình duyệt mới).',
     openList: 'Mở tệp danh sách', paste: 'Hoặc dán M3U / CSV (tên, đường dẫn) vào đây', readPaste: 'Đọc nội dung dán', dlM3u: 'Tải M3U (VLC)', dlTcc: 'Tải .tcc (tCamKit)',
@@ -246,6 +314,12 @@ export const UI = {
     },
     res: 'Resolution', codec: 'Codec', fps: 'Frames per second', cams: 'Cameras', hours: 'Hours per day', motion: '% of time recorded', days: 'Retention days', kbps: 'Custom bitrate (kbps)', hdd: 'Drive you have (TB)',
     need: 'About %1 kbps per camera. You need %2 for %3 cameras over %4 days → use a %5 drive.', daysOut: 'Keeps about %1 days.', storeNote: 'Estimate from average bitrate; recorders reserve about 7% of the drive.',
+    dRes: 'Resolution', dLens: 'Lens', dCustom: 'Custom field of view', dFov: 'Horizontal FOV (°)', dDist: 'Distance to cover (m)', dLevel: 'Level', dMax: 'Max distance',
+    dLevels: ['Identification (identity)', 'Recognition (known person)', 'Observation (actions)', 'Detection (presence)'],
+    dAt: 'At %1 m: %2 pixels per metre · scene width %3 m → %4', dNone: 'below Detection', dNote: 'Per IEC 62676-4. FOV is estimated for a 1/2.8" sensor when only the focal length is chosen; allow 20–30 % margin at night / with heavy compression.',
+    pCams: 'Fixed cameras', pCamW: 'W per camera', pPtz: 'PTZ cameras', pPtzW: 'W per PTZ', pOther: 'Other PoE devices', pOtherW: 'W per device', pKbps: 'Bitrate per camera (kbps)', pHead: 'Headroom (%)',
+    pOut: 'Total %1 W → you need a PoE budget of at least %2 W for %3 ports.', pStd: 'Highest port class: %1.', pPorts: 'Suggested switch: %1 PoE ports (%2 spare for growth).', pUp: 'Bandwidth to the NVR: %1 Mbps → %2.',
+    pUp100: '100 Mbps port is enough', pUp1g: 'needs a 1 Gbps uplink', pUp10g: 'needs 10 Gbps uplink or several switches', pNote: 'af 15.4 W · at 30 W · bt type 3 60 W · bt type 4 90 W (at the switch). Ethernet cable max 100 m.',
     start: 'Start camera', stopCam: 'Stop', snap: 'Snapshot', resTry: 'Resolution to try', cam: 'Camera',
     info: '%1 × %2 · %3 fps · %4', low: 'low resolution', ok: 'Camera is running.', denied: 'Camera access was blocked – click the camera icon in the address bar to allow it.', none: 'No camera found.', noApi: 'This browser cannot use cameras (HTTPS and a modern browser are required).',
     openList: 'Open list file', paste: 'Or paste an M3U / CSV (name, URL) here', readPaste: 'Read pasted text', dlM3u: 'Download M3U (VLC)', dlTcc: 'Download .tcc (tCamKit)',
@@ -314,6 +388,15 @@ ${fld('sf', u.fps, 'type="number" min="1" max="60" value="15"')}${fld('sn', u.ca
 <label class="f">${esc(u.cam)}<select id="wd"></select></label><label class="f">${esc(u.resTry)}<select id="wr"><option value="2160">2160p (4K)</option><option value="1440">1440p</option><option value="1080" selected>1080p</option><option value="720">720p</option><option value="480">480p</option></select></label>
 <button class="btn ok" id="ws" type="button" disabled>${ic('download')}<span>${esc(u.snap)}</span></button><button class="btn" id="wx" type="button" disabled>${ic('square')}<span>${esc(u.stopCam)}</span></button></div>
 <video id="wv" class="cam" playsinline muted></video><p class="big" id="wi"></p><p class="msg" id="wm" role="status"></p>`;
+    case 'dori':
+      return `<div class="row"><label class="f">${esc(u.dRes)}<select id="dr"><option value="1280">1MP · 1280</option><option value="1920" selected>2MP · 1920</option><option value="2304">3MP · 2304</option><option value="2560">4MP · 2560</option><option value="2880">5MP · 2880</option><option value="3200">6MP · 3200</option><option value="3840">8MP (4K) · 3840</option></select></label>
+<label class="f">${esc(u.dLens)}<select id="dl"><option value="2.8" selected>2.8 mm</option><option value="3.6">3.6 mm</option><option value="4">4 mm</option><option value="6">6 mm</option><option value="8">8 mm</option><option value="12">12 mm</option><option value="0">${esc(u.dCustom)}</option></select></label>
+${fld('dh', u.dFov, 'type="number" min="5" max="180" step="1" placeholder="90"')}${fld('dd', u.dDist, 'type="number" min="0.5" max="500" step="0.5" value="6"')}</div>
+<div class="tbl"><table><thead><tr><th>${esc(u.dLevel)}</th><th>px/m</th><th>${esc(u.dMax)}</th></tr></thead><tbody id="dt"></tbody></table></div><p class="big" id="do" role="status"></p><p class="note">${esc(u.dNote)}</p>`;
+    case 'poe':
+      return `<div class="row">${fld('pc', u.pCams, 'type="number" min="0" max="512" value="6"')}${fld('pw', u.pCamW, 'type="number" min="1" max="100" step="0.5" value="7"')}${fld('pz', u.pPtz, 'type="number" min="0" max="64" value="1"')}${fld('pzw', u.pPtzW, 'type="number" min="1" max="100" step="0.5" value="25"')}</div>
+<div class="row">${fld('po', u.pOther, 'type="number" min="0" max="64" value="0"')}${fld('pow', u.pOtherW, 'type="number" min="1" max="100" step="0.5" value="10"')}${fld('pk', u.pKbps, 'type="number" min="0" max="50000" value="4096"')}${fld('ph', u.pHead, 'type="number" min="0" max="100" value="25"')}</div>
+<p class="big" id="pout" role="status"></p><ul class="tips" id="pl"></ul><p class="note">${esc(u.pNote)}</p>`;
     case 'list':
       return `<div class="row"><label class="btn pri">${ic('file-down')}<span>${esc(u.openList)}</span><input type="file" id="lf" accept=".xml,.m3u,.m3u8,.csv,.txt,.tcc" hidden></label>
 <button class="btn ok" id="lx" type="button" disabled>${ic('download')}<span>${esc(u.dlM3u)}</span></button><button class="btn" id="lc" type="button" disabled>${ic('download')}<span>${esc(u.dlTcc)}</span></button></div>
@@ -321,6 +404,48 @@ ${fld('sf', u.fps, 'type="number" min="1" max="60" value="15"')}${fld('sn', u.ca
 <p class="msg" id="lm" role="status"></p><div class="tbl"><table><thead><tr>${u.cols.map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody id="lt"></tbody></table></div>`;
   }
   return '';
+}
+
+/** trang RTSP riêng từng hãng (/rtsp/<hãng> · /en/rtsp/<hãng>) – từ khoá cụ thể ("link rtsp hikvision"), dựng từ BRANDS (giống công cụ / app) */
+export const BRAND_PAGES = BRANDS.filter((b) => b.scheme === 'rtsp');
+export const brandPath = (lang, key) => (lang === 'en' ? '/en' : '') + '/rtsp/' + key;
+const shortName = (b) => b.name.split(' / ')[0].replace(/ \(.*\)$/, '');
+function brandContent(lang, b) {
+  const sn = shortName(b), ex = (o) => buildUrl(b.key, '192.168.1.64', { user: b.user || 'user', pass: 'matkhau', ...o });
+  const m1 = ex({ main: true }), s1 = ex({ main: false }), m2 = ex({ main: true, ch: 2 });
+  if (lang === 'en') return {
+    name: `${sn} RTSP URL`, title: `${sn} RTSP URL: main stream, sub stream, channel | tCamKit`,
+    desc: `The correct RTSP URL for ${b.name} cameras and NVRs: main and sub stream, channel number, port ${b.port}, default user – with VLC steps and an automatic URL generator.`,
+    h1: `${b.name} RTSP URL`,
+    lead: `Short answer: main stream ${m1} · sub stream ${s1} (replace IP, user and password). Port ${b.port}${b.user ? `, default user ${b.user}` : ''}.`,
+    steps: ['Find the camera / NVR IP address (tScan in tCamKit, or the router client list).', 'Make sure RTSP (and the RTSP port) is enabled in the device network settings.', `Build the URL: ${m1} (channel 2 of an NVR: ${m2}).`, 'In VLC choose Media › Open Network Stream, paste the URL and press Play.', 'For many cameras or recording, add the device in tCamKit – it builds the URL for every channel.'],
+    faq: [[`What is the ${sn} sub stream for?`, 'A lower-resolution stream for grids, phones and slow networks; use the main stream for recording and single-camera viewing.'],
+      [`How do I open channel 2 of a ${sn} NVR?`, `Change the channel in the URL: ${m2}.`],
+      ['The URL does not open – why?', 'Usually RTSP is disabled, the port is wrong, the password has special characters that must be encoded (@ → %40), or the account lacks live-view permission.']],
+  };
+  return {
+    name: `Link RTSP ${sn}`, title: `Link RTSP camera ${sn}: luồng chính, luồng phụ, kênh | tCamKit`,
+    desc: `Đường dẫn RTSP đúng cho camera, đầu ghi ${b.name}: luồng chính, luồng phụ, số kênh, cổng ${b.port}, tài khoản mặc định – kèm cách mở bằng VLC và công cụ tạo link tự động.`,
+    h1: `Link RTSP camera ${b.name}`,
+    lead: `Trả lời ngắn: luồng chính ${m1} · luồng phụ ${s1} (thay IP, tài khoản, mật khẩu của bạn). Cổng ${b.port}${b.user ? `, tài khoản mặc định ${b.user}` : ''}.`,
+    steps: ['Tìm địa chỉ IP camera / đầu ghi (tScan của tCamKit, hoặc danh sách thiết bị trong router).', 'Kiểm tra đã bật RTSP (và cổng RTSP) trong cài đặt mạng của thiết bị.', `Ghép đường dẫn: ${m1} (kênh 2 của đầu ghi: ${m2}).`, 'Trong VLC chọn Media › Open Network Stream, dán đường dẫn rồi bấm Play.', 'Nhiều camera / cần ghi hình: thêm thiết bị vào tCamKit – app tự ghép đường dẫn cho mọi kênh.'],
+    faq: [[`Luồng phụ ${sn} dùng để làm gì?`, 'Luồng độ phân giải thấp cho lưới nhiều ô, điện thoại, mạng yếu; ghi hình và xem một camera dùng luồng chính.'],
+      [`Xem kênh 2 của đầu ghi ${sn} thế nào?`, `Đổi số kênh trong đường dẫn: ${m2}.`],
+      ['Dán link mà không xem được?', 'Thường do chưa bật RTSP, sai cổng, mật khẩu có ký tự đặc biệt cần mã hoá (@ thành %40), hoặc tài khoản chưa có quyền xem trực tiếp.']],
+  };
+}
+
+function brandBody(t, b, home) {
+  const u = UI[t.lang], tool = TOOLS.find((x) => x.js === 'rtsp');
+  const ex = (o) => buildUrl(b.key, '192.168.1.64', { user: b.user || 'user', pass: 'matkhau', ...o });
+  const tc = brandContent(t.lang, b);
+  const rows = [[u.main, ex({ main: true })], [u.sub, ex({ main: false })], [u.main + ' · ' + (t.lang === 'en' ? 'channel 2' : 'kênh 2'), ex({ main: true, ch: 2 })]];
+  return `<nav class="crumb"><a href="${home}">tCamKit</a> › <a href="${pathOf(t.lang, tool.slug)}">${esc(tool[t.lang].name)}</a> › <span>${esc(shortName(b))}</span></nav><h1>${esc(tc.h1)}</h1><p class="lead">${esc(tc.lead)}</p><!--z:top-->
+<section class="box"><div class="tbl"><table><tbody>${rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td><code>${esc(v)}</code></td></tr>`).join('')}
+<tr><td>${esc(u.port.replace(/ \(.*\)$/, ''))}</td><td>${b.port}</td></tr>${b.user ? `<tr><td>${esc(u.user)}</td><td>${esc(b.user)}</td></tr>` : ''}</tbody></table></div>
+${u.notes[b.key] ? `<p class="note">${esc(u.notes[b.key])}</p>` : ''}<div class="row"><a class="btn pri" href="${pathOf(t.lang, tool.slug)}?hang=${b.key}">${ic('link')}<span>${esc(tool[t.lang].name)}</span></a></div></section>
+<section class="box"><h2>${ic('circle-help')}${esc(t.howH)}</h2><ol class="steps">${tc.steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol></section><!--z:mid-->
+<section class="box"><h2>${ic('cctv')}${esc(t.brandsH)}</h2><nav class="tchips">${BRAND_PAGES.filter((x) => x !== b).map((x) => `<a href="${brandPath(t.lang, x.key)}">${esc(shortName(x))}</a>`).join('')}</nav></section>`;
 }
 
 /** bảng đường dẫn RTSP theo hãng – nội dung tĩnh cho SEO (trang Tạo link RTSP) */
@@ -347,7 +472,7 @@ ${rel.length ? `<section class="box"><h2>${ic('book-open')}${esc(hx.relH)}</h2><
 }
 
 function brandTable(t) {
-  const row = (b) => `<tr><td>${esc(b.name)}</td><td><code>${esc(buildUrl(b.key, '192.168.1.64', { user: b.user || 'user', pass: 'pass', main: true }))}</code></td><td><code>${esc(buildUrl(b.key, '192.168.1.64', { user: b.user || 'user', pass: 'pass', main: false }))}</code></td></tr>`;
+  const row = (b) => `<tr><td>${b.scheme === 'rtsp' ? `<a href="${brandPath(t.lang, b.key)}">${esc(b.name)}</a>` : esc(b.name)}</td><td><code>${esc(buildUrl(b.key, '192.168.1.64', { user: b.user || 'user', pass: 'pass', main: true }))}</code></td><td><code>${esc(buildUrl(b.key, '192.168.1.64', { user: b.user || 'user', pass: 'pass', main: false }))}</code></td></tr>`;
   return `<section class="box"><h2>${ic('cctv')}${esc(t.brandsH)}</h2><div class="tbl"><table><thead><tr>${t.brandCols.map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${BRANDS.map(row).join('')}</tbody></table></div></section>`;
 }
 
@@ -385,6 +510,7 @@ export function llmsTxt() {
     ...TOOLS.map((x) => `- [${x[lang].name}](${SITE}${pathOf(lang, x.slug)}): ${x[lang].desc}`),
     ...PAGES.map((x) => `- [${x[lang].name}](${SITE}${pathOf(lang, x.slug)}): ${x[lang].desc}`),
     `- [Blog](${SITE}${artPath(lang)}): ${ARTICLES.length} ${lang === 'en' ? 'guides' : 'bài hướng dẫn'}`,
+    `- RTSP URL ${lang === 'en' ? 'per brand' : 'theo hãng'}: ${BRAND_PAGES.map((b) => `[${shortName(b)}](${SITE}${brandPath(lang, b.key)})`).join(', ')}`,
   ].join('\n');
   return `# tCamKit
 
@@ -430,13 +556,14 @@ export function renderPage(lang, slug = '', basic = {}, opt = {}) {
   const art = opt.art || null;
   const hub = !!opt.hub;
   const topic = opt.topic || null;
+  const brandP = opt.brand || null;
   const hx = ARTICLE_HUB[t.lang === 'en' ? 'en' : 'vi'];
   const tpx = topic ? { name: topic[t.lang][0], h1: topic[t.lang][0], lead: topic[t.lang][1], title: hx.topicTitle.replace('{t}', topic[t.lang][0]),
     desc: topic[t.lang][1] } : null;   // mô tả riêng của chuyên mục (trước: nối tên bài rồi cắt 230 ký tự – đứt giữa chữ)
-  const tt = tool ? tool[t.lang] : pg ? pg[t.lang] : art ? art[t.lang] : hub ? hx : topic ? tpx : null;
+  const tt = tool ? tool[t.lang] : pg ? pg[t.lang] : art ? art[t.lang] : hub ? hx : topic ? tpx : brandP ? brandContent(t.lang, brandP) : null;
   const intro = t.lang === 'en' ? INTRO_URL_EN : INTRO_URL;
   // bài viết: đường dẫn riêng từng ngôn ngữ (giống tFolderAudit) – /bai-viet/<slug vi> · /en/guides/<slug en>
-  const href = (L) => (topic ? topicPath(L, topic) : art || hub ? artPath(L, art || undefined) : pathOf(L, slug));
+  const href = (L) => (brandP ? brandPath(L, brandP.key) : topic ? topicPath(L, topic) : art || hub ? artPath(L, art || undefined) : pathOf(L, slug));
   const canon = SITE + href(t.lang);
   const home = pathOf(t.lang, '');
   const other = href(t.lang === 'en' ? 'vi' : 'en');
@@ -447,10 +574,10 @@ export function renderPage(lang, slug = '', basic = {}, opt = {}) {
   const metaTitle = fitTitle(title, tt && tt.name ? `${tt.name} | tCamKit` : '');
   const metaDesc = fitDesc(desc);
   // FAQPage chỉ ở trang có hỏi đáp riêng (trang chủ, công cụ, bài viết, trang Mẹo & hỏi đáp) – trước: cùng một khối lặp ở 7 trang mỗi ngôn ngữ
-  const faq = art ? art[t.lang].faq : hub || topic ? t.faq : pg ? (pg.kind === 'faq' ? CAM_FAQ[t.lang] : t.faq) : tt ? [...tt.faq, ...t.faq.slice(1)] : t.faq;
+  const faq = brandP ? tt.faq : art ? art[t.lang].faq : hub || topic ? t.faq : pg ? (pg.kind === 'faq' ? CAM_FAQ[t.lang] : t.faq) : tt ? [...tt.faq, ...t.faq.slice(1)] : t.faq;
   const faqLd = hub || topic || (pg && pg.kind !== 'faq') ? null : faq;   // khung hỏi đáp chung vẫn hiện, nhưng không khai lại FAQPage
   // WebApplication chỉ cho trang chủ và 4 công cụ – bài viết / chuyên mục là nội dung, không phải ứng dụng
-  const isApp = !art && !hub && !topic && !pg;
+  const isApp = !art && !hub && !topic && !pg && !brandP;
   const ld = [];
   if (isApp) ld.push(
     {
@@ -460,6 +587,13 @@ export function renderPage(lang, slug = '', basic = {}, opt = {}) {
     },
   );
   if (faqLd && faqLd.length) ld.push({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: faqLd.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) });
+  if (brandP) {
+    const rt = TOOLS.find((x) => x.js === 'rtsp');
+    ld.push({ '@context': 'https://schema.org', '@type': 'HowTo', name: tt.h1, inLanguage: t.lang, step: tt.steps.map((x, i) => ({ '@type': 'HowToStep', position: i + 1, text: x })) });
+    ld.push({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'tCamKit', item: abs(t.lang, '') }, { '@type': 'ListItem', position: 2, name: rt[t.lang].name, item: abs(t.lang, rt.slug) },
+      { '@type': 'ListItem', position: 3, name: tt.name, item: canon }] });
+  }
   if (tool) {
     ld.push({ '@context': 'https://schema.org', '@type': 'HowTo', name: tt.h1, step: tt.steps.map((s, i) => ({ '@type': 'HowToStep', position: i + 1, text: s })) });
     ld.push({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
@@ -503,7 +637,7 @@ export function renderPage(lang, slug = '', basic = {}, opt = {}) {
   const u = UI[t.lang];
   const artCards = (list) => list.map((a) => `<a class="card" href="${artPath(t.lang, a)}"${a === art ? ' aria-current="page"' : ''}><h3>${ic(a.icon)}${esc(a[t.lang].name)}</h3><p>${esc(a[t.lang].lead)}</p></a>`).join('');
   const artBox = (h, list) => list.length ? `<section class="box"><h2>${ic('book-open')}${esc(h)}</h2><div class="grid">${artCards(list)}</div><p class="more"><a href="${artPath(t.lang)}">${esc(hx.allH)} ›</a></p></section>` : '';
-  const body = art ? articleBody(t, art, hx, home)
+  const body = brandP ? brandBody(t, brandP, home) : art ? articleBody(t, art, hx, home)
     : hub ? `<nav class="crumb"><a href="${home}">tCamKit</a> › <span>${esc(hx.name)}</span></nav><h1>${esc(hx.h1)}</h1><p class="lead">${esc(hx.lead)}</p>${catChips(t.lang)}<!--z:top-->
 ${TOPICS.map((tp) => `<section class="box" id="${tp.id}"><h2>${ic(tp.icon)}<a href="${topicPath(t.lang, tp)}">${esc(tp[t.lang][0])}</a></h2><p class="note">${esc(tp[t.lang][1])}</p><div class="grid">${artCards(ARTICLES.filter((a) => a.topic === tp.id))}</div></section>`).join('')}<!--z:mid-->`
     : topic ? `<nav class="crumb"><a href="${home}">tCamKit</a> › <a href="${artPath(t.lang)}">${esc(hx.name)}</a> › <span>${esc(tpx.name)}</span></nav><h1>${esc(tpx.h1)}</h1><p class="lead">${esc(tpx.lead)}</p><!--z:top-->
@@ -549,6 +683,7 @@ ${tool ? `<script type="application/json" id="tcc-ui">${ldj(u)}</script><script 
 export const renderArticle = (lang, art, basic = {}) => renderPage(lang, '', basic, { art });
 export const renderHub = (lang, basic = {}) => renderPage(lang, '', basic, { hub: true });
 export const renderTopic = (lang, topic, basic = {}) => renderPage(lang, '', basic, { topic });
+export const renderBrand = (lang, b, basic = {}) => renderPage(lang, '', basic, { brand: b });
 
 export function sitemap() {
   const xs = ['', ...SLUGS].map((s) => {
@@ -565,6 +700,11 @@ export function sitemap() {
     const u = (L) => SITE + artPath(L, a || undefined);
     const alt = `<xhtml:link rel="alternate" hreflang="vi" href="${u('vi')}"/><xhtml:link rel="alternate" hreflang="en" href="${u('en')}"/><xhtml:link rel="alternate" hreflang="x-default" href="${u('vi')}"/>`;
     xs.push(['vi', 'en'].map((l) => `<url><loc>${u(l)}</loc>${a ? `<lastmod>${a.date}</lastmod>` : ''}${alt}<changefreq>${a ? 'monthly' : 'weekly'}</changefreq><priority>${a ? '0.7' : '0.8'}</priority></url>`).join(''));
+  }
+  for (const b of BRAND_PAGES) {
+    const u = (L) => SITE + brandPath(L, b.key);
+    const alt = `<xhtml:link rel="alternate" hreflang="vi" href="${u('vi')}"/><xhtml:link rel="alternate" hreflang="en" href="${u('en')}"/><xhtml:link rel="alternate" hreflang="x-default" href="${u('vi')}"/>`;
+    xs.push(['vi', 'en'].map((l) => `<url><loc>${u(l)}</loc>${alt}<changefreq>monthly</changefreq><priority>0.7</priority></url>`).join(''));
   }
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">${xs.join('')}</urlset>\n`;
 }

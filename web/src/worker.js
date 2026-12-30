@@ -4,7 +4,7 @@
 //  - Quản trị từ tVietCalendar › Quản trị › tCamKit › Thiết lập (basic.js): SEO trang chủ, robots, sitemap, ads.txt, mã chèn, khu vực chèn.
 //  - /privacy, /terms → trang chính sách của tCamKit trên tinsoftware.net.
 //  - Không nhận file của người dùng, không lưu gì.
-import { renderPage, renderArticle, renderHub, renderTopic, sitemap, SLUGS, SITE, INTRO_URL, INTRO_URL_EN, renderNotFound, llmsTxt } from './page.js';
+import { renderPage, renderArticle, renderHub, renderTopic, renderBrand, BRAND_PAGES, brandPath, sitemap, SLUGS, SITE, INTRO_URL, INTRO_URL_EN, renderNotFound, llmsTxt } from './page.js';
 import { articleBySlug, artPath, topicBySlug, topicPath, LEGACY_ROOT } from './articles.js';
 import { getBasic, getZones, zonesWith, cspWith, htmlWith, robotsTxt, sitemapWith } from './basic.js';
 
@@ -61,6 +61,18 @@ export default {
       const page = art ? renderArticle(lang, art, b) : tp ? renderTopic(lang, tp, b) : renderHub(lang, b);
       return new Response(zonesWith(htmlWith(page, b, false), z), {
         headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300', 'Content-Security-Policy': cspWith(CSP, b, z), ...SEC },
+      });
+    }
+    // trang RTSP từng hãng: /rtsp/<hãng> · /en/rtsp/<hãng>; /rtsp → công cụ Tạo link RTSP
+    const rb = /^(\/en)?\/rtsp(?:\/([a-z0-9-]+))?$/.exec(p);
+    if (rb) {
+      const lang = rb[1] ? 'en' : 'vi';
+      if (!rb[2]) return Response.redirect(url.origin + (rb[1] || '') + '/tao-link-rtsp', 301);
+      const b = BRAND_PAGES.find((x) => x.key === rb[2]);
+      if (!b) return notFound(lang);
+      const bs = await getBasic(env), z = await getZones(env);
+      return new Response(zonesWith(htmlWith(renderBrand(lang, b, bs), bs, false), z), {
+        headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300', 'Content-Security-Policy': cspWith(CSP, bs, z), ...SEC },
       });
     }
     // bài từng đặt ở gốc tên miền (/<slug>, /en/<slug> – 20/12/2026) → 301 về /blog/…

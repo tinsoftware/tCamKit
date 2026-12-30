@@ -588,6 +588,126 @@ jobs:
           ./bin/tCamKit-cli --list | grep -q 'Kho' && ./bin/tCamKit-cli --list | grep -q 'Cua'
           if ./bin/tCamKit-cli --scan --prefix abc; then exit 1; fi
           unset TCC_DATA
+          # kiểm tra cấu hình toàn hệ thống (tcc_audit – chỉ đọc): tài khoản admin, nhiều thiết bị dùng chung mật khẩu, ổ lỗi, luồng phụ
+          # bitrate / fps cao, kế hoạch lưu trữ theo dung lượng thật – báo cáo / JSON / MCP không lộ mật khẩu
+          export TCC_DATA=$PWD/out/audit; AU=http://127.0.0.1:8665/onvif/device_service
+          python3 tests/events_fake.py 8665 & AEP=$!
+          ffmpeg -hide_banner -loglevel error -f lavfi -i testsrc2=s=1280x720:r=30 -t 12 -c:v libx264 -preset ultrafast -b:v 3000k -f mpegts out/aud.ts
+          python3 tests/stream_fake.py 8393 out/aud.ts 12 80 & ASP=$!; sleep 1
+          ./bin/tCamKit-cli --add 'Kho A' --brand hikvision --host 127.0.0.1 --user admin --pass matkhau --onvif-url $AU >/dev/null
+          ./bin/tCamKit-cli --add 'Kho B' --brand dahua --host 127.0.0.1 --user admin --pass matkhau --chans 2 --onvif-url $AU >/dev/null
+          ./bin/tCamKit-cli --add 'Cua' --url 'http://xem:bimat-audit-9f3@127.0.0.1:8393/live.ts' >/dev/null
+          TCC_CAM_PASS='bimat-audit-9f3' ./bin/tCamKit-cli --add 'San' --brand hikvision --host 127.0.0.1 --port 8998 --user xem >/dev/null
+          AR=$PWD/out/audrec; mkdir -p $AR/A $AR/B
+          ffmpeg -hide_banner -loglevel error -f lavfi -i testsrc=s=320x180:r=10 -t 3 -c:v libx264 -preset ultrafast out/audseg.mp4
+          for d in 20 21 22 23; do for h in 00 01 02 03; do cp out/audseg.mp4 $AR/A/2026-12-${d}_${h}-00-00.mp4; done; done
+          for d in 20 21 22; do for h in 00 01; do cp out/audseg.mp4 $AR/B/2026-12-${d}_${h}-00-00.mp4; done; done
+          for h in 00 01 02 03 04 05; do cp out/audseg.mp4 $AR/B/2026-12-23_${h}-00-00.mp4; done
+          export SEG=$(stat -c %s out/audseg.mp4)
+          set +e; ./bin/tCamKit-cli --audit --json --out out/audit.html --dir $AR > out/audit.json; rc=$?; set -e
+          test $rc = 3   # ổ lỗi của đầu ghi giả = nguy hiểm → mã thoát 3
+          python3 - <<'EOF'
+          import json, os
+          seg = int(os.environ['SEG'])
+          d = json.load(open('out/audit.json', encoding='utf-8'))
+          codes = {}
+          for f in d['findings']:
+              codes.setdefault(f['code'], []).append(f)
+          assert {f['device'] for f in codes['admin_account']} == {'Kho A', 'Kho B'}, codes.get('admin_account')
+          sp = codes['shared_password']
+          assert len(sp) == 2 and any('Cua' in f['text'] and 'San' in f['text'] for f in sp), sp
+          assert 'hdd_error' in codes and 'sub_bitrate_high' in codes and 'fps_high' in codes and 'clock_drift' in codes, sorted(codes)
+          assert d['streams_tested'] == 5 and d['devices'] == 4 and 0 <= d['score'] < 90 and d['grade'] in 'BCD', d
+          cams = {c['camera']: c for c in d['storage_plan']['cameras']}
+          assert cams['A']['bytes_per_day'] == 4 * seg and cams['B']['jump'] and not cams['A']['jump'], cams
+          assert 'bitrate_jump' in codes, sorted(codes)
+          print('audit OK', d['score'], d['grade'], len(d['findings']))
+          EOF
+          grep -q 'Kho A' out/audit.html && grep -q 'shared_password' out/audit.json
+          if grep -q -e 'bimat-audit-9f3' -e 'matkhau' out/audit.html out/audit.json; then exit 1; fi
+          ./bin/tCamKit-cli --audit --no-stream-test --dir $AR > out/audit.txt || true
+          grep -q 'Điểm' out/audit.txt
+          if grep -q 'bimat-audit-9f3' out/audit.txt; then exit 1; fi
+          # kế hoạch lưu trữ: A = 4 đoạn / ngày (bỏ ngày cũ nhất ghi dở), B ngày cuối tăng 200 %
+          ./bin/tCamKit-cli --storage-plan --dir $AR --json > out/plan.json
+          python3 -c "import json,os; p=json.load(open('out/plan.json')); s=int(os.environ['SEG']); c={x['camera']:x for x in p['cameras']}; assert p['ok'] and c['A']['bytes_per_day']==4*s and c['A']['days_kept']==4 and c['B']['jump'] and c['B']['jump_percent']==200 and p['bytes_per_day']==c['A']['bytes_per_day']+c['B']['bytes_per_day'] and p['days_until_full']>0, p"
+          ./bin/tCamKit-cli --storage-plan --dir $AR | grep -q 'A: '
+          if ./bin/tCamKit-cli --storage-plan --dir $PWD/out/khong-co; then exit 1; fi
+          # MCP system_audit: không lộ mật khẩu
+          printf '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"system_audit","arguments":{"stream_test":false,"folder":"%s"}}}\n' $AR | ./bin/tCamKit-cli --mcp > out/mcpaudit.json
+          grep -q 'shared_password' out/mcpaudit.json
+          if grep -q -e 'bimat-audit-9f3' -e 'matkhau' out/mcpaudit.json; then exit 1; fi
+          kill $AEP $ASP || true
+          unset TCC_DATA SEG
+          # tự kiểm tra bản ghi mỗi đêm: bản ghi giả "hôm qua" (kênh theo lịch 08:00–12:00) mất đoạn 09:30–10:00, tệp cắt cụt, tệp 0 byte;
+          # kênh luôn ghi mà cả ngày không có bản ghi; kênh mới (chỉ có bản ghi hôm nay) bỏ qua · CLI mã thoát 3 · chạy nền → tệp, web, MQTT
+          RC=$PWD/out/rc; mkdir -p $RC/rec/RC1 $RC/rec/RC2 $RC/rec/RC3; export TCC_DATA=$RC/data
+          Y=$(date -d yesterday +%F); D2=$(date -d '2 days ago' +%F); T=$(date +%F)
+          ffmpeg -hide_banner -loglevel error -y -f lavfi -i "testsrc=s=96x72:r=1:d=900" -c:v libx264 -preset ultrafast -crf 51 -g 60 out/rcseg.mp4
+          for hm in 08-00 08-15 08-30 08-45 09-00 09-15 10-00 10-15 10-30 10-45 11-00 11-15 11-30 11-45; do
+            f=$RC/rec/RC1/${Y}_${hm}-00.mp4; cp out/rcseg.mp4 $f; touch -d "$Y ${hm%-*}:${hm#*-}:00 15 minutes" $f
+          done
+          f=$RC/rec/RC1/${Y}_09-15-00.mp4; truncate -s $(( $(stat -c %s $f) / 2 )) $f; touch -d "$Y 09:30:00" $f
+          f=$RC/rec/RC1/${Y}_11-00-00.mp4; : > $f; touch -d "$Y 11:15:00" $f
+          cp out/rcseg.mp4 $RC/rec/RC2/${D2}_08-00-00.mp4; touch -d "$D2 08:15:00" $RC/rec/RC2/${D2}_08-00-00.mp4
+          cp out/rcseg.mp4 $RC/rec/RC3/${T}_00-00-00.mp4; touch -d "$T 00:15:00" $RC/rec/RC3/${T}_00-00-00.mp4
+          (timeout 70 python3 tests/stream_fake.py 8321 out/fake.ts 12 65 &)
+          (timeout 70 python3 tests/mqtt_fake.py 18832 out/rcmq.jsonl 65 &) ; sleep 1
+          for n in 1 2 3; do ./bin/tCamKit-cli --add RC$n --url http://127.0.0.1:8321/live.ts >/dev/null; done
+          ./bin/tCamKit-cli --gateway channel RC1 --record schedule --hours '1-7 08:00-12:00' >/dev/null
+          ./bin/tCamKit-cli --gateway channel RC2 --record always >/dev/null
+          ./bin/tCamKit-cli --gateway channel RC3 --record always >/dev/null
+          ./bin/tCamKit-cli --gateway set --dir $RC/rec --port 8796 --bind 127.0.0.1 --rec-check on --rec-check-at 04:10 | grep -q 'Tự kiểm tra bản ghi: mỗi ngày lúc 04:10 (báo mất đoạn dài hơn 5 phút)'
+          grep -q '"recCheckAt" : "04:10"' $RC/data/gateway.json
+          set +e; ./bin/tCamKit-cli --gateway set --rec-check-at 25:00; rc=$?; set -e; test "$rc" = 2
+          set +e; ./bin/tCamKit-cli --gateway rec-check > out/rc.txt; rc=$?; set -e; cat out/rc.txt; test "$rc" = 3
+          grep -q "Kiểm tra bản ghi ngày $Y: 4 vấn đề" out/rc.txt
+          grep -q 'Mất đoạn 09:30 – 10:00 (30 phút)' out/rc.txt
+          grep -q "Tệp hỏng: ${Y}_09-15-00.mp4 (không đọc được)" out/rc.txt
+          grep -q "Tệp hỏng: ${Y}_11-00-00.mp4 (0 byte)" out/rc.txt
+          grep -q 'Không có bản ghi nào cả ngày dù kênh đặt ghi' out/rc.txt
+          grep -q 'RC3 (always): kênh mới' out/rc.txt
+          set +e; ./bin/tCamKit-cli --gateway rec-check --json > out/rc.json; rc=$?; set -e; test "$rc" = 3
+          python3 - "$Y" <<'PY'
+          import json, sys
+          d = json.load(open('out/rc.json', encoding='utf-8'))
+          assert d['date'] == sys.argv[1] and d['problems'] == 4 and not d['ok'] and d['probed'] >= 2, d
+          ch = {c['channel']: c for c in d['channels']}
+          f1 = ch['RC1']['findings']
+          gaps = [f for f in f1 if f['kind'] == 'gap']
+          assert len(gaps) == 1 and gaps[0]['minutes'] == 30 and gaps[0]['from'].endswith('T09:30:00') and gaps[0]['to'].endswith('T10:00:00'), f1
+          bad = {f['file']: f['reason'] for f in f1 if f['kind'] == 'damaged'}
+          assert bad == {sys.argv[1] + '_09-15-00.mp4': 'probe', sys.argv[1] + '_11-00-00.mp4': 'size0'}, bad
+          assert ch['RC1']['expectedMinutes'] == 240 and ch['RC1']['recordedMinutes'] == 210, ch['RC1']
+          assert [f['kind'] for f in ch['RC2']['findings']] == ['none'], ch['RC2']
+          assert ch['RC3'].get('new') and not ch['RC3']['findings'], ch['RC3']
+          assert d['retention']['keepDays'] == 30 and d['retention']['daysKept'] == 2 and not d['retention']['findings'], d['retention']
+          PY
+          set +e; ./bin/tCamKit-cli --gateway rec-check --date 2026-13-01; rc=$?; set -e; test "$rc" = 2
+          ./bin/tCamKit-cli --gateway rec-check --date 2020-01-01 | grep -q 'Kiểm tra bản ghi ngày 2020-01-01: ổn'
+          test ! -e $RC/data/rec-check.json   # kiểm tra tay không ghi đè kết quả đêm trước
+          TCC_WEB_PASS='mat-khau-web-1' ./bin/tCamKit-cli --gateway web-pass >/dev/null
+          ./bin/tCamKit-cli --gateway mqtt --host 127.0.0.1 --port 18832 </dev/null >/dev/null
+          TCC_GW_RECCHECK_NOW=1 ./bin/tCamKit-cli --gateway run > out/gwrc.log 2>&1 & GP=$!
+          for k in $(seq 1 30); do grep -q 'Tự kiểm tra bản ghi ngày' out/gwrc.log && break; sleep 1; done
+          sleep 2
+          curl -s -u admin:mat-khau-web-1 http://127.0.0.1:8796/ > out/rchome.html
+          kill -TERM $GP; wait $GP || true
+          cat out/gwrc.log
+          grep -q "Tự kiểm tra bản ghi ngày $Y: 4 vấn đề" out/gwrc.log
+          grep -q '"problems" : 4' $RC/data/rec-check.json
+          grep -q '<h3>Tự kiểm tra bản ghi</h3>' out/rchome.html && grep -q '4 vấn đề' out/rchome.html && grep -q 'RC1: Mất đoạn 09:30' out/rchome.html
+          python3 - <<'PY'
+          import json
+          ev = [json.loads(l) for l in open('out/rcmq.jsonl', encoding='utf-8')]
+          pub = {e['topic']: e for e in ev if e['type'] == 'publish'}
+          cfg = json.loads(pub['homeassistant/sensor/tcamkit_rec_check/config']['payload'])
+          assert cfg['state_topic'] == 'tcamkit/rec_check' and 'value_json.problems' in cfg['value_template'], cfg
+          st = pub['tcamkit/rec_check']
+          p = json.loads(st['payload'])
+          assert st['retain'] and p['problems'] == 4 and not p['ok'] and len(p['list']) == 4, p
+          PY
+          unset TCC_DATA
       - name: Bản dịch
         run: python3 scripts/i18n.py --check
       - name: Đóng gói Linux (x86_64, GTK2)

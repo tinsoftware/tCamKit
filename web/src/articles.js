@@ -1777,7 +1777,7 @@ export const ARTICLES = [
     },
   },
   {
-    id: 'poe', topic: 'ket-noi', icon: 'link', date: '2026-12-25', tools: [], related: ['offline', 'nvr-dvr', 'static-ip'],
+    id: 'poe', topic: 'ket-noi', icon: 'link', date: '2026-12-25', tools: ['tinh-nguon-poe'], related: ['offline', 'nvr-dvr', 'static-ip'],
     vi: {
       slug: 'poe-la-gi-cap-nguon-camera', name: 'PoE là gì? Cấp nguồn camera qua dây mạng',
       title: 'PoE là gì? Cấp nguồn camera IP qua dây mạng, chọn switch PoE, đầu ghi PoE, khoảng cách tối đa | tCamKit',
@@ -2115,7 +2115,7 @@ export const ARTICLES = [
     },
   },
   {
-    id: 'lens', topic: 'xem-camera', icon: 'cctv', date: '2026-12-25', tools: [], related: ['resolution', 'placement', 'ptz'],
+    id: 'lens', topic: 'xem-camera', icon: 'cctv', date: '2026-12-25', tools: ['tinh-khoang-cach-camera'], related: ['resolution', 'placement', 'ptz'],
     vi: {
       slug: 'ong-kinh-camera-2-8mm-4mm-6mm', name: 'Ống kính camera 2.8 mm, 4 mm, 6 mm: góc nhìn và khoảng cách',
       title: 'Ống kính camera 2.8 mm, 4 mm, 6 mm, varifocal: góc nhìn rộng hay hẹp, nhìn rõ mặt người ở bao xa | tCamKit',
@@ -3253,7 +3253,7 @@ export const ARTICLES = [
     },
   },
   {
-    id: 'cable', topic: 'ket-noi', icon: 'link', date: '2026-12-25', tools: [], related: ['poe', 'offline', 'wifi-weak'],
+    id: 'cable', topic: 'ket-noi', icon: 'link', date: '2026-12-25', tools: ['tinh-nguon-poe'], related: ['poe', 'offline', 'wifi-weak'],
     vi: {
       slug: 'day-mang-cho-camera-cat5e-cat6', name: 'Dây mạng cho camera IP: Cat5e hay Cat6, bấm đầu, khoảng cách',
       title: 'Dây mạng cho camera IP: Cat5e hay Cat6, lõi đồng hay nhôm, ngoài trời, bấm đầu RJ45, tối đa 100 m | tCamKit',
@@ -3947,7 +3947,7 @@ export const ARTICLES = [
     },
   },
   {
-    id: 'dori', topic: 'xem-camera', icon: 'radar', date: '2026-12-29', tools: [], related: ['lens', 'resolution', 'placement'],
+    id: 'dori', topic: 'xem-camera', icon: 'radar', date: '2026-12-29', tools: ['tinh-khoang-cach-camera'], related: ['lens', 'resolution', 'placement'],
     vi: {
       slug: 'dori-khoang-cach-nhan-dien-camera', name: 'DORI là gì? Tính khoảng cách camera phát hiện, nhận biết, nhận dạng người',
       title: 'DORI là gì? Cách tính khoảng cách camera phát hiện, quan sát, nhận biết, nhận dạng (IEC 62676-4) | tCamKit',
@@ -3974,7 +3974,7 @@ export const ARTICLES = [
           'Bãi xe, sân rộng chỉ cần quan sát / phát hiện: ống góc rộng, đặt cao.',
           'Ban đêm, nén mạnh, ống kính bẩn làm giảm chi tiết – nên để dư 20 – 30 % so với bảng.'] },
       ],
-      app: 'Trong tCamKit, chuột phải ô camera › Thông tin & chất lượng luồng cho biết độ phân giải và bitrate thật của luồng – dùng số điểm ảnh ngang thật để tính DORI; tLive phóng to số (lăn chuột trên ô) giúp kiểm tra nhanh có nhìn rõ mặt ở cửa ra vào hay không.',
+      app: 'Tính ngay bằng công cụ Tính khoảng cách nhận diện camera (DORI) trên trang này. Trong tCamKit, chuột phải ô camera › Thông tin & chất lượng luồng cho biết độ phân giải và bitrate thật của luồng – dùng số điểm ảnh ngang thật để tính DORI; tLive phóng to số (lăn chuột trên ô) giúp kiểm tra nhanh có nhìn rõ mặt ở cửa ra vào hay không.',
       faq: [
         ['Camera 4MP có nhận dạng được người ở 10 m không?', 'Với ống 2,8 mm (≈ 90°) thì không – chỉ khoảng 5 m; cần ống 6 – 8 mm hoặc camera đặt gần hơn.'],
         ['Mật độ 250 px/m có đủ đọc biển số không?', 'Thường cần khoảng 200 – 300 px/m tuỳ cỡ chữ và góc; camera chuyên đọc biển số còn cần tốc độ màn trập nhanh.'],
@@ -4007,7 +4007,7 @@ export const ARTICLES = [
           'Car parks and yards needing observation / detection: wide lens, mounted high.',
           'Night, heavy compression and dirty lenses reduce detail – leave a 20–30 % margin.'] },
       ],
-      app: 'In tCamKit, right-click a camera tile › Stream info & quality shows the real resolution and bitrate – use the real horizontal pixel count for DORI; digital zoom in tLive (scroll on a tile) quickly checks whether faces at the entrance are clear.',
+      app: 'Calculate it right away with the Camera identification distance (DORI) tool on this site. In tCamKit, right-click a camera tile › Stream info & quality shows the real resolution and bitrate – use the real horizontal pixel count for DORI; digital zoom in tLive (scroll on a tile) quickly checks whether faces at the entrance are clear.',
       faq: [
         ['Can a 4MP camera identify a person at 10 m?', 'Not with a 2.8 mm (≈ 90°) lens – only about 5 m; use a 6–8 mm lens or mount it closer.'],
         ['Is 250 px/m enough to read licence plates?', 'Usually about 200–300 px/m depending on character size and angle; dedicated plate cameras also need a fast shutter.'],
