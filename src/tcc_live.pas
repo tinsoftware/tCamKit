@@ -14,7 +14,7 @@ interface
 
 uses
   Classes, SysUtils, Math, Controls, Graphics, ExtCtrls, StdCtrls, ComCtrls, Forms, Dialogs, LCLType, Menus, Types,
-  tcc_ui, tcc_menu, tcc_modes, tcc_view, tcc_cams, tcc_stream, tcc_events;
+  tcc_ui, tcc_menu, tcc_modes, tcc_view, tcc_cams, tcc_stream, tcc_events, tcc_audit;
 
 type
   TSlot = record
@@ -119,6 +119,12 @@ type
     FDetSrc: string;
     FDetCancel, FLoading: Boolean;
     BtnRec, BtnPrev, BtnNext, BtnGrid, BtnEvents: TTccButton;
+    // kiểm tra hệ thống (tcc_audit) – việc nền chỉ ghi các trường FAud*, AuditDone đọc trên luồng giao diện
+    FAudCams: TCameras;
+    FAudRoot, FAudFile, FAudErr: string;
+    FAudRep: TAuditReport;
+    FAudState: TAuditState;
+    FAuditing: Boolean;
     procedure LoadList;
     procedure FillTree;
     procedure BuildSlots;
@@ -133,6 +139,10 @@ type
     procedure PumpEvents;
     procedure EventsClick(Sender: TObject);
     procedure HealthClick(Sender: TObject);
+    procedure AuditClick(Sender: TObject);
+    procedure WorkAudit;
+    procedure CancelAudit;
+    procedure AuditDone(Ok: Boolean; const Err: string);
     procedure MapClick(Sender: TObject);
     function IsAlerting(const ACamId: string; Ch: Integer): Boolean;
     procedure EventPick(const ACamId: string; Ch: Integer);
@@ -244,6 +254,7 @@ type
     { kiểm thử / ảnh chụp (TCC_DLG=events): mở hộp thoại Sự kiện }
     procedure TestEvents;
     procedure TestHealth;
+    procedure TestAudit;
     procedure TestMap;
     procedure OverviewClick(Sender: TObject);
   end;
@@ -719,6 +730,8 @@ begin
     _('Sơ đồ mặt bằng: đặt camera lên ảnh bản vẽ của từng địa điểm, bấm điểm để xem kênh – điểm nháy cam khi có cảnh báo');
   AddBtn(_('Sức khoẻ'), 'activity', bkLight, @HealthClick).Hint :=
     _('Sức khoẻ camera / đầu ghi (ổ cứng, giờ, kênh, firmware) và báo cáo bàn giao lắp đặt – chỉ đọc');
+  AddBtn(_('Kiểm tra hệ thống'), 'list-checks', bkLight, @AuditClick).Hint :=
+    _('Kiểm tra cấu hình toàn hệ thống: sức khoẻ, luồng phụ, tài khoản / mật khẩu, xem từ xa, dung lượng ghi – chấm điểm và gợi ý sửa (chỉ đọc)');
   BtnEvents.Hint := _('Cảnh báo do camera / đầu ghi phát hiện: chuyển động, vượt hàng rào, xâm nhập, người / xe, che camera, mất tín hiệu');
   FAlertKeys := TStringList.Create;
 
@@ -2223,6 +2236,11 @@ begin
   MapClick(nil);
 end;
 
+procedure TLiveView.TestAudit;
+begin
+  AuditClick(nil);
+end;
+
 procedure TLiveView.TestHealth;
 begin
   HealthClick(nil);
@@ -2271,6 +2289,88 @@ begin
     Exit;
   end;
   ShowHealth(Self, a);
+end;
+
+{ ───────── kiểm tra cấu hình toàn hệ thống (chỉ đọc) ───────── }
+
+procedure TLiveView.AuditClick(Sender: TObject);
+begin
+  if Length(FCams) = 0 then
+  begin
+    SetStatus(_('Chưa có camera nào – thêm camera trước khi kiểm tra.'));
+    Exit;
+  end;
+  if Busy then
+  begin
+    Info(_('Đang có việc chạy – chờ xong rồi thử lại.'));
+    Exit;
+  end;
+  // báo cáo nêu điểm yếu của hệ thống (tài khoản, mở cổng…) – việc của người quản trị
+  if not RequireAdmin(_('Việc này cần quyền quản trị tCamKit.')) then
+    Exit;
+  FAudCams := System.Copy(FCams);
+  FAudRoot := OutRoot;
+  FAudFile := '';
+  FAudErr := '';
+  FAudState := Default(TAuditState);
+  FAuditing := RunWork(@WorkAudit, _('Đang kiểm tra hệ thống'), @AuditDone, @CancelAudit);
+end;
+
+procedure TLiveView.WorkAudit;
+var
+  o: TAuditOptions;
+  L: TStringList;
+  fn: string;
+begin
+  o := DefaultAuditOptions;
+  o.StreamTest := FFmpegExe <> '';
+  o.RecRoot := FAudRoot;
+  FAudRep := AuditSystem(FAudCams, o, FAudState);
+  if FAudRep.Cancelled then
+    Exit;
+  fn := IncludeTrailingPathDelimiter(FAudRoot) + 'kiem-tra-he-thong_' + FormatDateTime('yyyy-mm-dd_hh-nn', Now) + '.html';   {noi18n}
+  L := TStringList.Create;
+  try
+    try
+      ForceDirectories(FAudRoot);
+      L.Text := AuditHtml(FAudRep);
+      L.WriteBOM := False;
+      L.SaveToFile(fn);
+      FAudFile := fn;
+    except
+      on E: Exception do
+        FAudErr := E.Message;
+    end;
+  finally
+    L.Free;
+  end;
+end;
+
+procedure TLiveView.CancelAudit;
+begin
+  FAudState.Cancel := True;
+end;
+
+procedure TLiveView.AuditDone(Ok: Boolean; const Err: string);
+begin
+  FAuditing := False;
+  FAudCams := nil;
+  if not Ok then
+  begin
+    Fail(Err);
+    Exit;
+  end;
+  if FAudRep.Cancelled then
+  begin
+    SetStatus(_('Đã dừng kiểm tra hệ thống.'));
+    Exit;
+  end;
+  SetStatus(Format(_('Kiểm tra hệ thống: %d / 100 điểm'), [FAudRep.Score]));
+  if FAudFile <> '' then
+    OpenInShell(FAudFile)
+  else if FAudErr <> '' then
+    Fail(_('Không ghi được báo cáo: ') + FAudErr);
+  Info(AuditSummary(FAudRep, 3) + IfThen(FAudFile <> '', LineEnding + LineEnding + Format(_('Báo cáo đầy đủ: %s'), [FAudFile]), ''));
 end;
 
 procedure TLiveView.EventPick(const ACamId: string; Ch: Integer);
@@ -2331,6 +2431,8 @@ var
   jp: TJPEGImage;
   dirty, hidden: Boolean;
 begin
+  if FAuditing and Busy and (FAudState.Total > 0) then
+    SetJobMsg(Format(_('Đang kiểm tra hệ thống %d / %d'), [FAudState.Done, FAudState.Total]));
   // cảnh báo từ camera: vẫn nghe khi tLive ẩn (nhật ký, tRec, MCP dùng) – nhẹ, mỗi thiết bị một kết nối
   if GetTickCount64 >= FEvCheckAt then
   begin

@@ -64,6 +64,8 @@ type
     { Cancel (tuỳ chọn): gọi từ luồng giao diện khi bấm dòng trạng thái / rời chế độ – phải làm việc nền kết thúc sớm (VD dừng ffmpeg) }
     function RunWork(W: TWorkProc; const Msg: string; Done: TJobDone; Cancel: TWorkProc = nil): Boolean;
     function Busy: Boolean;
+    { đổi chữ của việc nền đang chạy (tiến độ "3 / 12") – dòng trạng thái cập nhật ở lần Tick sau }
+    procedure SetJobMsg(const Msg: string);
     procedure CancelJob;
     procedure StatusClick(Sender: TObject);
     { trưng bày (kiosk): ẩn / hiện thanh nút và dòng trạng thái }
@@ -338,6 +340,12 @@ end;
 function TModeView.Busy: Boolean;
 begin
   Result := FJob <> nil;
+end;
+
+procedure TModeView.SetJobMsg(const Msg: string);
+begin
+  if FJob <> nil then
+    FJobMsg := Msg;
 end;
 
 function TModeView.RunFF(const Args: array of string; TotalSec: Double; const Msg: string; Done: TJobDone): Boolean;

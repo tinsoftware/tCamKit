@@ -25,7 +25,7 @@ implementation
 
 uses
   {$IFDEF UNIX}BaseUnix,{$ENDIF} StrUtils, Math, DateUtils, fpjson, jsonparser, base64,
-  tcc_brand, tcc_sys, tcc_cams, tcc_stream, tcc_onvif, tcc_timeline, tcc_tools, tcc_events, tcc_health, tcc_lock, tcc_gateway;
+  tcc_brand, tcc_sys, tcc_cams, tcc_stream, tcc_onvif, tcc_timeline, tcc_tools, tcc_events, tcc_health, tcc_lock, tcc_gateway, tcc_audit;
 
 const
   PROTO_VERSIONS: array[0..2] of string = ('2025-06-18', '2025-03-26', '2024-11-05');   {noi18n}
@@ -461,6 +461,45 @@ begin
   Result.Add('devices', arr);
 end;
 
+{ kiểm tra cấu hình toàn hệ thống (tcc_audit – chỉ đọc): sức khoẻ, luồng phụ, cấu hình đã lưu, kế hoạch lưu trữ. Kênh riêng tư không được
+  thử luồng / không có trong kết quả (tcc_audit bỏ sẵn); mật khẩu chỉ so trong bộ nhớ, không bao giờ trả về }
+function ToolSystemAudit(Args: TJSONObject): TJSONObject;
+var
+  a, sel: TCameras;
+  i: Integer;
+  site: string;
+  opt: TAuditOptions;
+  st: TAuditState;
+  rep: TAuditReport;
+  d: TJSONData;
+begin
+  a := LoadCams;
+  site := JStr(Args, 'site');
+  sel := nil;
+  for i := 0 to High(a) do
+    if (site = '') or SameText(a[i].Site, site) then
+    begin
+      SetLength(sel, Length(sel) + 1);
+      sel[High(sel)] := a[i];
+    end;
+  if Length(sel) = 0 then
+    raise EMcpError.Create('no devices – add cameras in tCamKit first (or check the site name with list_devices)');   {noi18n}
+  opt := DefaultAuditOptions;
+  opt.StreamTest := JBool(Args, 'stream_test', True) and (FFmpegExe <> '');
+  opt.StreamSecs := EnsureRange(JInt(Args, 'seconds', 6), 5, 30);
+  opt.RecRoot := RecRoot(Args);
+  st := Default(TAuditState);
+  rep := AuditSystem(sel, opt, st);
+  d := GetJSON(AuditJson(rep));
+  if d is TJSONObject then
+    Result := TJSONObject(d)
+  else
+  begin
+    d.Free;
+    raise EMcpError.Create('audit failed');   {noi18n}
+  end;
+end;
+
 { cảnh báo do camera / đầu ghi phát hiện (nhật ký tcc_events – tLive / Gateway ghi) }
 function ToolCameraEvents(Args: TJSONObject): TJSONObject;
 var
@@ -752,6 +791,15 @@ begin
     'Health of cameras / NVRs: HDD status and free space, clock drift vs this computer, NVR channels offline, model, serial, firmware ' +
     'and release date, with findings (good / warning / danger). Read-only – never changes device settings.',
     Schema(['device', 'string', 'Device id, name or number from list_devices (optional – all devices, max 64)'], [])));
+  Result.Add(Tool('system_audit', 'System configuration audit',
+    'Audits the whole CCTV setup read-only: device health (HDD, clock, offline channels, firmware age), a short test of each visible ' +
+    'channel''s sub stream (codec, bitrate, fps), saved-configuration checks (admin account used for viewing, one password shared by several ' +
+    'devices, RTSP over a public address without VPN, no backup address / site, hidden channels still recording) and a storage plan from ' +
+    'real recording sizes. Returns a score 0–100, grade and findings with suggestions. Never returns passwords; private channels are skipped. ' +
+    'Takes 10 s – a few minutes.',
+    Schema(['site', 'string', 'Only devices of this site (optional)', 'stream_test', 'boolean', 'Test sub streams (default true)',
+      'seconds', 'integer', 'Seconds per stream test (5–30, default 6)',
+      'folder', 'string', 'Recordings root folder for the storage plan (optional – default: tCamKit output folder)'], [])));
   Result.Add(Tool('camera_events', 'Camera alerts',
     'Alerts detected by the cameras / NVRs themselves – motion, line crossing, intrusion, person, vehicle, tamper, video loss – ' +
     'newest first, with device, channel and time.',
@@ -823,6 +871,7 @@ begin
     'gateway_events': Result := ToolGatewayEvents(Args);
     'camera_events': Result := ToolCameraEvents(Args);
     'device_health': Result := ToolDeviceHealth(Args);
+    'system_audit': Result := ToolSystemAudit(Args);
     'snapshot':
       begin
         Result := ToolSnapshot(Args, img);
