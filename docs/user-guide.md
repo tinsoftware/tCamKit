@@ -345,6 +345,12 @@ tRec (timeline) reads the Gateway's recordings.
 7. **Smooth phone view (HLS, since 1.0):** the Gateway channel page has **Smooth view (HLS, low data)** – the sub stream with audio, using far
    less mobile data than the live picture. It runs only while someone watches and stops after 60 idle seconds. H.265 sub streams may not
    play in browsers – use the live picture then.
+8. **Nightly recording self-check (since 1.0.3):** every day at 03:30 the Gateway checks **yesterday's** recordings of channels set to record:
+   **gaps** longer than 5 minutes during recording hours, channels that **recorded nothing all day**, **damaged files** (0 bytes, too small,
+   unreadable) and actual retention versus the setting. Problems (or a change from the previous night) are sent to Telegram; the result also shows
+   on the Gateway web page, MQTT `<topic>/rec_check` and a Home Assistant "Recording check" sensor. `--gateway set --rec-check on|off
+   --rec-check-at 03:30 --rec-check-gap 5` · run now: `--gateway rec-check [--date …]` (exit code 3 = problems). Light on a Raspberry Pi: only the
+   first / last file of each continuous run and suspicious files are test-read.
 
 Windows: the firewall asks the first time the web page starts – allow **Private networks** so phones on the network (or via Tailscale) can open it. Needs ffmpeg and curl. Channels are recorded by stream copy (no re-encoding), so CPU use is very low; motion detection uses the sub stream scaled down at 2 frames per second.
 

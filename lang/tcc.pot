@@ -562,7 +562,7 @@ msgstr ""
 msgid "Đang dò %d kênh… %d%%"
 msgstr ""
 
-#: src/tcc_camdlg.pas:500 src/tcc_cams.pas:604 src/tcc_cli.pas:503 src/tcc_cli.pas:512
+#: src/tcc_camdlg.pas:500 src/tcc_cams.pas:604 src/tcc_cli.pas:504 src/tcc_cli.pas:513
 msgid "Kênh %d"
 msgstr ""
 
@@ -570,7 +570,7 @@ msgstr ""
 msgid "Đầu ghi có %d kênh (đọc qua %s), đã lấy tên kênh."
 msgstr ""
 
-#: src/tcc_camdlg.pas:519 src/tcc_cli.pas:542 src/tcc_live.pas:3731
+#: src/tcc_camdlg.pas:519 src/tcc_cli.pas:543 src/tcc_live.pas:3731
 msgid "Không kênh nào trả về hình (kiểm tra tài khoản, mật khẩu, RTSP)."
 msgstr ""
 
@@ -670,419 +670,443 @@ msgstr ""
 msgid "Cách dùng:"
 msgstr ""
 
-#: src/tcc_cli.pas:136
+#: src/tcc_cli.pas:137
 msgid "      máy chủ MCP chỉ đọc cho trợ lý AI (Claude, Cursor, VS Code…) – không bao giờ trả mật khẩu camera"
 msgstr ""
 
-#: src/tcc_cli.pas:138
+#: src/tcc_cli.pas:139
 msgid "      kết nối extension trình duyệt tKit tinsoftware (chuột phải IP camera › Mở camera trong tCamKit)"
 msgstr ""
 
-#: src/tcc_cli.pas:140
+#: src/tcc_cli.pas:141
 msgid "Hãng:"
 msgstr ""
 
-#: src/tcc_cli.pas:141
+#: src/tcc_cli.pas:142
 msgid "Mật khẩu camera lưu mã hóa trong thư mục dữ liệu, chỉ đọc được trên máy này."
 msgstr ""
 
-#: src/tcc_cli.pas:149 src/tcc_cli.pas:1696
+#: src/tcc_cli.pas:150 src/tcc_cli.pas:1744
 msgid "Không mở được danh sách camera đã lưu (mã hóa trên máy khác hoặc mất cam.key). Tệp cũ sẽ được giữ lại khi lưu."
 msgstr ""
 
-#: src/tcc_cli.pas:204
+#: src/tcc_cli.pas:205
 msgid "Thiếu hãng hoặc địa chỉ IP."
 msgstr ""
 
-#: src/tcc_cli.pas:209
+#: src/tcc_cli.pas:210
 msgid "Hãng không có trong danh sách – xem --brands."
 msgstr ""
 
-#: src/tcc_cli.pas:216
+#: src/tcc_cli.pas:217
 msgid "Hãng này không có mẫu đường dẫn – dùng --onvif để lấy từ camera."
 msgstr ""
 
-#: src/tcc_cli.pas:241
+#: src/tcc_cli.pas:242
 msgid "%d kênh"
 msgstr ""
 
-#: src/tcc_cli.pas:270
+#: src/tcc_cli.pas:271
 msgid "Cần tên, --brand và --host (hoặc --url)."
 msgstr ""
 
-#: src/tcc_cli.pas:298 src/tcc_cli.pas:957
+#: src/tcc_cli.pas:299 src/tcc_cli.pas:964
 msgid "Đã xoá."
 msgstr ""
 
-#: src/tcc_cli.pas:301 src/tcc_cli.pas:406 src/tcc_cli.pas:496
+#: src/tcc_cli.pas:302 src/tcc_cli.pas:407 src/tcc_cli.pas:497
 msgid "Không có camera này."
 msgstr ""
 
-#: src/tcc_cli.pas:312
+#: src/tcc_cli.pas:313
 msgid "Không có tệp: "
 msgstr ""
 
-#: src/tcc_cli.pas:319 src/tcc_live.pas:2731
+#: src/tcc_cli.pas:320 src/tcc_live.pas:2731
 msgid "Không đọc được camera nào trong tệp."
 msgstr ""
 
-#: src/tcc_cli.pas:323 src/tcc_live.pas:2740
+#: src/tcc_cli.pas:324 src/tcc_live.pas:2740
 msgid "Đã thêm %d camera."
 msgstr ""
 
-#: src/tcc_cli.pas:325
+#: src/tcc_cli.pas:326
 msgid "%d camera cần nhập lại mật khẩu (tệp gốc không mang mật khẩu đọc được)."
 msgstr ""
 
-#: src/tcc_cli.pas:348 src/tcc_scan.pas:325
+#: src/tcc_cli.pas:349 src/tcc_scan.pas:325
 msgid "Dải mạng không hợp lệ – nhập dạng 192.168.1 (hoặc 192.168.1.0/24)."
 msgstr ""
 
-#: src/tcc_cli.pas:367 src/tcc_scan.pas:408
+#: src/tcc_cli.pas:368 src/tcc_scan.pas:408
 msgid "chưa kích hoạt"
 msgstr ""
 
-#: src/tcc_cli.pas:368
+#: src/tcc_cli.pas:369
 msgid "%d thiết bị."
 msgstr ""
 
-#: src/tcc_cli.pas:504
+#: src/tcc_cli.pas:505
 msgid "%d kênh (theo %s)."
 msgstr ""
 
-#: src/tcc_cli.pas:515 src/tcc_cli.pas:552
+#: src/tcc_cli.pas:516 src/tcc_cli.pas:553
 msgid "Đã lưu: %d kênh."
 msgstr ""
 
-#: src/tcc_cli.pas:570
+#: src/tcc_cli.pas:571
 msgid "Hãng / thiết bị này chưa hỗ trợ xem lại qua RTSP (Hikvision, Ezviz, Dahua, Imou, KBVision, Uniview)."
 msgstr ""
 
-#: src/tcc_cli.pas:581
+#: src/tcc_cli.pas:582
 msgid "Thiếu hoặc sai --from (VD: \"2026-01-31 08:30\")."
 msgstr ""
 
-#: src/tcc_cli.pas:596 src/tcc_cli.pas:734 src/tcc_cli.pas:775 src/tcc_cli.pas:1770
+#: src/tcc_cli.pas:597 src/tcc_cli.pas:735 src/tcc_cli.pas:776 src/tcc_cli.pas:1818
 msgid "Chưa có ffmpeg."
 msgstr ""
 
-#: src/tcc_cli.pas:646
+#: src/tcc_cli.pas:647
 msgid "Không thấy thư mục ghi của camera này."
 msgstr ""
 
-#: src/tcc_cli.pas:678
+#: src/tcc_cli.pas:679
 msgid "%d tệp · %d phút video"
 msgstr ""
 
-#: src/tcc_cli.pas:704
+#: src/tcc_cli.pas:705
 msgid "Cần ít nhất 2 camera, tệp ra .mp4, --from và --to (VD: \"2026-01-31 08:30\")."
 msgstr ""
 
-#: src/tcc_cli.pas:729 src/tcc_cli.pas:770 src/tcc_cli.pas:1779 src/tcc_cli.pas:1793
+#: src/tcc_cli.pas:730 src/tcc_cli.pas:771 src/tcc_cli.pas:1827 src/tcc_cli.pas:1841
 msgid "Không có đoạn ghi nào trong khoảng thời gian này."
 msgstr ""
 
-#: src/tcc_cli.pas:761
+#: src/tcc_cli.pas:762
 msgid "Cần --from và --to (VD: \"2026-01-31 08:30\"), --to sau --from."
 msgstr ""
 
-#: src/tcc_cli.pas:869
+#: src/tcc_cli.pas:870
 msgid "Cấu hình:"
 msgstr ""
 
-#: src/tcc_cli.pas:870
+#: src/tcc_cli.pas:871
 msgid "Giữ bản ghi %d ngày · ổ dùng tối đa %d%% · thư mục %s"
 msgstr ""
 
-#: src/tcc_cli.pas:872
+#: src/tcc_cli.pas:873
 msgid "Ghi trước sự kiện: %d giây (kênh ghi theo chuyển động)"
 msgstr ""
 
-#: src/tcc_cli.pas:874
+#: src/tcc_cli.pas:875
 msgid "Web: cổng %d, địa chỉ nghe %s, tài khoản %s"
 msgstr ""
 
-#: src/tcc_cli.pas:876
+#: src/tcc_cli.pas:877
 msgid "Web: tắt (chưa đặt mật khẩu – tCamKit-cli --gateway web-pass)"
 msgstr ""
 
-#: src/tcc_cli.pas:878
+#: src/tcc_cli.pas:879
 msgid "Telegram: đã cài đặt"
 msgstr ""
 
-#: src/tcc_cli.pas:880
+#: src/tcc_cli.pas:881
 msgid "Telegram: chưa cài đặt"
 msgstr ""
 
-#: src/tcc_cli.pas:883
+#: src/tcc_cli.pas:884
 msgid "MQTT: %s:%d, chủ đề %s, tài khoản %s, Home Assistant tự nhận: %s"
 msgstr ""
 
-#: src/tcc_cli.pas:884
+#: src/tcc_cli.pas:885
 msgid "bật"
 msgstr ""
 
-#: src/tcc_cli.pas:884
+#: src/tcc_cli.pas:885
 msgid "tắt"
 msgstr ""
 
-#: src/tcc_cli.pas:886
+#: src/tcc_cli.pas:887
 msgid "MQTT: tắt"
 msgstr ""
 
-#: src/tcc_cli.pas:894
+#: src/tcc_cli.pas:889
+msgid "Tự kiểm tra bản ghi: mỗi ngày lúc %s (báo mất đoạn dài hơn %d phút)"
+msgstr ""
+
+#: src/tcc_cli.pas:891
+msgid "Tự kiểm tra bản ghi: tắt"
+msgstr ""
+
+#: src/tcc_cli.pas:899
 msgid "kênh"
 msgstr ""
 
-#: src/tcc_cli.pas:896
+#: src/tcc_cli.pas:901
 msgid "chuyển động"
 msgstr ""
 
-#: src/tcc_cli.pas:928
+#: src/tcc_cli.pas:935
 msgid "Chưa có kênh nào – thêm bằng: tCamKit-cli --gateway channel <camera> --record always"
 msgstr ""
 
-#: src/tcc_cli.pas:938
+#: src/tcc_cli.pas:945
 msgid "Không thấy camera trong danh sách."
 msgstr ""
 
-#: src/tcc_cli.pas:976
+#: src/tcc_cli.pas:983
 msgid "--record: always | schedule | motion | off"
 msgstr ""
 
-#: src/tcc_cli.pas:984
+#: src/tcc_cli.pas:991
 msgid "Sai --hours (VD: \"1-5 08:00-18:00; 6 08:00-12:00\", 1 = thứ Hai … 7 = Chủ nhật)."
 msgstr ""
 
-#: src/tcc_cli.pas:1019
+#: src/tcc_cli.pas:1026
+msgid "--rec-check: on | off"
+msgstr ""
+
+#: src/tcc_cli.pas:1034
+msgid "Sai --rec-check-at (giờ dạng HH:MM, VD 03:30)."
+msgstr ""
+
+#: src/tcc_cli.pas:1044
 msgid "Mật khẩu web của Gateway (ít nhất 8 ký tự): "
 msgstr ""
 
-#: src/tcc_cli.pas:1022 src/tcc_cli.pas:1734 src/tcc_settings.pas:1113
+#: src/tcc_cli.pas:1047 src/tcc_cli.pas:1782 src/tcc_settings.pas:1113
 msgid "Mật khẩu quá ngắn."
 msgstr ""
 
-#: src/tcc_cli.pas:1027
+#: src/tcc_cli.pas:1052
 msgid "Đã đặt mật khẩu web (chỉ lưu bản băm)."
 msgstr ""
 
-#: src/tcc_cli.pas:1040
+#: src/tcc_cli.pas:1065
 msgid "Token bot Telegram (từ @BotFather): "
 msgstr ""
 
-#: src/tcc_cli.pas:1046
+#: src/tcc_cli.pas:1071
 msgid "Đã lưu cài đặt Telegram (token mã hóa)."
 msgstr ""
 
-#: src/tcc_cli.pas:1057
+#: src/tcc_cli.pas:1082
 msgid "Đã tắt MQTT."
 msgstr ""
 
-#: src/tcc_cli.pas:1063
+#: src/tcc_cli.pas:1088
 msgid "Thiếu --host (địa chỉ broker MQTT, VD 192.168.1.10)."
 msgstr ""
 
-#: src/tcc_cli.pas:1072
+#: src/tcc_cli.pas:1097
 msgid "Sai --topic (không trống, không có ký tự + #)."
 msgstr ""
 
-#: src/tcc_cli.pas:1087
+#: src/tcc_cli.pas:1112
 msgid "Mật khẩu broker MQTT (Enter = giữ nguyên / không có): "
 msgstr ""
 
-#: src/tcc_cli.pas:1094
+#: src/tcc_cli.pas:1119
 msgid "Đã lưu cài đặt MQTT (mật khẩu mã hóa)."
 msgstr ""
 
-#: src/tcc_cli.pas:1101
+#: src/tcc_cli.pas:1126
 msgid "Đã gửi tin thử tới %s/test."
 msgstr ""
 
-#: src/tcc_cli.pas:1109
+#: src/tcc_cli.pas:1134
 msgid "tCamKit Gateway: thử cảnh báo"
 msgstr ""
 
-#: src/tcc_cli.pas:1111
+#: src/tcc_cli.pas:1136
 msgid "Đã gửi."
 msgstr ""
 
-#: src/tcc_cli.pas:1120 src/tcc_gateway.pas:2364
+#: src/tcc_cli.pas:1150
+msgid "Sai --date (dạng yyyy-mm-dd)."
+msgstr ""
+
+#: src/tcc_cli.pas:1156
+msgid "Chưa có kênh nào đặt ghi (tCamKit-cli --gateway channel <camera> --record always)."
+msgstr ""
+
+#: src/tcc_cli.pas:1168 src/tcc_gateway.pas:3223
 msgid "Đã xoá %d đoạn ghi cũ (%s)"
 msgstr ""
 
-#: src/tcc_cli.pas:1126
+#: src/tcc_cli.pas:1174
 msgid "Chạy lệnh sau trong cửa sổ quản trị (Gateway tự chạy khi đăng nhập Windows):"
 msgstr ""
 
-#: src/tcc_cli.pas:1139
+#: src/tcc_cli.pas:1187
 msgid "Đã ghi:"
 msgstr ""
 
-#: src/tcc_cli.pas:1140
+#: src/tcc_cli.pas:1188
 msgid "Bật dịch vụ (tự chạy khi khởi động máy):"
 msgstr ""
 
-#: src/tcc_cli.pas:1157
+#: src/tcc_cli.pas:1205
 msgid "Mật khẩu sao lưu: "
 msgstr ""
 
-#: src/tcc_cli.pas:1204
+#: src/tcc_cli.pas:1252
 msgid "Đã khôi phục %d camera."
 msgstr ""
 
-#: src/tcc_cli.pas:1297
+#: src/tcc_cli.pas:1345
 msgid "Bitrate mỗi camera: %d kbps"
 msgstr ""
 
-#: src/tcc_cli.pas:1299
+#: src/tcc_cli.pas:1347
 msgid "Ổ %s TB lưu được khoảng %s ngày."
 msgstr ""
 
-#: src/tcc_cli.pas:1304
+#: src/tcc_cli.pas:1352
 msgid "Cần khoảng %s cho %d camera trong %s ngày → nên dùng ổ %s."
 msgstr ""
 
-#: src/tcc_cli.pas:1336
+#: src/tcc_cli.pas:1384
 msgid "Nghe sự kiện: %s (%s)"
 msgstr ""
 
-#: src/tcc_cli.pas:1340 src/tcc_cli.pas:1409 src/tcc_cli.pas:1439 src/tcc_cli.pas:1499
+#: src/tcc_cli.pas:1388 src/tcc_cli.pas:1457 src/tcc_cli.pas:1487 src/tcc_cli.pas:1547
 msgid "Không thấy thiết bị."
 msgstr ""
 
-#: src/tcc_cli.pas:1359 src/tcc_cli.pas:1561 src/tcc_evdlg.pas:290 src/tcc_evdlg.pas:379
+#: src/tcc_cli.pas:1407 src/tcc_cli.pas:1609 src/tcc_evdlg.pas:290 src/tcc_evdlg.pas:379
 msgid "bắt đầu"
 msgstr ""
 
-#: src/tcc_cli.pas:1359 src/tcc_cli.pas:1561 src/tcc_evdlg.pas:292 src/tcc_evdlg.pas:379
+#: src/tcc_cli.pas:1407 src/tcc_cli.pas:1609 src/tcc_evdlg.pas:292 src/tcc_evdlg.pas:379
 msgid "kết thúc"
 msgstr ""
 
-#: src/tcc_cli.pas:1402
+#: src/tcc_cli.pas:1450
 msgid "Model %s · sê-ri %s · firmware %s %s"
 msgstr ""
 
-#: src/tcc_cli.pas:1449
+#: src/tcc_cli.pas:1497
 msgid "Kiểm tra %s…"
 msgstr ""
 
-#: src/tcc_cli.pas:1466
+#: src/tcc_cli.pas:1514
 msgid "Biên bản bàn giao hệ thống camera%s"
 msgstr ""
 
-#: src/tcc_cli.pas:1508
+#: src/tcc_cli.pas:1556
 msgid "Kiểm tra %d thiết bị…"
 msgstr ""
 
-#: src/tcc_cli.pas:1594
+#: src/tcc_cli.pas:1642
 msgid "cấu hình lỗi / đặt sai chỗ – chạy --mcp-install để sửa"
 msgstr ""
 
-#: src/tcc_cli.pas:1594 src/tcc_cli.pas:1620 src/tcc_settings.pas:1196
+#: src/tcc_cli.pas:1642 src/tcc_cli.pas:1668 src/tcc_settings.pas:1196
 msgid "đã thêm"
 msgstr ""
 
-#: src/tcc_cli.pas:1595 src/tcc_settings.pas:1198
+#: src/tcc_cli.pas:1643 src/tcc_settings.pas:1198
 msgid "có trên máy – chưa thêm"
 msgstr ""
 
-#: src/tcc_cli.pas:1595
+#: src/tcc_cli.pas:1643
 msgid "không thấy trên máy"
 msgstr ""
 
-#: src/tcc_cli.pas:1620 src/tcc_settings.pas:1306 src/tkit_browser.pas:415
+#: src/tcc_cli.pas:1668 src/tcc_settings.pas:1306 src/tkit_browser.pas:415
 msgid "đã gỡ"
 msgstr ""
 
-#: src/tcc_cli.pas:1620 src/tcc_view.pas:463
+#: src/tcc_cli.pas:1668 src/tcc_view.pas:463
 msgid "lỗi"
 msgstr ""
 
-#: src/tcc_cli.pas:1628
+#: src/tcc_cli.pas:1676
 msgid "Lỗi: cần tên trợ lý AI hoặc all – xem --mcp-clients"
 msgstr ""
 
-#: src/tcc_cli.pas:1632
+#: src/tcc_cli.pas:1680
 msgid "Thoát hẳn trợ lý AI (Claude Desktop: chuột phải biểu tượng ở khay hệ thống › Quit) rồi mở lại để nhận máy chủ MCP."
 msgstr ""
 
-#: src/tcc_cli.pas:1654
+#: src/tcc_cli.pas:1702
 msgid "không có"
 msgstr ""
 
-#: src/tcc_cli.pas:1655 src/tkit_browser.pas:460
+#: src/tcc_cli.pas:1703 src/tkit_browser.pas:460
 msgid "đã kết nối"
 msgstr ""
 
-#: src/tcc_cli.pas:1655
+#: src/tcc_cli.pas:1703
 msgid "chưa kết nối"
 msgstr ""
 
-#: src/tcc_cli.pas:1678
+#: src/tcc_cli.pas:1726
 msgid "Không thấy trình duyệt nào (Chrome, Edge, Chromium, Brave, Cốc Cốc, Firefox) trên máy này."
 msgstr ""
 
-#: src/tcc_cli.pas:1702
+#: src/tcc_cli.pas:1750
 msgid "Khoá app: tắt"
 msgstr ""
 
-#: src/tcc_cli.pas:1704
+#: src/tcc_cli.pas:1752
 msgid "Khoá app: bật – vẫn xem trực tiếp, việc khác cần mật khẩu"
 msgstr ""
 
-#: src/tcc_cli.pas:1706
+#: src/tcc_cli.pas:1754
 msgid "Khoá app: bật – khoá cả app khi mở"
 msgstr ""
 
-#: src/tcc_cli.pas:1717
+#: src/tcc_cli.pas:1765
 msgid "Mật khẩu khoá app hiện tại: "
 msgstr ""
 
-#: src/tcc_cli.pas:1721 src/tcc_lock.pas:251
+#: src/tcc_cli.pas:1769 src/tcc_lock.pas:251
 msgid "Sai mật khẩu khoá app (TCC_LOCK_PASS)."
 msgstr ""
 
-#: src/tcc_cli.pas:1728
+#: src/tcc_cli.pas:1776
 msgid "Đã gỡ khoá app."
 msgstr ""
 
-#: src/tcc_cli.pas:1731
+#: src/tcc_cli.pas:1779
 msgid "Mật khẩu khoá app mới (ít nhất 4 ký tự): "
 msgstr ""
 
-#: src/tcc_cli.pas:1741
+#: src/tcc_cli.pas:1789
 msgid "Đã đặt khoá app (chỉ lưu bản băm, trong danh sách camera đã mã hóa)."
 msgstr ""
 
-#: src/tcc_cli.pas:1823
+#: src/tcc_cli.pas:1871
 msgid "Không tìm thấy camera."
 msgstr ""
 
-#: src/tcc_cli.pas:1909 src/tcc_rec.pas:1648
+#: src/tcc_cli.pas:1957 src/tcc_rec.pas:1648
 msgid "Cảnh báo: có đoạn ghi hỏng / đọc dở trong khoảng này – kết quả có thể thiếu."
 msgstr ""
 
-#: src/tcc_cli.pas:1996
+#: src/tcc_cli.pas:2044
 msgid "Thiếu khoá app sau --find-app."
 msgstr ""
 
-#: src/tcc_cli.pas:2026
+#: src/tcc_cli.pas:2074
 msgid "Menu chuột phải Explorer chỉ có trên Windows."
 msgstr ""
 
-#: src/tcc_cli.pas:2032
+#: src/tcc_cli.pas:2080
 msgid "Đã gỡ menu chuột phải Explorer."
 msgstr ""
 
-#: src/tcc_cli.pas:2037
+#: src/tcc_cli.pas:2085
 msgid "Đã thêm menu chuột phải Explorer: %s"
 msgstr ""
 
-#: src/tcc_cli.pas:2047
+#: src/tcc_cli.pas:2095
 msgid "Thiếu đường dẫn file sau --detect."
 msgstr ""
 
-#: src/tcc_cli.pas:2098
+#: src/tcc_cli.pas:2146
 msgid "Tham số không hợp lệ – xem --help."
 msgstr ""
 
@@ -1178,7 +1202,7 @@ msgstr ""
 msgid "Đã xuất %d sự kiện: %s"
 msgstr ""
 
-#: src/tcc_events.pas:118 src/tcc_gateway.pas:1433
+#: src/tcc_events.pas:118 src/tcc_gateway.pas:2272
 msgid "Chuyển động"
 msgstr ""
 
@@ -1302,139 +1326,235 @@ msgstr ""
 msgid "Tệp video được chép nguyên từng byte, không nén lại. Kiểm tra tính nguyên vẹn: tính SHA-256 của tệp và so với mã trên. Giờ ghi theo đồng hồ của máy ghi / đầu ghi."
 msgstr ""
 
-#: src/tcc_gateway.pas:389
+#: src/tcc_gateway.pas:453
 msgid "Chưa cài đặt Telegram (token bot và mã cuộc trò chuyện)."
 msgstr ""
 
-#: src/tcc_gateway.pas:888
+#: src/tcc_gateway.pas:972
 msgid "MQTT: đã kết nối %s:%d (chủ đề %s)"
 msgstr ""
 
-#: src/tcc_gateway.pas:1023
+#: src/tcc_gateway.pas:1021
+msgid "Kiểm tra bản ghi"
+msgstr ""
+
+#: src/tcc_gateway.pas:1129
 msgid "%s: %s"
 msgstr ""
 
-#: src/tcc_gateway.pas:1033
+#: src/tcc_gateway.pas:1139
 msgid "%s: %s – %s"
 msgstr ""
 
-#: src/tcc_gateway.pas:1146
-msgid "Bỏ qua kênh: không còn thiết bị %s trong danh sách."
+#: src/tcc_gateway.pas:1460
+msgid "Không có bản ghi nào cả ngày dù có %d sự kiện chuyển động"
 msgstr ""
 
-#: src/tcc_gateway.pas:1289
-msgid "Sức khoẻ %s: %s"
+#: src/tcc_gateway.pas:1462
+msgid "Không có bản ghi nào cả ngày dù kênh đặt ghi"
 msgstr ""
 
-#: src/tcc_gateway.pas:1292
-msgid "Sức khoẻ thiết bị – %s: %s"
+#: src/tcc_gateway.pas:1482
+msgid "Mất đoạn %s – %s (%d phút)"
 msgstr ""
 
-#: src/tcc_gateway.pas:1336
-msgid "Nghe cảnh báo của camera: %s (%s)"
+#: src/tcc_gateway.pas:1532
+msgid "Tệp hỏng: %s (0 byte)"
 msgstr ""
 
-#: src/tcc_gateway.pas:1397
-msgid "Phát hiện chuyển động %s: %s"
+#: src/tcc_gateway.pas:1539
+msgid "Tệp hỏng: %s (quá nhỏ – %s cho %d phút)"
 msgstr ""
 
-#: src/tcc_gateway.pas:1463
-msgid "Mất kết nối khi ghi: %s – thử lại sau 20 giây"
+#: src/tcc_gateway.pas:1553
+msgid "Tệp hỏng: %s (không đọc được)"
 msgstr ""
 
-#: src/tcc_gateway.pas:1473
-msgid "Thiếu địa chỉ"
-msgstr ""
-
-#: src/tcc_gateway.pas:1476
-msgid "Bắt đầu ghi: %s"
-msgstr ""
-
-#: src/tcc_gateway.pas:1484
-msgid "Không ghi được %s: %s"
-msgstr ""
-
-#: src/tcc_gateway.pas:1492
-msgid "Dừng ghi: %s"
-msgstr ""
-
-#: src/tcc_gateway.pas:1575 src/tcc_gateway.pas:1636
-msgid "Xem HLS %s: %s"
+#: src/tcc_gateway.pas:1559
+msgid "Tệp hỏng: %s (chỉ phát được %d / %d giây)"
 msgstr ""
 
 #: src/tcc_gateway.pas:1583
+msgid "Ổ đầy trước khi đủ %d ngày: chỉ còn bản ghi %d ngày (từ %s, ổ dùng %d%%)"
+msgstr ""
+
+#: src/tcc_gateway.pas:1589
+msgid "Bản ghi cũ hơn %d ngày chưa được xoá (cũ nhất %s)"
+msgstr ""
+
+#: src/tcc_gateway.pas:1652 src/tcc_gateway.pas:1763
+msgid "… và %d vấn đề khác"
+msgstr ""
+
+#: src/tcc_gateway.pas:1740
+msgid "ổn"
+msgstr ""
+
+#: src/tcc_gateway.pas:1742 src/tcc_gateway.pas:1805
+msgid "%d vấn đề"
+msgstr ""
+
+#: src/tcc_gateway.pas:1750
+msgid "Kiểm tra bản ghi ngày %s: %s"
+msgstr ""
+
+#: src/tcc_gateway.pas:1754
+msgid "kênh mới – chưa ghi ngày này"
+msgstr ""
+
+#: src/tcc_gateway.pas:1756
+msgid "%d đoạn, có hình %d / %d phút"
+msgstr ""
+
+#: src/tcc_gateway.pas:1758
+msgid "%d đoạn"
+msgstr ""
+
+#: src/tcc_gateway.pas:1766
+msgid "Lưu trữ: cũ nhất %s (%d ngày, cài đặt %d ngày) · ổ dùng %d%%"
+msgstr ""
+
+#: src/tcc_gateway.pas:1771
+msgid "Chưa có ffprobe – chỉ kiểm tra cỡ tệp."
+msgstr ""
+
+#: src/tcc_gateway.pas:1773
+msgid "Đã đọc thử %d tệp bằng ffprobe."
+msgstr ""
+
+#: src/tcc_gateway.pas:1800
+msgid "Tự kiểm tra bản ghi"
+msgstr ""
+
+#: src/tcc_gateway.pas:1802
+msgid "Ổn – không mất đoạn, không tệp hỏng"
+msgstr ""
+
+#: src/tcc_gateway.pas:1891
+msgid "Bỏ qua kênh: không còn thiết bị %s trong danh sách."
+msgstr ""
+
+#: src/tcc_gateway.pas:2034
+msgid "Sức khoẻ %s: %s"
+msgstr ""
+
+#: src/tcc_gateway.pas:2037
+msgid "Sức khoẻ thiết bị – %s: %s"
+msgstr ""
+
+#: src/tcc_gateway.pas:2116
+msgid "Tự kiểm tra bản ghi ngày %s: %s"
+msgstr ""
+
+#: src/tcc_gateway.pas:2139
+msgid "Tự kiểm tra bản ghi lỗi: %s"
+msgstr ""
+
+#: src/tcc_gateway.pas:2175
+msgid "Nghe cảnh báo của camera: %s (%s)"
+msgstr ""
+
+#: src/tcc_gateway.pas:2236
+msgid "Phát hiện chuyển động %s: %s"
+msgstr ""
+
+#: src/tcc_gateway.pas:2302
+msgid "Mất kết nối khi ghi: %s – thử lại sau 20 giây"
+msgstr ""
+
+#: src/tcc_gateway.pas:2312
+msgid "Thiếu địa chỉ"
+msgstr ""
+
+#: src/tcc_gateway.pas:2315
+msgid "Bắt đầu ghi: %s"
+msgstr ""
+
+#: src/tcc_gateway.pas:2323
+msgid "Không ghi được %s: %s"
+msgstr ""
+
+#: src/tcc_gateway.pas:2331
+msgid "Dừng ghi: %s"
+msgstr ""
+
+#: src/tcc_gateway.pas:2414 src/tcc_gateway.pas:2475
+msgid "Xem HLS %s: %s"
+msgstr ""
+
+#: src/tcc_gateway.pas:2422
 msgid "Bắt đầu xem HLS: %s"
 msgstr ""
 
-#: src/tcc_gateway.pas:1627
+#: src/tcc_gateway.pas:2466
 msgid "Dừng xem HLS: %s (không ai xem)"
 msgstr ""
 
-#: src/tcc_gateway.pas:2015
+#: src/tcc_gateway.pas:2854
 msgid "Ổ ghi còn trống %.0f GB / %.0f GB · chạy từ %s"
 msgstr ""
 
-#: src/tcc_gateway.pas:2027
+#: src/tcc_gateway.pas:2872
 msgid "chuyển động hôm nay: %d"
 msgstr ""
 
-#: src/tcc_gateway.pas:2030
+#: src/tcc_gateway.pas:2875
 msgid "Xem mượt (HLS)"
 msgstr ""
 
-#: src/tcc_gateway.pas:2032
+#: src/tcc_gateway.pas:2877
 msgid "Sự kiện gần đây"
 msgstr ""
 
-#: src/tcc_gateway.pas:2059
+#: src/tcc_gateway.pas:2904
 msgid "Xem trực tiếp (luồng phụ). Bấm một đoạn ghi bên dưới để xem lại."
 msgstr ""
 
-#: src/tcc_gateway.pas:2061
+#: src/tcc_gateway.pas:2906
 msgid "Xem mượt (HLS, ít dữ liệu)"
 msgstr ""
 
-#: src/tcc_gateway.pas:2062
+#: src/tcc_gateway.pas:2907
 msgid "HLS phát được trên iPhone / Safari và Chrome Android. Luồng phụ H.265 có thể không phát trong trình duyệt – khi đó dùng ảnh trực tiếp ở trên."
 msgstr ""
 
-#: src/tcc_gateway.pas:2084 src/tcc_mapdlg.pas:558 src/tcc_rec.pas:688
+#: src/tcc_gateway.pas:2929 src/tcc_mapdlg.pas:558 src/tcc_rec.pas:688
 msgid "Ảnh"
 msgstr ""
 
-#: src/tcc_gateway.pas:2088 src/tcc_rec.pas:457 src/tcc_tool.pas:94
+#: src/tcc_gateway.pas:2933 src/tcc_rec.pas:457 src/tcc_tool.pas:94
 msgid "Xem"
 msgstr ""
 
-#: src/tcc_gateway.pas:2089
+#: src/tcc_gateway.pas:2934
 msgid "Tải"
 msgstr ""
 
-#: src/tcc_gateway.pas:2305
+#: src/tcc_gateway.pas:3151
 msgid "tCamKit Gateway %s – %d kênh, thư mục ghi %s"
 msgstr ""
 
-#: src/tcc_gateway.pas:2307
+#: src/tcc_gateway.pas:3153
 msgid "Chưa có ffmpeg – cài gói ffmpeg (Linux) hoặc chạy tCamKit một lần để tải."
 msgstr ""
 
-#: src/tcc_gateway.pas:2317
+#: src/tcc_gateway.pas:3163
 msgid "Web cho điện thoại: http://<địa chỉ máy này>:%d (tài khoản %s) – xem từ xa qua VPN (Tailscale / WireGuard)"
 msgstr ""
 
-#: src/tcc_gateway.pas:2321
+#: src/tcc_gateway.pas:3167
 msgid "Web tắt: chưa đặt mật khẩu web (tCamKit-cli --gateway web-pass)."
 msgstr ""
 
-#: src/tcc_gateway.pas:2333
+#: src/tcc_gateway.pas:3179
 msgid "MQTT: gửi sự kiện tới %s:%d, chủ đề %s/…"
 msgstr ""
 
-#: src/tcc_gateway.pas:2373
+#: src/tcc_gateway.pas:3232
 msgid "Đang dừng Gateway…"
 msgstr ""
 
-#: src/tcc_gateway.pas:2435
+#: src/tcc_gateway.pas:3300
 msgid "Chưa cài đặt MQTT (tCamKit-cli --gateway mqtt --host …)."
 msgstr ""
 

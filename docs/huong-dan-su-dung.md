@@ -336,6 +336,11 @@ tRec (thanh thời gian) đọc được bản ghi của Gateway.
 7. **Xem mượt trên điện thoại (HLS, từ 1.0):** trang kênh của web Gateway có **Xem mượt (HLS, ít dữ liệu)** – phát luồng phụ có tiếng, tốn ít 4G hơn
    nhiều so với ảnh trực tiếp. Gateway chỉ chạy khi có người xem, tự dừng sau 60 giây không ai xem. Luồng phụ H.265 có thể không phát trong
    trình duyệt – khi đó dùng ảnh trực tiếp.
+8. **Tự kiểm tra bản ghi mỗi đêm (từ 1.0.3):** mỗi ngày lúc 03:30 Gateway rà bản ghi **ngày hôm trước** của các kênh đặt ghi: **mất đoạn** dài hơn
+   5 phút trong giờ phải ghi, kênh **không ghi gì cả ngày**, **tệp hỏng** (0 byte, quá nhỏ, không đọc được), và số ngày lưu thực tế so với cài đặt.
+   Có vấn đề (hoặc khác đêm trước) thì báo Telegram; kết quả có ở trang web của Gateway, MQTT `<chủ đề>/rec_check` và cảm biến Home Assistant
+   "Kiểm tra bản ghi". `--gateway set --rec-check on|off --rec-check-at 03:30 --rec-check-gap 5` · kiểm tra ngay: `--gateway rec-check [--date …]`
+   (mã thoát 3 = có vấn đề). Nhẹ cho Raspberry Pi: chỉ đọc thử tệp đầu / cuối mỗi đoạn liền và tệp nghi ngờ.
 
 Windows: lần đầu chạy web, tường lửa sẽ hỏi – cho phép **Private networks** để điện thoại trong mạng (hoặc qua Tailscale) mở được trang. Cần: ffmpeg, curl. Mỗi kênh ghi chép nguyên hình (không nén lại) nên CPU rất nhẹ; phát hiện chuyển động dùng luồng phụ thu nhỏ 2 hình / giây.
 
