@@ -112,6 +112,13 @@ so với máy tính, **kênh đầu ghi mất kết nối**, model, số sê-ri,
 không đổi cấu hình, không đặt lại giờ, không nâng cấp firmware. **Báo cáo bàn giao…** tạo trang HTML (in / lưu PDF từ trình duyệt) cho chủ nhà
 / khách hàng: địa điểm, từng thiết bị, ảnh chụp từng kênh, ổ cứng và số ngày lưu ước tính, kết luận – **không có tài khoản / mật khẩu**.
 
+**Kiểm tra hệ thống (từ 1.0.3):** nút **Kiểm tra hệ thống** (cạnh Sức khoẻ) rà soát cấu hình toàn bộ camera / đầu ghi và chấm điểm 0 – 100:
+sức khoẻ thiết bị (ổ cứng, giờ lệch, kênh mất kết nối, firmware cũ), thử ngắn luồng phụ từng kênh (H.265 ở luồng phụ, bitrate quá cao, FPS
+thấp / lỗi luồng), tài khoản (đang dùng admin, thiết bị không mật khẩu, **nhiều thiết bị dùng chung một mật khẩu** – chỉ so trong máy, không
+ghi mật khẩu ra), xem từ xa qua địa chỉ Internet thay vì VPN, kênh ẩn mà vẫn ghi, ổ ghi sắp đầy. Mỗi kết luận có gợi ý sửa; báo cáo HTML
+`kiem-tra-he-thong_<ngày>.html` (in / lưu PDF được, không chứa tài khoản / mật khẩu). Chỉ đọc – không đổi cấu hình, không thử mật khẩu; khoá app
+bật thì cần mật khẩu.
+
 **Sơ đồ mặt bằng (từ 0.7):** nút **Sơ đồ** – mỗi địa điểm một ảnh bản vẽ (ảnh chụp bản vẽ, ảnh màn hình bản đồ, sơ đồ vẽ tay…). Bật
 **Đặt camera**, chọn kênh rồi bấm vào ảnh để đặt; kéo để dời, chuột phải để bỏ. Khi xem: bấm điểm camera để xem kênh đó trên lưới; điểm
 **nháy cam** khi kênh đang có cảnh báo từ camera. Ảnh và vị trí chỉ lưu trên máy (`maps/`, `maps.json` trong thư mục dữ liệu).
@@ -228,6 +235,9 @@ tScan **chỉ đọc**: không thử mật khẩu, không đổi cấu hình thi
 - **Gói bằng chứng:** video đang chọn trong danh sách (hoặc đoạn Shift + kéo) → thư mục `Video\tCamKit\bang-chung\bang-chung_<camera>_<giờ>\` gồm
   video **chép nguyên từng byte**, mã **SHA-256**, ảnh tóm tắt 12 khung hình, `manifest.json` và `index.html` (in ra giấy được) – không có tài
   khoản / mật khẩu. Người nhận kiểm tra tệp còn nguyên bằng cách tính SHA-256 và so với mã trong gói.
+- **Kế hoạch lưu trữ (từ 1.0.3):** dung lượng ghi **thật** mỗi ngày của từng camera (trung bình 7 ngày gần nhất), đang lưu được bao nhiêu ngày,
+  ổ ghi còn trống bao nhiêu, **đầy sau bao nhiêu ngày** với mức ghi hiện tại, và nếu dành cả ổ thì lưu được bao lâu; camera có dung lượng ngày gần
+  nhất tăng vọt (đổi bitrate, nhiễu ban đêm, cây lay) được đánh dấu.
 
 ## 6. tTool – Công cụ camera
 
@@ -285,6 +295,8 @@ tScan **chỉ đọc**: không thử mật khẩu, không đổi cấu hình thi
 | `--mask <camera> [x,y,w,h;… \| off]` · `--clip … --masked` | vùng che riêng tư · xuất đoạn có che vùng |
 | `--evidence <đoạn.mp4> [--out thư mục] [--cam tên]` | gói bằng chứng (SHA-256, ảnh tóm tắt, manifest) |
 | `--quality <camera> [--ch N] [--sub] [--seconds 15] [--json]` | cố vấn chất lượng luồng (chỉ đọc) |
+| `--audit [--json] [--out báo-cáo.html] [--no-stream-test] [--seconds 6]` | kiểm tra cấu hình toàn hệ thống, chấm điểm (mã thoát 3 = có mục nguy hiểm) |
+| `--storage-plan [--dir <thư mục ghi>] [--json]` | kế hoạch lưu trữ theo dung lượng ghi thật |
 
 Mã thoát: 0 được · 1 lỗi / không có · 2 sai tham số.
 
