@@ -64,18 +64,30 @@ type
 
   TRecView = class(TModeView)
   private
+    // khối trường giao diện (đổi ngôn ngữ / cỡ chữ – Relive): chỉ kiểu lớp TComponent
+    FRcUiFirst: Pointer;
     FList: TListView;
     FTl: TTimeline;
     FTlBox: TScrollBox;
-    FRoot: string;   // thư mục gốc đang xem ('' = thư mục ghi mặc định)
     FTlBar: TPanel;
     CDay, CSpeed: TTccCombo;
     LTl: TLabel;
+    FToolMenu: TTccPopup;      // 1.0 – công cụ nâng cao (tcc_forensic)
+    FRcUiLast: Pointer;
+    // trạng thái thanh thời gian + dòng chọn, chép qua lượt dựng lại
+    FKeepTl: record
+      Rows: array of TTlRow;
+      Day, At, Sel0, Sel1: TDateTime;
+      Span, Start: Double;
+      Row, Scroll: Integer;
+      Multi: array of Boolean;
+      SelPath: string;
+    end;
+    FRoot: string;   // thư mục gốc đang xem ('' = thư mục ghi mặc định)
     FDays: TStringList;
     FPlayList: string;
     FSyncDir: string;
-    // 1.0 – công cụ nâng cao (tcc_forensic); trường Wk* chỉ việc nền ghi, …Done đọc trên luồng giao diện
-    FToolMenu: TTccPopup;
+    // trường Wk* chỉ việc nền ghi, …Done đọc trên luồng giao diện
     FWkList, FWkOut, FWkErr, FWkCam, FWkSrc: string;
     FWkRect: TZone;
     FWkSens: Double;
@@ -144,6 +156,13 @@ type
     procedure WorkResize(Sender: TObject);
     function SelItem: Integer;
     procedure PlayPath(const FN: string);
+    procedure FillDays;
+  protected
+    procedure BuildUi; override;
+    procedure BeforeRelive; override;
+    procedure AfterRelive; override;
+    procedure ClearUiRefs(Freed: TFPList); override;
+    function CheckUiRefs(Live: TFPList): string; override;
   public
     constructor Create(AOwner: TComponent; AMode: TMode); override;
     procedure OpenFile(const FN: string); override;
@@ -159,7 +178,7 @@ type
 implementation
 
 uses
-  StrUtils, DateUtils, Menus, tcc_brand, tcc_i18n, tcc_sys, tcc_media, tcc_tools, tcc_recent, tcc_kitlink, tcc_lock, tcc_regiondlg, tcc_stream, tcc_lockdlg, tcc_audit;
+  StrUtils, DateUtils, Menus, tcc_uistate, tcc_brand, tcc_i18n, tcc_sys, tcc_media, tcc_tools, tcc_recent, tcc_kitlink, tcc_lock, tcc_regiondlg, tcc_stream, tcc_lockdlg, tcc_audit;
 
 const
   SPEEDS: array[0..4] of Integer = (1, 2, 4, 8, 16);
@@ -450,10 +469,18 @@ begin
 end;
 
 constructor TRecView.Create(AOwner: TComponent; AMode: TMode);
+begin
+  inherited Create(AOwner, AMode);
+  FDays := TStringList.Create;
+  BuildUi;
+  Scan;
+  LoadDays;
+end;
+
+procedure TRecView.BuildUi;
 var
   col: TListColumn;
 begin
-  inherited Create(AOwner, AMode);
   AddBtn(_('Xem'), 'play', bkPrimary, @PlayClick);
   AddBtn(_('Cắt đoạn'), 'scissors', bkLight, @CutClick);
   AddBtn(_('Làm mới'), 'refresh-cw', bkLight, @RefreshClick);
@@ -476,7 +503,6 @@ begin
     _('Tua nhanh cả ngày · Tìm theo vùng · Vùng che riêng tư · Xuất có che vùng · Gói bằng chứng');
 
   // ── thanh thời gian
-  FDays := TStringList.Create;
   FTlBar := TPanel.Create(Self);
   FTlBar.Parent := Work;
   FTlBar.Align := alTop;
@@ -561,8 +587,83 @@ begin
   col := FList.Columns.Add; col.Caption := _('Dung lượng'); col.Width := S(110);
   col := FList.Columns.Add; col.Caption := _('Tệp'); col.Width := S(420);
   WrapBox(FList);
-  Scan;
-  LoadDays;
+end;
+
+{ đổi ngôn ngữ / cỡ chữ: thanh thời gian (hàng, ngày, giờ chọn, đoạn chọn, phóng to, hàng chọn đồng bộ) và dòng chọn trong danh sách
+  chép sang control mới – không đọc lại đĩa; việc nền (cắt, xuất, tìm theo vùng…) ghi trường của chế độ nên chạy tiếp }
+procedure TRecView.BeforeRelive;
+var
+  i: Integer;
+begin
+  with FKeepTl do
+  begin
+    Rows := FTl.FRows;
+    Day := FTl.FDay;
+    At := FTl.FAt;
+    Sel0 := FTl.FSel0;
+    Sel1 := FTl.FSel1;
+    Span := FTl.FSpan;
+    Start := FTl.FStart;
+    Row := FTl.FRow;
+    Multi := FTl.FMulti;
+    Scroll := FTlBox.VertScrollBar.Position;
+    SelPath := '';
+    i := SelItem;
+    if (i >= 0) and (i <= High(FItems)) then
+      SelPath := FItems[i].Path;
+  end;
+end;
+
+procedure TRecView.AfterRelive;
+var
+  i: Integer;
+begin
+  with FKeepTl do
+  begin
+    FTl.FRows := Rows;
+    FTl.FDay := Day;
+    FTl.FAt := At;
+    FTl.FSel0 := Sel0;
+    FTl.FSel1 := Sel1;
+    FTl.FSpan := Span;
+    FTl.FStart := Start;
+    FTl.FRow := Row;
+    FTl.FMulti := Multi;
+    Rows := nil;
+    Multi := nil;
+  end;
+  FillDays;
+  i := CDay.Items.IndexOf(FormatDateTime('yyyy-mm-dd', FTl.FDay));
+  if i >= 0 then
+    CDay.ItemIndex := i;
+  FTl.Height := FTl.PrefH;
+  SizeTlBox;
+  FTlBox.VertScrollBar.Position := FKeepTl.Scroll;
+  FillList;
+  if FKeepTl.SelPath <> '' then
+    for i := 0 to FList.Items.Count - 1 do
+      if FItems[PtrInt(FList.Items[i].Data)].Path = FKeepTl.SelPath then
+      begin
+        FList.Items[i].Selected := True;
+        FList.Items[i].MakeVisible(False);
+        Break;
+      end;
+  FTl.Invalidate;
+  if not Busy then
+    SetStatus(Format(_('%d tệp trong %s'), [Length(FItems), Root]));   // chữ trạng thái theo ngôn ngữ mới
+end;
+
+procedure TRecView.ClearUiRefs(Freed: TFPList);
+begin
+  inherited ClearUiRefs(Freed);
+  UiBlockClear(@FRcUiFirst, @FRcUiLast, Freed);
+end;
+
+function TRecView.CheckUiRefs(Live: TFPList): string;
+begin
+  Result := inherited CheckUiRefs(Live);
+  if Result = '' then
+    Result := UiBlockCheck(@FRcUiFirst, @FRcUiLast, Live, 'TRecView');  {noi18n}
 end;
 
 procedure SortItemsDesc(var A: array of TRecItem);
@@ -821,6 +922,19 @@ begin
     for k := 0 to High(days) do
       FDays.Add(days[k]);
   end;
+  FillDays;
+  i := CDay.Items.IndexOf(keep);
+  if i < 0 then
+    i := 0;
+  CDay.ItemIndex := i;
+  LoadTimeline;
+end;
+
+{ ô chọn ngày theo FDays (mới nhất trước); chưa có ngày nào → hôm nay }
+procedure TRecView.FillDays;
+var
+  i: Integer;
+begin
   CDay.Items.BeginUpdate;
   try
     CDay.Items.Clear;
@@ -831,11 +945,6 @@ begin
   end;
   if CDay.Items.Count = 0 then
     CDay.Items.Add(FormatDateTime('yyyy-mm-dd', Date));
-  i := CDay.Items.IndexOf(keep);
-  if i < 0 then
-    i := 0;
-  CDay.ItemIndex := i;
-  LoadTimeline;
 end;
 
 procedure TRecView.LoadTimeline;

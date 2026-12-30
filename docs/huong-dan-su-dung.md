@@ -36,6 +36,8 @@ Khi đang ở một chế độ, **thanh đầu** có nút chuyển thẳng sang
 
 **Thanh đầu:** bấm **logo / tên tCamKit** (góc trái) để mở Giới thiệu. Bên phải: **nút phiên bản** (luôn hiện, chữ = bản đang dùng, màu = tình trạng
 cập nhật) · **Ngôn ngữ** (VI / EN) · **Cỡ chữ** (90 – 175 %) · **Hướng dẫn** (F1) · **Giới thiệu** · **Cài đặt** (Ctrl+,).
+Đổi ngôn ngữ / cỡ chữ (ở thanh đầu hoặc Cài đặt › Chung) **áp dụng ngay**, không cần mở lại app – đang ghi hình, xem trực tiếp, dò camera, xuất
+đoạn ghi… vẫn chạy tiếp; app đang mở khoá thì không hỏi lại mật khẩu.
 
 | Nút phiên bản | Nghĩa | Bấm vào |
 |---|---|---|

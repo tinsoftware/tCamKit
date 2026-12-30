@@ -37,6 +37,8 @@ Inside a mode, the **header** has buttons to jump to tLive, tScan, tRec, tTool �
 
 **Header:** click the **tCamKit logo / name** (top left) to open About. Right side: **version button** (always shown – text = the version you use,
 colour = update status) · **Language** (VI / EN) · **Text size** (90 – 175 %) · **Guide** (F1) · **About** · **Settings** (Ctrl+,).
+Changing the language / text size (header or Settings › General) **applies immediately** – no restart; recording, live view, camera
+discovery, clip export… keep running, and an unlocked app does not ask for the password again.
 
 | Version button | Meaning | Click |
 |---|---|---|

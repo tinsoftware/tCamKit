@@ -75,8 +75,33 @@ Kế hoạch và lộ trình: `docs/prd.md`.
 | `tcc_tool` | tTool – tạo đường dẫn RTSP + kiểm tra luồng; tính dung lượng ổ ghi | có |
 | `tcc_main` | cửa sổ chính (khuôn tMediaKit): thanh đầu + `TModeSwitch` (Ctrl+1…4), 4 thẻ, Mở gần đây, kéo thả, `AddCamera`; **Chuẩn tKit 12/2026** (tGKIT mục 5, skill tkit-link mục 6c): tiêu đề cửa sổ không ghi phiên bản (`<Tên app> – <câu giới thiệu / chế độ>`); ô giới thiệu app tinsoftware ở thanh trạng thái (`TTccPromo`, `Click` → `KitLaunchIfInstalled` – đã có thì mở app, chưa có thì trang giới thiệu – mục 6b); bấm logo = Giới thiệu (`TTccHeader.OnLogoClick`, `LogoWidth`), **nút phiên bản** `BtnVer` đầu dãy nút phải (`RefreshVerBtn` / `UpdClick`; `UpdState` trong `tcc_update` từ `latest` / `pub` của update.ini – `RememberLatest` sau mỗi lần hỏi: xanh `bkOk` · cam `bkWarn` có bản mới / đang tải / chờ cài `UpdReady` · đỏ `bkErr` bản mới ra ≥ 30 ngày hoặc cách ≥ 2 bản · tối chưa kiểm tra; thiếu chỗ chỉ còn số phiên bản – `LayoutHeader` → `LayoutHeaderOnce`; thử: `TCC_UPD_LATEST=0.6.0 TCC_UPD_PUB=yyyy-mm-dd`), `MovedCheck` (`--moved-from` → `KitHandleMoved('tcc')` + `TccAfterMove` sửa dịch vụ Gateway systemd) | có |
 | `tcc_kitlink` (giao diện) | `KitPickDir` (cài thẳng vào thư mục chọn, thư mục có tệp khác → thư mục con tên app), `KitInstallDialog` → `KitInstallTo`, `KitMoveDialog` (Di chuyển… app tKit khác); Cài đặt › Ứng dụng liên kết nút Di chuyển… chỉ hiện khi app đã có; cuối trang Ứng dụng liên kết khối **Trình duyệt – extension tKit tinsoftware** (`KitBrowserSummary`, KẾT NỐI TRÌNH DUYỆT `KitBrowserInstallAll('tcc', TccCliExe)` · Gỡ kết nối – skill tkit-link mục 7d; Di chuyển… chính tCamKit → `TccAfterMoveAll` gọi `KitBrowserRefresh`); Cài đặt › Bản quyền & cập nhật › **Thư mục cài** (Mở · Di chuyển… chính tCamKit – `KitMoveSelfPrepare`, chỉ bật khi `tcc` có trong `KIT_APPS`) | có |
+| `tcc_uistate` | đổi ngôn ngữ / cỡ chữ ngay: `TUiSnap` (chụp / khôi phục thứ người dùng chọn / gõ theo **đường dẫn component** `<lớp>#<thứ tự trong anh em cùng lớp>`: `TTccCombo` (cùng số mục), `TTccSpin`, `TEdit`, `TCheckBox` của tcc_field – không đụng chữ đã dịch), `UiCollect` (component + mục menu + control con, bỏ thứ giữ lại), `UiBlockClear` / `UiBlockCheck` (khối trường giao diện) | có |
 | `tcc_ui`, `tcc_field`, `tcc_combo`, `tcc_menu`, `tcc_settings` (trang Chung có **Xem trực tiếp**: `CfgHwDecode` / `CfgPauseHidden` → `ApplyLiveCfg`; trang **Trợ lý AI (MCP)** `SP_AI` theo mục 7a), `tcc_guide`, `tcc_guideform`, `tcc_proform`, `tcc_upddlg` | bộ giao diện tGKIT, Cài đặt, Hướng dẫn (F1) | có |
 
+- **Đổi ngôn ngữ / cỡ chữ áp dụng ngay, không mở lại app** (Chuẩn tKit 12/2026 – mẫu tNetKit PR #61, "cách A"): `LangPick` / `ZoomPick` →
+  `QueueRelive` (QueueAsyncCall – không huỷ menu đang xử lý click) → `ReliveAsync`: `I18nInit` + `TranslateLclStrings` + `UiZoom` → `RebuildUI`
+  **trong cùng cửa sổ chính** (giữ vị trí / kích thước / toàn màn hình, `Application.MainForm`, khay). Cửa sổ chính: `DestroyUi` huỷ mọi component
+  **trừ** các chế độ `Views[]`, Xem nhanh `Quick` (gỡ Parent rồi gắn sang Body mới – luồng phụ không ngắt, không `Reload`), `UpdTimer`, `FInbox`
+  (hộp thư một cửa sổ), `FTray` + menu khay (chỉ đổi chữ – `SetTrayCaptions`), cửa sổ con không modal thuộc form (bảng PTZ – không đổi Owner);
+  xoá con trỏ cũ **chỉ trong khối `FUiFirst` … `FUiLast`** → `BuildUI` (`FBuilt`: không đặt lại vị trí / kích thước, không thêm lại
+  `AddOnUserInputHandler`) → khôi phục màn hình đang xem, kiosk (`FKiosk` ẩn thanh đầu / trạng thái), nút khoá, nút phiên bản / tiêu đề khi đang
+  tải bản mới → `XMenuRefresh`. **Mỗi chế độ tự dựng lại trong CÙNG đối tượng** (`TModeView.Relive`): huỷ component của chế độ trừ
+  `KeepOnRelive` (đồng hồ), `ClearUiRefs` trên khối của từng lớp (`FVwUiFirst…` tcc_view, `FLvUiFirst…` tLive, `FScUiFirst…` tScan,
+  `FRcUiFirst…` tRec, `FTlUiFirst…` tTool), `BuildBase` + `BuildUi` (phần giao diện tách khỏi constructor – constructor khởi tạo trạng thái
+  rồi gọi `BuildUi`), `TUiSnap.Restore`, `AfterRelive`. Nhờ vậy **ghi hình (`FRecs` – TCamRecorder / ffmpeg) không bị ngắt**, luồng xem +
+  ảnh mới nhất (`FTiles`) giữ nguyên (ô không chớp, không nối lại), nghe sự kiện, dọn bản ghi, việc nền `FJob` (dò camera tScan, cắt / xuất /
+  tìm theo vùng tRec, kiểm tra luồng tTool, dò kênh / kiểm tra hệ thống tLive) chạy tiếp; đồng hồ bỏ lượt khi `FReliving`. tLive giữ nút cây
+  đang chọn, bề rộng cây (quy đổi theo `GReliveZoomFrom`), nút Sự kiện đang báo; tRec chép trạng thái thanh thời gian (`FKeepTl`: hàng, ngày,
+  giờ chọn, đoạn chọn, phóng to, hàng đồng bộ, cuộn) + dòng chọn, không đọc lại đĩa; tScan điền lại bảng + dòng chọn; tTool khôi phục ô nhập
+  (ô Đường dẫn khôi phục sau cùng nên đường dẫn dán tay giữ nguyên). Khoá app: trạng thái mở khoá (tcc_lock, toàn cục) không đổi – không hỏi lại
+  mật khẩu. tCam Gateway (MQTT / HLS) và MCP là tiến trình riêng (`--gateway` / `--mcp`) – không liên quan. Việc thoát app (`FormCloseQuery`,
+  `TLiveView.Destroy`: lưu bố cục, `recording.txt`) không chạy. Cài đặt (hộp modal) đổi ngôn ngữ / cỡ chữ: hộp tự đóng (`SettingsRelive`),
+  dựng lại rồi mở lại Cài đặt › Chung. **Đang có hộp thoại modal khác → hoãn** (`FRelivePending`, thanh trạng thái báo, `InboxTick` áp dụng khi
+  hộp đóng) – không hỏi mở lại (ghi hình không bị ngắt); lỗi giữa chừng → báo rồi mở lại app. `I18nInit` dựng bảng mới rồi mới thay, giữ bảng cũ
+  một lượt (`GOldTbl`). `ReliveRepaint` → `SyncFieldFrames` (tcc_field – GTK2 để khung bo tròn của ô tạo khi cửa sổ đang hiện ở cỡ mặc định).
+  **Quy tắc trường giao diện:** trường trỏ tới component do `BuildUI` / `BuildUi` tạo khai báo **trong khối của lớp** (giữa hai trường
+  `Pointer`), trong khối CHỈ kiểu lớp TComponent hoặc mảng tĩnh của chúng – string / mảng động / số / record / `TStringList` / luồng / đối tượng
+  giữ lại (Views, Quick, đồng hồ) để ngoài khối. Thêm control mới vào chế độ: tạo trong `BuildUi`, trạng thái cần giữ để ngoài khối.
 - **Mọi chữ lỗi từ ffmpeg / ffprobe / curl đi qua `ScrubSecrets`** (tcc_cams – che `scheme://user:pass@` và `password=` ở bất kỳ đâu): `FriendlyErr`, `ErrLines`,
   `TCamStream.SetState`, lỗi MCP. ffmpeg in "Error opening input file rtsp://user:pass@…" khi gặp lỗi lạ (VD cổng RTSP trỏ nhầm cổng web) – CI kiểm tra.
   Mật khẩu gõ kèm đường dẫn tự tách sang User / Pass (`MoveUrlAuth` – hộp thoại Sửa và `CamFromJson`), không nằm trong `Url` đã lưu / tệp xuất.
@@ -225,6 +250,12 @@ Kế hoạch và lộ trình: `docs/prd.md`.
   (một kết nối mỗi lần chạy) rồi `tCamKit-cli --add Thu --url http://127.0.0.1:8201/live.ts`.
 - Ảnh giao diện: `TCC_DATA=<thư mục tạm> TCC_LANG=vi TCC_OPEN=tlive|tscan|trec|ttool xvfb-run ./bin/tCamKit` (`TCC_DLG=cam`: hộp thoại Sửa camera đầu tiên; `TCC_DLG=overview`: Tổng quan; `TCC_DLG=events`: hộp thoại Sự kiện; `TCC_DLG=health`: Sức khoẻ & bàn giao; `TCC_DLG=map`: Sơ đồ mặt bằng; `TCC_DLG=about`: Giới thiệu; `TCC_DLG=settings:N`: Cài đặt trang N – 0 Chung · 1 Công cụ · 2 Ứng dụng liên kết · 3 Trợ lý AI · 4 Bảo mật · 5 Bản quyền) (mỗi lần một thư mục dữ liệu –
   khoá một phiên). `TCC_DATA` cũng tắt tự kiểm tra cập nhật.
+- **Thử đổi ngôn ngữ / cỡ chữ ngay** (`ReliveTestTick`, gọi từ `InboxTick`, chỉ khi đặt biến): `TCC_RELANG=en,vi,en` · `TCC_REZOOM=135,110,150`
+  (lượt thứ i dùng mục thứ i; cỡ phải thuộc `UI_ZOOMS` 90/100/110/120/135/150/175) · `TCC_RELIVE_EVERY=<ms>` (mặc định 2000, lượt đầu sau ~5 giây) ·
+  `TCC_RELIVE_LOG=<tệp>` (mỗi lượt: ms dựng, RSS, số kênh đang ghi, chế độ có việc nền, `pending` = đang hoãn vì hộp thoại, `uifields=ok` =
+  mọi khối trường giao diện ổn – cửa sổ chính + các chế độ đã mở) · `TCC_RELIVE_QUIT=<ms>` (đóng app sau lượt cuối; đang ghi thì `CanLeave` hỏi).
+  Ghi hình khi đổi: `recording.txt` (`<mã thiết bị>#1`) + `--minimized`, xem PID ffmpeg ghi không đổi; luồng xem: `TCC_OPEN=tlive`, PID
+  `ffmpeg … mjpeg` không đổi. Mở bằng `TCC_LANG=vi` (ngôn ngữ "auto" theo biến này) rồi đổi sang `en`.
 - Giao diện: thử ở **1400×1000** và **1280×620**, cỡ 90–175% (tGKIT mục 1).
 - CI: `.github/workflows/build.yml` – assets, web, Linux (build + chạy thử CLI: URL theo hãng, so với web, nhập .xml giả, mã hóa mật khẩu,
   dung lượng, chụp ảnh / ghi hình / kiểm tra luồng từ luồng ffmpeg giả), Windows (build, ảnh 4 chế độ, zip, Release).

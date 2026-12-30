@@ -55,7 +55,8 @@ const
   SP_SEC = 4;
   SP_PRO = 5;
 
-{ OnCheckUpdate: kiểm tra bản mới (cửa sổ chính báo kết quả) · OnRelaunch: mở lại app để áp dụng ngôn ngữ / cỡ chữ }
+{ OnCheckUpdate: kiểm tra bản mới (cửa sổ chính báo kết quả) · OnRelaunch: đã đổi ngôn ngữ / cỡ chữ – hộp tự đóng, cửa sổ chính
+  áp dụng ngay (dựng lại giao diện) rồi mở lại Cài đặt }
 procedure ShowSettings(AOwner: TComponent; Page: Integer; OnCheckUpdate, OnRelaunch: TNotifyEvent);
 procedure ShowAbout(AOwner: TComponent; OnUpdate, OnGuide: TNotifyEvent);
 
@@ -614,7 +615,7 @@ begin
       CZoom.ItemIndex := i;
   end;
   CZoom.OnChange := @ZoomChange;
-  Note(_('Đổi nhanh bằng nút trên thanh đầu. App tự mở lại để áp dụng.'), ClrMuted);
+  Note(_('Đổi nhanh bằng nút trên thanh đầu. Áp dụng ngay, không cần mở lại app.'), ClrMuted);
   XPromo := Check(_('Hiện ô giới thiệu app tinsoftware ở thanh trạng thái'));
   XPromo.Checked := not CfgPromoHidden;
   XPromo.OnChange := @PromoChange;
@@ -994,12 +995,14 @@ begin
     RefreshLock;
 end;
 
+{ đổi ngôn ngữ / cỡ chữ áp dụng ngay: đóng Cài đặt (không dựng lại được cửa sổ chính khi hộp modal còn mở), cửa sổ chính dựng lại
+  giao diện rồi mở lại Cài đặt › Chung theo ngôn ngữ / cỡ chữ mới – không hỏi, không mở lại app }
 procedure TSettingsForm.AskRelaunch;
 begin
-  if Assigned(FOnRelaunch) and (MessageDlg(AppName, _('Mở lại tCamKit ngay để áp dụng?'), mtConfirmation, [mbYes, mbNo], 0) = mrYes) then
+  if Assigned(FOnRelaunch) then
   begin
-    ModalResult := mrOk;
     FOnRelaunch(Self);
+    ModalResult := mrOk;
   end;
 end;
 
