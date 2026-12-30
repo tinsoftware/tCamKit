@@ -228,3 +228,5 @@ Kế hoạch và lộ trình: `docs/prd.md`.
 - Giao diện: thử ở **1400×1000** và **1280×620**, cỡ 90–175% (tGKIT mục 1).
 - CI: `.github/workflows/build.yml` – assets, web, Linux (build + chạy thử CLI: URL theo hãng, so với web, nhập .xml giả, mã hóa mật khẩu,
   dung lượng, chụp ảnh / ghi hình / kiểm tra luồng từ luồng ffmpeg giả), Windows (build, ảnh 4 chế độ, zip, Release).
+
+- **Ghi chú phát hành ("Có gì mới" trong app, Release, trang tinsoftware.net/app/…) chỉ ghi tính năng / sửa lỗi** (tGKIT mục 11): `scripts/release-notes.sh` chỉ lấy commit chạm `src/`, `lang/`, tệp dự án rồi qua `scripts/tkit-notes-filter.sh` (chép y nguyên từ tFolderAudit) – bỏ CI, bản dịch, tài nguyên, CLAUDE.md, tên unit / tệp, thông tin cá nhân. **Tiêu đề commit chạm mã app viết như một dòng Có gì mới** (lời người dùng); việc hạ tầng commit riêng.
