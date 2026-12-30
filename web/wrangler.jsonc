@@ -10,7 +10,7 @@
     "directory": "./public",
     "binding": "ASSETS",
     "run_worker_first": ["/", "/en", "/en/*", "/api/*", "/privacy", "/terms", "/sitemap.xml", "/robots.txt", "/ads.txt",
-      "/tao-link-rtsp", "/tinh-o-cung-camera", "/kiem-tra-webcam", "/chuyen-danh-sach-camera",
+      "/tao-link-rtsp", "/tinh-o-cung-camera", "/kiem-tra-webcam", "/chuyen-danh-sach-camera", "/tinh-khoang-cach-camera", "/tinh-nguon-poe", "/rtsp", "/rtsp/*", "/llms.txt",
       "/meo-xem-camera", "/goi-y-camera",
       "/blog", "/blog/*", "/bai-viet", "/bai-viet/*", "/xem-camera-tren-may-tinh", "/rtsp-la-gi", "/onvif-la-gi", "/tim-ip-camera", "/xem-camera-tu-xa", "/ghi-hinh-camera-bang-may-tinh", "/camera-ghi-duoc-bao-lau", "/xem-lai-trich-xuat-camera", "/dieu-khien-camera-ptz", "/camera-wifi-p2p-xem-tren-may-tinh", "/bao-mat-camera"]
   },

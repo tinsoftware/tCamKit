@@ -2,7 +2,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../src/worker.js';
-import { SLUGS, SITE, TOOLS, PAGES, renderPage } from '../src/page.js';
+import { SLUGS, SITE, TOOLS, PAGES, renderPage, BRAND_PAGES, brandPath, fitTitle, fitDesc } from '../src/page.js';
+import { DORI, fovOf, maxDist } from '../public/js/dori-core.js';
+import { classFor } from '../public/js/poe-core.js';
 import { ARTICLES, TOPICS, artPath, articleById, topicById, topicPath, LEGACY_ROOT } from '../src/articles.js';
 import { ICONS } from '../src/icons.js';
 import { readFileSync } from 'node:fs';
@@ -27,7 +29,8 @@ test('trang chủ vi / en: canonical, hreflang, liên kết mọi công cụ, n�
 });
 
 test('trang công cụ: tiêu đề riêng, HowTo, nạp đúng file JS, chữ giao diện', async () => {
-  const js = { 'tao-link-rtsp': 'rtsp', 'tinh-o-cung-camera': 'storage', 'kiem-tra-webcam': 'webcam', 'chuyen-danh-sach-camera': 'list' };
+  const js = { 'tao-link-rtsp': 'rtsp', 'tinh-o-cung-camera': 'storage', 'kiem-tra-webcam': 'webcam', 'chuyen-danh-sach-camera': 'list',
+    'tinh-khoang-cach-camera': 'dori', 'tinh-nguon-poe': 'poe' };
   assert.deepEqual(TOOLS.map((x) => x.slug).sort(), Object.keys(js).sort());
   for (const s of Object.keys(js)) {
     for (const pre of ['', '/en']) {
@@ -52,7 +55,7 @@ test('trang công cụ: tiêu đề riêng, HowTo, nạp đúng file JS, chữ g
 
 test('sitemap, robots, chính sách, đường dẫn lạ', async () => {
   const sm = await (await get('/sitemap.xml')).text();
-  assert.equal((sm.match(/<url>/g) || []).length, (SLUGS.length + 1 + 1 + TOPICS.length + ARTICLES.length) * 2);   // trang + trang chủ + /blog + chuyên mục + bài
+  assert.equal((sm.match(/<url>/g) || []).length, (SLUGS.length + 1 + 1 + TOPICS.length + ARTICLES.length + BRAND_PAGES.length) * 2);   // + trang RTSP từng hãng   // trang + trang chủ + /blog + chuyên mục + bài
   assert.match(await (await get('/robots.txt')).text(), /Sitemap: https:\/\/tcamkit\.tinsoftware\.net\/sitemap\.xml/);
   const pv = await get('/privacy');
   assert.equal(pv.status, 302);
@@ -208,4 +211,47 @@ test('đường dẫn cũ của bài viết → 301 về /blog/…, /en/blog/…
 test('wrangler run_worker_first có mọi trang', () => {
   const w = readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8');
   for (const s of [...SLUGS, ...LEGACY_ROOT, 'blog', 'blog/*', 'bai-viet', 'bai-viet/*']) assert.ok(w.includes(`"/${s}"`), s);
+});
+
+test('trang RTSP từng hãng: đường dẫn đúng như công cụ, HowTo, canonical / hreflang, có trong sitemap; /rtsp → công cụ', async () => {
+  const sm = await (await get('/sitemap.xml')).text();
+  for (const b of BRAND_PAGES) {
+    for (const lang of ['vi', 'en']) {
+      const r = await get(brandPath(lang, b.key));
+      assert.equal(r.status, 200, b.key);
+      const h = await r.text();
+      assert.ok(h.includes(`rel="canonical" href="${SITE}${brandPath(lang, b.key)}"`), b.key);
+      assert.ok(h.includes('"@type":"HowTo"') && h.includes('"@type":"FAQPage"') && !h.includes('"@type":"WebApplication"'), b.key);
+      assert.ok(h.includes(C.buildUrl(b.key, '192.168.1.64', { user: b.user || 'user', pass: 'matkhau', main: true }).replace(/&/g, '&amp;')), b.key);
+      assert.ok(sm.includes(`<loc>${SITE}${brandPath(lang, b.key)}</loc>`), b.key);
+    }
+  }
+  assert.equal((await get('/rtsp/khong-co')).status, 404);
+  assert.equal((await get('/rtsp')).headers.get('location'), 'https://tcamkit.tinsoftware.net/tao-link-rtsp');
+});
+
+test('DORI (IEC 62676-4) và PoE: số đúng như bài viết / chuẩn IEEE', () => {
+  assert.deepEqual(DORI, [250, 125, 62.5, 25]);
+  assert.equal(Math.round(fovOf(2.8)), 90);
+  assert.equal(Math.round(fovOf(6)), 50);
+  assert.equal(+maxDist(1920, 90, 250).toFixed(1), 3.8);   // bài DORI: 2MP, 90° → nhận dạng 3,8 m
+  assert.equal(+maxDist(2560, 50, 125).toFixed(0), 22);    // 4MP, 50° → nhận biết 22 m
+  assert.equal(classFor(7)[0], '802.3af (PoE)');
+  assert.equal(classFor(25)[0], '802.3at (PoE+)');
+  assert.equal(classFor(45)[0], '802.3bt type 3');
+  assert.equal(classFor(80), null);
+});
+
+test('<title> / mô tả vừa khung tìm kiếm ở mọi trang trong sitemap', async () => {
+  const sm = await (await get('/sitemap.xml')).text();
+  const locs = [...sm.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1].replace(SITE, ''));
+  for (const u of locs) {
+    const h = await (await get(u || '/')).text();
+    const t = /<title>([^<]*)<\/title>/.exec(h)[1].replace(/&amp;/g, '&');
+    const d = /name="description" content="([^"]*)"/.exec(h)[1].replace(/&amp;/g, '&').replace(/&quot;/g, '"');
+    assert.ok(t.length <= 70, u + ' title ' + t.length);
+    assert.ok(d.length <= 160, u + ' desc ' + d.length);
+  }
+  assert.equal(fitTitle('Ngắn'), 'Ngắn');
+  assert.ok(fitDesc('a '.repeat(200)).length <= 160);
 });
