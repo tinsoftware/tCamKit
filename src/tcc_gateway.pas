@@ -52,6 +52,46 @@ type
     MqttUser, MqttPass: string; // MqttPass đã mã hóa (Protect)
     MqttTopic: string;          // tiền tố chủ đề (mặc định "tcamkit")
     MqttDiscovery: Boolean;     // gửi cấu hình tự nhận của Home Assistant (homeassistant/…/config)
+    RecCheck: Boolean;          // tự kiểm tra bản ghi hôm trước mỗi đêm
+    RecCheckAt: string;         // "HH:MM" (mặc định 03:30)
+    RecCheckGap: Integer;       // báo mất đoạn dài hơn N phút (mặc định 5)
+  end;
+
+  { ── tự kiểm tra bản ghi mỗi đêm: mất đoạn, kênh không ghi cả ngày, tệp hỏng, số ngày lưu thực tế ── }
+  TRecFinding = record
+    Kind: string;               // gap | none | damaged | retention
+    Text: string;               // mô tả (đã dịch)
+    T0, T1: TDateTime;          // khoảng mất (gap)
+    FileName, Reason: string;   // tệp hỏng: tên tệp (không thư mục), lý do size0 | small | probe | short
+  end;
+  TRecFindings = array of TRecFinding;
+
+  TRecChanRes = record
+    Title, Mode: string;
+    Segs: Integer;              // số đoạn video bắt đầu trong ngày
+    Expected, Recorded: Integer;   // phút phải ghi / phút có hình (trong giờ phải ghi)
+    Events: Integer;            // sự kiện chuyển động trong ngày (chế độ motion)
+    IsNew: Boolean;             // kênh bắt đầu ghi sau ngày kiểm tra – bỏ qua
+    Problems: Integer;
+    More: Integer;              // vấn đề không liệt kê (quá 20 mục mỗi kênh)
+    Findings: TRecFindings;
+  end;
+  TRecChanResArr = array of TRecChanRes;
+
+  TRecCheckIn = record
+    Title, Dir: string;
+    Cfg: TGwChannel;
+  end;
+  TRecCheckIns = array of TRecCheckIn;
+
+  TRecCheck = record
+    Day, At: TDateTime;
+    Chans: TRecChanResArr;
+    Retention: TRecFindings;    // vấn đề về số ngày lưu (cả ổ)
+    Problems, Probed: Integer;
+    ProbeSkipped: Boolean;      // không có ffprobe
+    KeepDays, DaysKept, DiskUse: Integer;   // DaysKept / DiskUse = -1: không rõ
+    Oldest: TDateTime;          // ngày cũ nhất còn bản ghi (0 = không có)
   end;
 
 function GwConfigFile: string;
@@ -76,6 +116,19 @@ procedure RunGateway(var StopFlag: Boolean);
 function MqttTest(const G: TGwConfig; out Err: string): Boolean;
 { khoá kênh trong chủ đề MQTT: "<mã thiết bị>_<kênh>" – không đổi khi đổi tên camera }
 function GwChanSlug(const CamId: string; Ch: Integer): string;
+{ tự kiểm tra bản ghi: "HH:MM" hợp lệ }
+function RecCheckAtOk(const S: string): Boolean;
+{ danh sách kênh cần kiểm tra (kênh đặt ghi always / schedule / motion có trong danh sách camera) }
+function RecCheckInputs(const G: TGwConfig; const Cams: TCameras; const Root: string): TRecCheckIns;
+{ kiểm tra bản ghi của ngày Day (chạy đồng bộ – Gateway gọi trong luồng nền). Light: nghỉ giữa các lần ffprobe (nhẹ máy Raspberry Pi);
+  Cancel <> nil: dừng sớm khi Cancel^ = True }
+function RecCheckRun(const Ins: TRecCheckIns; Day: TDateTime; const Root: string; const G: TGwConfig; Light: Boolean;
+  Cancel: PBoolean): TRecCheck;
+function RecCheckJson(const R: TRecCheck): string;
+function RecCheckText(const R: TRecCheck): string;
+{ dấu kết quả (so với đêm trước – chỉ báo khi khác hoặc có vấn đề) }
+function RecCheckSig(const R: TRecCheck): string;
+function RecCheckFile: string;
 { nội dung tệp dịch vụ systemd (Linux) cho đường dẫn tCamKit-cli }
 function SystemdUnit(const CliPath, DataDirPath: string): string;
 
@@ -131,6 +184,9 @@ begin
   Result.MqttPort := 1883;
   Result.MqttTopic := 'tcamkit';   {noi18n}
   Result.MqttDiscovery := True;
+  Result.RecCheck := True;
+  Result.RecCheckAt := '03:30';
+  Result.RecCheckGap := 5;
 end;
 
 function LoadGwConfig: TGwConfig;
@@ -179,6 +235,11 @@ begin
     if not MqttTopicOk(Result.MqttTopic) then
       Result.MqttTopic := 'tcamkit';   {noi18n}
     Result.MqttDiscovery := o.Get('mqttDiscovery', True);
+    Result.RecCheck := o.Get('recCheck', True);
+    Result.RecCheckAt := o.Get('recCheckAt', Result.RecCheckAt);
+    if not RecCheckAtOk(Result.RecCheckAt) then
+      Result.RecCheckAt := '03:30';
+    Result.RecCheckGap := EnsureRange(o.Get('recCheckGapMin', Result.RecCheckGap), 1, 720);
     if o.Find('channels', a) then
       for i := 0 to a.Count - 1 do
         if a.Items[i] is TJSONObject then
@@ -230,6 +291,9 @@ begin
     o.Add('mqttPass', G.MqttPass);
     o.Add('mqttTopic', G.MqttTopic);
     o.Add('mqttDiscovery', G.MqttDiscovery);
+    o.Add('recCheck', G.RecCheck);
+    o.Add('recCheckAt', G.RecCheckAt);
+    o.Add('recCheckGapMin', G.RecCheckGap);
     a := TJSONArray.Create;
     for i := 0 to High(G.Channels) do
     begin
@@ -642,7 +706,7 @@ type
     destructor Destroy; override;
   end;
 
-  TGwAlertOp = (gaAlert, gaMotionOn, gaMotionOff);
+  TGwAlertOp = (gaAlert, gaMotionOn, gaMotionOff, gaRecCheck);   // gaRecCheck: Url = JSON cho MQTT, Title = tin Telegram ('' = không gửi)
 
   { việc cảnh báo (chụp ảnh, ghi sự kiện, Telegram) chạy nền theo hàng đợi – vòng chính không chờ mạng nên ghi hình bắt đầu ngay }
   TGwAlertJob = record
@@ -687,13 +751,33 @@ type
     constructor Create(const Cams: TCameras);
   end;
 
+  { tự kiểm tra bản ghi hôm trước ở nền: đọc thư mục, ffprobe vài tệp, ghi rec-check.json – không đụng khoá web }
+  TGwRecCheckThread = class(TThread)
+  private
+    FIns: TRecCheckIns;
+    FDay: TDateTime;
+    FRoot: string;
+    FCfg: TGwConfig;
+  protected
+    procedure Execute; override;
+  public
+    Cancel, Ok, Notify: Boolean;
+    Res: TRecCheck;
+    Json, Html, Err: string;
+    constructor Create(const Ins: TRecCheckIns; Day: TDateTime; const Root: string; const G: TGwConfig);
+  end;
+
   TGateway = class
   private
     FListeners: array of TEventListener;   // một luồng nghe cảnh báo cho mỗi thiết bị có kênh nguồn 'camera'
     FHealth: TGwHealthThread;
     FHealthLast: TStringList;              // camId = kết luận lần trước (chỉ báo khi khác)
     FHealthAt: TDateTime;
+    FRecThread: TGwRecCheckThread;
+    FRecNext: TDateTime;                   // lần tự kiểm tra bản ghi tiếp theo (0 = tắt)
+    FRecHtml: string;                      // kết quả lần trước cho trang chủ web (dưới FLock)
     procedure HealthTick;
+    procedure RecCheckTick;
     procedure StartCamListeners;
     procedure PumpCamEvents;
   private
@@ -931,6 +1015,13 @@ begin
     end;
     FMqtt.Publish(t + '/' + c.Slug + '/motion', IfThen(c.MqttOn, 'ON', 'OFF'), True);
   end;
+  // cảm biến "Kiểm tra bản ghi": trạng thái = số vấn đề của lần tự kiểm tra gần nhất (<chủ đề>/rec_check, giữ lại)
+  if g.FCfg.MqttDiscovery and g.FCfg.RecCheck then
+    FMqtt.Publish('homeassistant/sensor/tcamkit_rec_check/config',   {noi18n}
+      '{"name":"' + StringToJSONString(_('Kiểm tra bản ghi')) + '","unique_id":"tcamkit_rec_check",' +   {noi18n}
+      '"state_topic":"' + StringToJSONString(t + '/rec_check') + '","value_template":"{{ value_json.problems }}",' +   {noi18n}
+      '"json_attributes_topic":"' + StringToJSONString(t + '/rec_check') + '","icon":"mdi:filmstrip-box",' +   {noi18n}
+      avail + ',' + dev + '}', True);
 end;
 
 function TGwAlertThread.MqttPub(const Topic: string; const Payload: RawByteString; Retain: Boolean): Boolean;
@@ -1005,6 +1096,21 @@ begin
             MqttLogErr('MQTT: ' + ScrubSecrets(E.Message));   {noi18n}
         end;
       Sleep(200);
+      Continue;
+    end;
+    if j.Op = gaRecCheck then
+    begin
+      // tự kiểm tra bản ghi: trạng thái MQTT (giữ lại – cảm biến Home Assistant) + MỘT tin Telegram
+      try
+        if MqttOn and (j.Url <> '') then
+          MqttPub(g.FCfg.MqttTopic + '/rec_check', j.Url, True);
+        if (j.Title <> '') and (g.FToken <> '') and (g.FCfg.TgChat <> '') and not Terminated then
+          if not TelegramSend(g.FToken, g.FCfg.TgChat, j.Title, '', err) then
+            g.Log('Telegram: ' + err);
+      except
+        on E: Exception do
+          g.Log('rec-check: ' + ScrubSecrets(E.Message));   {noi18n}
+      end;
       Continue;
     end;
     c := TGwChan(j.Ch);
@@ -1118,6 +1224,645 @@ begin
       Result := Result + S[i]
     else
       Result := Result + '%' + IntToHex(Ord(S[i]), 2);
+end;
+
+{ ───────── tự kiểm tra bản ghi mỗi đêm ───────── }
+
+const
+  RC_MAX_PROBE = 200;        // ffprobe tối đa mỗi lần kiểm tra (nhẹ máy Raspberry Pi)
+  RC_MAX_LIST = 20;          // vấn đề liệt kê tối đa mỗi kênh
+  RC_SMALL = 32 * 1024;      // đoạn > 1 phút mà nhỏ hơn mức này = hỏng
+
+function RecCheckFile: string;
+begin
+  Result := IncludeTrailingPathDelimiter(DataDir) + 'rec-check.json';
+end;
+
+function RecCheckAtOk(const S: string): Boolean;
+var
+  m: Integer;
+begin
+  Result := ParseHM(S, m) and (m < 1440);
+end;
+
+function RecCheckInputs(const G: TGwConfig; const Cams: TCameras; const Root: string): TRecCheckIns;
+var
+  i, k: Integer;
+  it: TRecCheckIn;
+begin
+  Result := nil;
+  for i := 0 to High(G.Channels) do
+  begin
+    if G.Channels[i].Mode = grOff then
+      Continue;
+    k := CamIndexOf(Cams, G.Channels[i].CamId);
+    if k < 0 then
+      Continue;
+    it := Default(TRecCheckIn);
+    it.Cfg := G.Channels[i];
+    it.Dir := ChanRecDir(Root, Cams[k], G.Channels[i].Ch);
+    if IsNvr(Cams[k]) then
+      it.Title := Cams[k].Name + ' - ' + ChanName(Cams[k], G.Channels[i].Ch)
+    else
+      it.Title := Cams[k].Name;
+    SetLength(Result, Length(Result) + 1);
+    Result[High(Result)] := it;
+  end;
+end;
+
+procedure RcAdd(var C: TRecChanRes; const F: TRecFinding);
+begin
+  Inc(C.Problems);
+  if Length(C.Findings) >= RC_MAX_LIST then
+  begin
+    Inc(C.More);
+    Exit;
+  end;
+  SetLength(C.Findings, Length(C.Findings) + 1);
+  C.Findings[High(C.Findings)] := F;
+end;
+
+{ số sự kiện chuyển động của từng kênh trong ngày (gateway-events.jsonl – mỗi dòng một JSON có "t" và "channel") }
+procedure RcCountEvents(const Ins: TRecCheckIns; const DayStr: string; var Counts: array of Integer);
+var
+  f: TextFile;
+  ln, fn: string;
+  i: Integer;
+  keys: array of string;
+begin
+  fn := IncludeTrailingPathDelimiter(DataDir) + 'gateway-events.jsonl';
+  if not FileExists(fn) then
+    Exit;
+  SetLength(keys, Length(Ins));
+  for i := 0 to High(Ins) do
+    keys[i] := '"channel":"' + StringToJSONString(Ins[i].Title) + '"';
+  AssignFile(f, fn);
+  try
+    Reset(f);
+    try
+      while not EOF(f) do
+      begin
+        ReadLn(f, ln);
+        if Pos('"t":"' + DayStr, ln) = 0 then
+          Continue;
+        for i := 0 to High(Ins) do
+          if (i <= High(Counts)) and (Pos(keys[i], ln) > 0) then
+            Inc(Counts[i]);
+      end;
+    finally
+      CloseFile(f);
+    end;
+  except
+    // tệp đang được ghi / hỏng: bỏ qua phần đếm
+  end;
+end;
+
+{ ffprobe đọc được tệp không; Dur = thời lượng (giây) }
+function RcProbe(const Path: string; out Dur: Double): Boolean;
+var
+  o, ln: string;
+begin
+  Dur := 0;
+  Result := False;
+  if RunCapture(FFprobeExe, ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', Path], o, 15000) <> 0 then   {noi18n}
+    Exit;
+  ln := Trim(o);
+  if Pos(#10, ln) > 0 then
+    ln := Trim(Copy(ln, RPos(#10, ln) + 1, MaxInt));
+  Result := TryStrToFloat(ln, Dur, DotFmt) and (Dur > 0);
+end;
+
+function RecCheckRun(const Ins: TRecCheckIns; Day: TDateTime; const Root: string; const G: TGwConfig; Light: Boolean;
+  Cancel: PBoolean): TRecCheck;
+var
+  i, k, m, m0, m1, runStart, budget, nAll: Integer;
+  all, vids: TSegs;
+  d0, d1, firstEver, oldest, a, b: TDateTime;
+  expected, covered: array[0..1439] of Boolean;
+  cr: TRecChanRes;
+  f: TRecFinding;
+  counts: array of Integer;
+  dur, med, bps: Double;
+  rates: array of Double;
+  isFirst, isLast, sus: Boolean;
+  fre, total: Int64;
+  dayStr: string;
+  limitMin: Integer;
+
+  function Stopped: Boolean;
+  begin
+    Result := (Cancel <> nil) and Cancel^;
+  end;
+
+begin
+  Result := Default(TRecCheck);
+  Result.Day := DateOf(Day);
+  Result.At := Now;
+  Result.KeepDays := G.KeepDays;
+  Result.DaysKept := -1;
+  Result.DiskUse := -1;
+  Result.ProbeSkipped := FFprobeExe = '';
+  d0 := Result.Day;
+  d1 := d0 + 1;
+  dayStr := FormatDateTime('yyyy-mm-dd', d0);
+  budget := RC_MAX_PROBE;
+  oldest := 0;
+  SetLength(counts, Length(Ins));
+  for i := 0 to High(counts) do
+    counts[i] := 0;
+  RcCountEvents(Ins, dayStr, counts);
+  // hôm nay (kiểm tra tay): chỉ tính tới 2 phút trước
+  limitMin := 1440;
+  if d0 = Date then
+    limitMin := Max(0, Trunc((Now - d0) * MinsPerDay) - 2)
+  else if d0 > Date then
+    limitMin := 0;
+  for i := 0 to High(Ins) do
+  begin
+    if Stopped then
+      Break;
+    cr := Default(TRecChanRes);
+    cr.Title := Ins[i].Title;
+    cr.Mode := ModeKey(Ins[i].Cfg.Mode);
+    cr.Events := counts[i];
+    all := ListSegs(Ins[i].Dir, 0);
+    // video của ngày (đoạn giao với ngày) + đoạn cũ nhất còn giữ (không tính đoạn đã khoá)
+    vids := nil;
+    nAll := 0;
+    firstEver := 0;
+    for k := 0 to High(all) do
+    begin
+      if all[k].IsImage then
+        Continue;
+      if (firstEver = 0) or (all[k].T0 < firstEver) then
+        firstEver := all[k].T0;
+      if ((oldest = 0) or (all[k].T0 < oldest)) and not SegLocked(all[k].Path) then
+        oldest := all[k].T0;
+      if (all[k].T1 >= d0) and (all[k].T0 < d1) then
+      begin
+        if nAll >= Length(vids) then
+          SetLength(vids, Max(64, nAll * 2));
+        vids[nAll] := all[k];
+        Inc(nAll);
+      end;
+    end;
+    SetLength(vids, nAll);
+    // kênh mới: đoạn đầu tiên sau ngày kiểm tra → chưa có gì để kiểm tra
+    if (firstEver >= d1) then
+    begin
+      cr.IsNew := True;
+      SetLength(Result.Chans, Length(Result.Chans) + 1);
+      Result.Chans[High(Result.Chans)] := cr;
+      Continue;
+    end;
+    // phút phải ghi
+    for m := 0 to 1439 do
+    begin
+      covered[m] := False;
+      case Ins[i].Cfg.Mode of
+        grAlways: expected[m] := True;
+        grSchedule: expected[m] := InSchedule(Ins[i].Cfg.Hours, d0 + (m + 0.5) / MinsPerDay);
+      else
+        expected[m] := False;   // motion: không kiểm tra mất đoạn
+      end;
+      if m >= limitMin then
+        expected[m] := False;
+      // bắt đầu ghi giữa ngày (kênh mới thêm hôm đó): trước đoạn đầu tiên không tính
+      if (firstEver > d0) and (d0 + (m + 1) / MinsPerDay <= firstEver) then
+        expected[m] := False;
+    end;
+    for k := 0 to High(vids) do
+    begin
+      a := Max(vids[k].T0, d0);
+      b := Min(vids[k].T1, d1);
+      if b <= a then
+        Continue;
+      m0 := EnsureRange(Trunc((a - d0) * MinsPerDay + 1e-6), 0, 1439);   // sai số dấu phẩy động: 10:00 không thành 09:59
+      m1 := EnsureRange(Ceil((b - d0) * MinsPerDay - 1e-6) - 1, 0, 1439);
+      for m := m0 to m1 do
+        covered[m] := True;
+      if vids[k].T0 >= d0 then
+        Inc(cr.Segs);
+    end;
+    for m := 0 to 1439 do
+      if expected[m] then
+      begin
+        Inc(cr.Expected);
+        if covered[m] then
+          Inc(cr.Recorded);
+      end;
+    // 2. không ghi cả ngày · 1. mất đoạn
+    if (Length(vids) = 0) and ((cr.Expected > 0) or ((Ins[i].Cfg.Mode = grMotion) and (cr.Events > 0))) then
+    begin
+      f := Default(TRecFinding);
+      f.Kind := 'none';   {noi18n}
+      if Ins[i].Cfg.Mode = grMotion then
+        f.Text := Format(_('Không có bản ghi nào cả ngày dù có %d sự kiện chuyển động'), [cr.Events])
+      else
+        f.Text := _('Không có bản ghi nào cả ngày dù kênh đặt ghi');
+      RcAdd(cr, f);
+    end
+    else if cr.Expected > 0 then
+    begin
+      runStart := -1;
+      for m := 0 to 1440 do
+        if (m < 1440) and expected[m] and not covered[m] then
+        begin
+          if runStart < 0 then
+            runStart := m;
+        end
+        else if runStart >= 0 then
+        begin
+          if m - runStart > G.RecCheckGap then
+          begin
+            f := Default(TRecFinding);
+            f.Kind := 'gap';   {noi18n}
+            f.T0 := d0 + runStart / MinsPerDay;
+            f.T1 := d0 + m / MinsPerDay;
+            f.Text := Format(_('Mất đoạn %s – %s (%d phút)'), [FormatDateTime('hh:nn', f.T0),
+              IfThen(m >= 1440, '24:00', FormatDateTime('hh:nn', f.T1)), m - runStart]);
+            RcAdd(cr, f);
+          end;
+          runStart := -1;
+        end;
+    end;
+    // 3. tệp hỏng: 0 byte / quá nhỏ (không tốn ffprobe); ffprobe đoạn đầu + cuối mỗi quãng ghi liền và đoạn nhỏ bất thường
+    rates := nil;
+    for k := 0 to High(vids) do
+    begin
+      dur := (vids[k].T1 - vids[k].T0) * SecsPerDay;
+      if (dur > 60) and (vids[k].Size > 0) then
+      begin
+        SetLength(rates, Length(rates) + 1);
+        rates[High(rates)] := vids[k].Size / dur;
+      end;
+    end;
+    med := 0;
+    if Length(rates) >= 3 then
+    begin
+      // trung vị (sắp xếp chèn – vài trăm đoạn mỗi ngày)
+      for k := 1 to High(rates) do
+      begin
+        bps := rates[k];
+        m := k - 1;
+        while (m >= 0) and (rates[m] > bps) do
+        begin
+          rates[m + 1] := rates[m];
+          Dec(m);
+        end;
+        rates[m + 1] := bps;
+      end;
+      med := rates[Length(rates) div 2];
+    end;
+    for k := 0 to High(vids) do
+    begin
+      if Stopped then
+        Break;
+      if vids[k].T0 < d0 then
+        Continue;   // đoạn bắt đầu hôm trước – đã thuộc lần kiểm tra trước
+      if (Now - vids[k].T1) * MinsPerDay < 2 then
+        Continue;   // đang ghi
+      dur := (vids[k].T1 - vids[k].T0) * SecsPerDay;
+      f := Default(TRecFinding);
+      f.Kind := 'damaged';   {noi18n}
+      f.FileName := ExtractFileName(vids[k].Path);
+      if vids[k].Size = 0 then
+      begin
+        f.Reason := 'size0';   {noi18n}
+        f.Text := Format(_('Tệp hỏng: %s (0 byte)'), [f.FileName]);
+        RcAdd(cr, f);
+        Continue;
+      end;
+      if (dur > 60) and (vids[k].Size < RC_SMALL) then
+      begin
+        f.Reason := 'small';   {noi18n}
+        f.Text := Format(_('Tệp hỏng: %s (quá nhỏ – %s cho %d phút)'), [f.FileName, HumanBytes(vids[k].Size), Round(dur / 60)]);
+        RcAdd(cr, f);
+        Continue;
+      end;
+      isFirst := (k = 0) or (vids[k].T0 - vids[k - 1].T1 > 2 / MinsPerDay);
+      isLast := (k = High(vids)) or (vids[k + 1].T0 - vids[k].T1 > 2 / MinsPerDay);
+      sus := (med > 0) and (dur > 60) and (vids[k].Size / dur < med * 0.2);
+      if not (isFirst or isLast or sus) or Result.ProbeSkipped or (budget <= 0) then
+        Continue;
+      Dec(budget);
+      Inc(Result.Probed);
+      if not RcProbe(vids[k].Path, bps) then
+      begin
+        f.Reason := 'probe';   {noi18n}
+        f.Text := Format(_('Tệp hỏng: %s (không đọc được)'), [f.FileName]);
+        RcAdd(cr, f);
+      end
+      else if (dur > 120) and (bps < dur * 0.4) then
+      begin
+        f.Reason := 'short';   {noi18n}
+        f.Text := Format(_('Tệp hỏng: %s (chỉ phát được %d / %d giây)'), [f.FileName, Round(bps), Round(dur)]);
+        RcAdd(cr, f);
+      end;
+      if Light then
+        Sleep(250);   // rải ffprobe – không chiếm CPU / ổ của việc ghi hình
+    end;
+    Inc(Result.Problems, cr.Problems);
+    SetLength(Result.Chans, Length(Result.Chans) + 1);
+    Result.Chans[High(Result.Chans)] := cr;
+  end;
+  // 4. số ngày lưu thực tế so với cài đặt
+  Result.Oldest := oldest;
+  if oldest > 0 then
+    Result.DaysKept := Trunc(Date - DateOf(oldest));
+  fre := DiskFreeOf(Root, total);
+  if (total > 0) and (fre >= 0) then
+    Result.DiskUse := Integer((total - fre) * 100 div total);
+  if (oldest > 0) and (G.KeepDays > 0) then
+  begin
+    f := Default(TRecFinding);
+    f.Kind := 'retention';   {noi18n}
+    if (G.MaxUse > 0) and (Result.DiskUse >= G.MaxUse - 2) and (Result.DaysKept < G.KeepDays - 1) then
+    begin
+      f.Reason := 'disk';   {noi18n}
+      f.Text := Format(_('Ổ đầy trước khi đủ %d ngày: chỉ còn bản ghi %d ngày (từ %s, ổ dùng %d%%)'),
+        [G.KeepDays, Result.DaysKept, FormatDateTime('yyyy-mm-dd', oldest), Result.DiskUse]);
+    end
+    else if Result.DaysKept > G.KeepDays + 2 then
+    begin
+      f.Reason := 'cleanup';   {noi18n}
+      f.Text := Format(_('Bản ghi cũ hơn %d ngày chưa được xoá (cũ nhất %s)'), [G.KeepDays, FormatDateTime('yyyy-mm-dd', oldest)]);
+    end;
+    if f.Text <> '' then
+    begin
+      SetLength(Result.Retention, Length(Result.Retention) + 1);
+      Result.Retention[High(Result.Retention)] := f;
+      Inc(Result.Problems);
+    end;
+  end;
+end;
+
+function RcIso(T: TDateTime): string;
+begin
+  Result := FormatDateTime('yyyy-mm-dd"T"hh:nn:ss', T);
+end;
+
+function RcFindingJson(const F: TRecFinding): TJSONObject;
+begin
+  Result := TJSONObject.Create;
+  Result.Add('kind', F.Kind);
+  if F.Kind = 'gap' then   {noi18n}
+  begin
+    Result.Add('from', RcIso(F.T0));
+    Result.Add('to', RcIso(F.T1));
+    Result.Add('minutes', Round((F.T1 - F.T0) * MinsPerDay));
+  end;
+  if F.FileName <> '' then
+    Result.Add('file', F.FileName);
+  if F.Reason <> '' then
+    Result.Add('reason', F.Reason);
+  Result.Add('text', F.Text);
+end;
+
+{ danh sách "kênh: vấn đề" (cho Telegram, web, MQTT) }
+function RcLines(const R: TRecCheck; MaxN: Integer): TStrArr;
+
+  procedure Put(const S: string);
+  begin
+    SetLength(Result, Length(Result) + 1);
+    Result[High(Result)] := S;
+  end;
+
+var
+  i, k, n: Integer;
+begin
+  Result := nil;
+  n := 0;
+  for i := 0 to High(R.Retention) do
+    Put(R.Retention[i].Text);
+  for i := 0 to High(R.Chans) do
+  begin
+    for k := 0 to High(R.Chans[i].Findings) do
+    begin
+      if Length(Result) >= MaxN then
+      begin
+        Inc(n);
+        Continue;
+      end;
+      Put(R.Chans[i].Title + ': ' + R.Chans[i].Findings[k].Text);
+    end;
+    Inc(n, R.Chans[i].More);
+  end;
+  if n > 0 then
+    Put(Format(_('… và %d vấn đề khác'), [n]));
+end;
+
+function RecCheckSig(const R: TRecCheck): string;
+var
+  i, k: Integer;
+begin
+  if R.Problems = 0 then
+    Exit('ok');   {noi18n}
+  Result := '';
+  for i := 0 to High(R.Retention) do
+    Result := Result + 'retention:' + R.Retention[i].Reason + ';';   {noi18n}
+  for i := 0 to High(R.Chans) do
+    if R.Chans[i].Problems > 0 then
+    begin
+      Result := Result + R.Chans[i].Title + ':' + IntToStr(R.Chans[i].Problems);
+      for k := 0 to High(R.Chans[i].Findings) do
+        Result := Result + ',' + R.Chans[i].Findings[k].Kind;
+      Result := Result + ';';
+    end;
+end;
+
+function RecCheckJson(const R: TRecCheck): string;
+var
+  o, c, rt: TJSONObject;
+  a, fa, ls: TJSONArray;
+  i, k: Integer;
+  lines: TStrArr;
+begin
+  o := TJSONObject.Create;
+  try
+    o.Add('app', 'tCamKit Gateway');
+    o.Add('date', FormatDateTime('yyyy-mm-dd', R.Day));
+    o.Add('checkedAt', RcIso(R.At));
+    o.Add('ok', R.Problems = 0);
+    o.Add('problems', R.Problems);
+    o.Add('probed', R.Probed);
+    if R.ProbeSkipped then
+      o.Add('probeSkipped', True);
+    o.Add('sig', RecCheckSig(R));
+    rt := TJSONObject.Create;
+    rt.Add('keepDays', R.KeepDays);
+    if R.Oldest > 0 then
+      rt.Add('oldestDay', FormatDateTime('yyyy-mm-dd', R.Oldest));
+    rt.Add('daysKept', R.DaysKept);
+    rt.Add('diskUsePercent', R.DiskUse);
+    fa := TJSONArray.Create;
+    for i := 0 to High(R.Retention) do
+      fa.Add(RcFindingJson(R.Retention[i]));
+    rt.Add('findings', fa);
+    o.Add('retention', rt);
+    a := TJSONArray.Create;
+    for i := 0 to High(R.Chans) do
+    begin
+      c := TJSONObject.Create;
+      c.Add('channel', R.Chans[i].Title);
+      c.Add('mode', R.Chans[i].Mode);
+      if R.Chans[i].IsNew then
+        c.Add('new', True);
+      c.Add('segments', R.Chans[i].Segs);
+      c.Add('expectedMinutes', R.Chans[i].Expected);
+      c.Add('recordedMinutes', R.Chans[i].Recorded);
+      if R.Chans[i].Mode = 'motion' then   {noi18n}
+        c.Add('motionEvents', R.Chans[i].Events);
+      c.Add('problems', R.Chans[i].Problems);
+      fa := TJSONArray.Create;
+      for k := 0 to High(R.Chans[i].Findings) do
+        fa.Add(RcFindingJson(R.Chans[i].Findings[k]));
+      c.Add('findings', fa);
+      if R.Chans[i].More > 0 then
+        c.Add('more', R.Chans[i].More);
+      a.Add(c);
+    end;
+    o.Add('channels', a);
+    ls := TJSONArray.Create;
+    lines := RcLines(R, 50);
+    for i := 0 to High(lines) do
+      ls.Add(lines[i]);
+    o.Add('list', ls);
+    Result := o.FormatJSON;
+  finally
+    o.Free;
+  end;
+end;
+
+function RcStatusText(Problems: Integer): string;
+begin
+  if Problems = 0 then
+    Result := _('ổn')
+  else
+    Result := Format(_('%d vấn đề'), [Problems]);
+end;
+
+function RecCheckText(const R: TRecCheck): string;
+var
+  i, k: Integer;
+  st: string;
+begin
+  Result := Format(_('Kiểm tra bản ghi ngày %s: %s'), [FormatDateTime('yyyy-mm-dd', R.Day), RcStatusText(R.Problems)]) + LineEnding;
+  for i := 0 to High(R.Chans) do
+  begin
+    if R.Chans[i].IsNew then
+      st := _('kênh mới – chưa ghi ngày này')
+    else if R.Chans[i].Expected > 0 then
+      st := Format(_('%d đoạn, có hình %d / %d phút'), [R.Chans[i].Segs, R.Chans[i].Recorded, R.Chans[i].Expected])
+    else
+      st := Format(_('%d đoạn'), [R.Chans[i].Segs]);
+    Result := Result + R.Chans[i].Title + ' (' + R.Chans[i].Mode + '): ' + st + ' – ' + RcStatusText(R.Chans[i].Problems) + LineEnding;
+    for k := 0 to High(R.Chans[i].Findings) do
+      Result := Result + '  • ' + R.Chans[i].Findings[k].Text + LineEnding;
+    if R.Chans[i].More > 0 then
+      Result := Result + '  • ' + Format(_('… và %d vấn đề khác'), [R.Chans[i].More]) + LineEnding;
+  end;
+  if R.Oldest > 0 then
+    Result := Result + Format(_('Lưu trữ: cũ nhất %s (%d ngày, cài đặt %d ngày) · ổ dùng %d%%'),
+      [FormatDateTime('yyyy-mm-dd', R.Oldest), R.DaysKept, R.KeepDays, R.DiskUse]) + LineEnding;
+  for i := 0 to High(R.Retention) do
+    Result := Result + '  • ' + R.Retention[i].Text + LineEnding;
+  if R.ProbeSkipped then
+    Result := Result + _('Chưa có ffprobe – chỉ kiểm tra cỡ tệp.') + LineEnding
+  else
+    Result := Result + Format(_('Đã đọc thử %d tệp bằng ffprobe.'), [R.Probed]) + LineEnding;
+  Result := TrimRight(Result);
+end;
+
+{ kết quả lần trước (rec-check.json) → đoạn HTML cho trang chủ web (mọi chữ qua HtmlEsc) }
+function RecCheckHtmlFrom(const JsonText: string): string;
+var
+  d: TJSONData;
+  o: TJSONObject;
+  a: TJSONArray;
+  i, n: Integer;
+  dt: string;
+begin
+  Result := '';
+  if JsonText = '' then
+    Exit;
+  try
+    d := GetJSON(JsonText);
+  except
+    Exit;
+  end;
+  try
+    if not (d is TJSONObject) then
+      Exit;
+    o := TJSONObject(d);
+    dt := o.Get('date', '');
+    n := o.Get('problems', 0);
+    Result := '<h3>' + HtmlEsc(_('Tự kiểm tra bản ghi')) + '</h3><p class="m">' + HtmlEsc(dt) + ' · ';
+    if n = 0 then
+      Result := Result + '<span class="n">' + HtmlEsc(_('Ổn – không mất đoạn, không tệp hỏng')) + '</span></p>'
+    else
+    begin
+      Result := Result + '<span class="r">' + HtmlEsc(Format(_('%d vấn đề'), [n])) + '</span></p><ul class="m">';
+      if o.Find('list', a) then
+        for i := 0 to Min(a.Count, 30) - 1 do
+          Result := Result + '<li>' + HtmlEsc(a.Items[i].AsString) + '</li>';
+      Result := Result + '</ul>';
+    end;
+  finally
+    d.Free;
+  end;
+end;
+
+{ đọc "sig" của lần kiểm tra trước }
+function RcPrevSig(const JsonText: string): string;
+var
+  d: TJSONData;
+begin
+  Result := '';
+  if JsonText = '' then
+    Exit;
+  try
+    d := GetJSON(JsonText);
+  except
+    Exit;
+  end;
+  try
+    if d is TJSONObject then
+      Result := TJSONObject(d).Get('sig', '');
+  finally
+    d.Free;
+  end;
+end;
+
+constructor TGwRecCheckThread.Create(const Ins: TRecCheckIns; Day: TDateTime; const Root: string; const G: TGwConfig);
+begin
+  FIns := Ins;
+  FDay := Day;
+  FRoot := Root;
+  FCfg := G;
+  FreeOnTerminate := False;
+  inherited Create(False);
+end;
+
+procedure TGwRecCheckThread.Execute;
+var
+  prev: string;
+begin
+  try
+    Res := RecCheckRun(FIns, FDay, FRoot, FCfg, True, @Cancel);
+    if Cancel then
+      Exit;
+    Json := RecCheckJson(Res);
+    prev := RcPrevSig(ReadFileBytes(RecCheckFile));
+    // báo khi có vấn đề, hoặc khi khác đêm trước (VD hết lỗi → báo "ổn" một lần)
+    Notify := (Res.Problems > 0) or ((prev <> '') and (prev <> RecCheckSig(Res)));
+    SaveTextFileSafe(RecCheckFile, Json);
+    Html := RecCheckHtmlFrom(Json);
+    Ok := True;
+  except
+    on E: Exception do
+      Err := ScrubSecrets(E.Message);
+  end;
 end;
 
 constructor TGateway.Create(const Cfg: TGwConfig);
@@ -1314,6 +2059,100 @@ begin
   end;
   if Length(cams) > 0 then
     FHealth := TGwHealthThread.Create(cams);
+end;
+
+function RcNextAt(const HM: string; From: TDateTime): TDateTime;
+var
+  m: Integer;
+begin
+  if not ParseHM(HM, m) or (m >= 1440) then
+    m := 210;
+  Result := DateOf(From) + m / MinsPerDay;
+  if Result <= From then
+    Result := Result + 1;
+end;
+
+{ trạng thái MQTT <chủ đề>/rec_check (gọn) }
+function RcMqttJson(const R: TRecCheck): string;
+var
+  o: TJSONObject;
+  a: TJSONArray;
+  lines: TStrArr;
+  i: Integer;
+begin
+  o := TJSONObject.Create;
+  try
+    o.Add('date', FormatDateTime('yyyy-mm-dd', R.Day));
+    o.Add('checkedAt', RcIso(R.At));
+    o.Add('ok', R.Problems = 0);
+    o.Add('problems', R.Problems);
+    a := TJSONArray.Create;
+    lines := RcLines(R, 20);
+    for i := 0 to High(lines) do
+      a.Add(lines[i]);
+    o.Add('list', a);
+    Result := o.AsJSON;
+  finally
+    o.Free;
+  end;
+end;
+
+{ tự kiểm tra bản ghi hôm trước: mỗi ngày lúc RecCheckAt, ở luồng nền; xong → nhật ký, trang web, MQTT, Telegram (khi có vấn đề / khác đêm trước) }
+procedure TGateway.RecCheckTick;
+var
+  ins: TRecCheckIns;
+  i: Integer;
+  job: TGwAlertJob;
+  lines: TStrArr;
+  msg, ln: string;
+begin
+  if FRecThread <> nil then
+  begin
+    if not FRecThread.Finished then
+      Exit;
+    if FRecThread.Ok then
+    begin
+      lines := RcLines(FRecThread.Res, 25);
+      ln := Format(_('Tự kiểm tra bản ghi ngày %s: %s'), [FormatDateTime('yyyy-mm-dd', FRecThread.Res.Day),
+        RcStatusText(FRecThread.Res.Problems)]);
+      msg := '';
+      for i := 0 to High(lines) do
+        msg := msg + LineEnding + '• ' + lines[i];
+      Log(ln + msg);
+      FLock.Enter;
+      try
+        FRecHtml := FRecThread.Html;
+      finally
+        FLock.Leave;
+      end;
+      job := Default(TGwAlertJob);
+      job.Op := gaRecCheck;
+      job.At := Now;
+      if FCfg.MqttHost <> '' then
+        job.Url := RcMqttJson(FRecThread.Res);
+      if FRecThread.Notify and (FToken <> '') and (FCfg.TgChat <> '') then
+        job.Title := 'tCamKit Gateway – ' + ln + msg;   {noi18n}
+      if (job.Url <> '') or (job.Title <> '') then
+        PushJob(job);
+    end
+    else if FRecThread.Err <> '' then
+      Log(Format(_('Tự kiểm tra bản ghi lỗi: %s'), [FRecThread.Err]));
+    FreeAndNil(FRecThread);
+  end;
+  if (FRecNext = 0) or (Now < FRecNext) then
+    Exit;
+  FRecNext := RcNextAt(FCfg.RecCheckAt, Now + 1 / MinsPerDay);
+  ins := nil;
+  for i := 0 to High(FChans) do
+    if FChans[i].Cfg.Mode <> grOff then
+    begin
+      SetLength(ins, Length(ins) + 1);
+      ins[High(ins)].Title := FChans[i].Title;
+      ins[High(ins)].Dir := FChans[i].Dir;
+      ins[High(ins)].Cfg := FChans[i].Cfg;
+    end;
+  if Length(ins) > 0 then
+    FRecThread := TGwRecCheckThread.Create(ins, Date - 1, FRoot, FCfg);
 end;
 
 { kênh có nguồn phát hiện 'camera' → nghe cảnh báo của thiết bị đó (một kết nối mỗi thiết bị) }
@@ -2014,6 +2853,12 @@ begin
   if total > 0 then
     Result := Result + '<p class="m">' + HtmlEsc(Format(_('Ổ ghi còn trống %.0f GB / %.0f GB · chạy từ %s'),
       [fre / 1073741824, total / 1073741824, FormatDateTime('dd/mm hh:nn', FStarted)])) + '</p>';
+  FLock.Enter;
+  try
+    Result := Result + FRecHtml;   // đã thoát HTML khi dựng (RecCheckHtmlFrom)
+  finally
+    FLock.Leave;
+  end;
   Result := Result + '<div class="g">';
   for i := 0 to High(FChans) do
   begin
@@ -2300,6 +3145,7 @@ var
   freed: Int64;
   n: Integer;
   day: Integer;
+  last: string;
 begin
   FStarted := Now;
   Log(Format(_('tCamKit Gateway %s – %d kênh, thư mục ghi %s'), [AppVersion, Length(FChans), FRoot]));
@@ -2338,10 +3184,23 @@ begin
   StartCamListeners;
   FHealthLast := TStringList.Create;
   FHealthAt := Now + StrToIntDef(GetEnvironmentVariable('TCC_GW_HEALTH_DELAY'), 120) / SecsPerDay;   // kiểm thử: TCC_GW_HEALTH_DELAY=0
+  // tự kiểm tra bản ghi: kết quả lần trước cho trang web; lỡ giờ kiểm tra hôm nay (máy tắt lúc đó) → chạy bù sau 10 phút
+  last := ReadFileBytes(RecCheckFile);
+  FRecHtml := RecCheckHtmlFrom(last);
+  FRecNext := 0;
+  if FCfg.RecCheck then
+  begin
+    FRecNext := RcNextAt(FCfg.RecCheckAt, Now);
+    if (DateOf(FRecNext) > Date) and (Pos('"date" : "' + FormatDateTime('yyyy-mm-dd', Date - 1) + '"', last) = 0) then
+      FRecNext := Now + 10 / MinsPerDay;
+  end;
+  if GetEnvironmentVariable('TCC_GW_RECCHECK_NOW') = '1' then   // kiểm thử: chạy sau ~5 giây
+    FRecNext := Now + 5 / SecsPerDay;
   while not StopFlag do
   begin
     PumpCamEvents;
     HealthTick;
+    RecCheckTick;
     for i := 0 to High(FChans) do
       try
         TickChan(FChans[i]);
@@ -2378,6 +3237,12 @@ begin
     FreeAndNil(FHealth);
   end;
   FreeAndNil(FHealthLast);
+  if FRecThread <> nil then
+  begin
+    FRecThread.Cancel := True;
+    FRecThread.WaitFor;
+    FreeAndNil(FRecThread);
+  end;
   for i := 0 to High(FListeners) do
     FListeners[i].Free;
   FListeners := nil;

@@ -124,6 +124,7 @@ begin
   WriteLn('  tCamKit-cli --gateway status | run | channel <camera> [--ch N] --record always|schedule|motion|off [--hours "1-5 08:00-18:00"] [--motion on] [--sensitivity 0.02] [--source camera|scene] [--remove]');   {noi18n}
   WriteLn('  tCamKit-cli --gateway set [--keep-days 30] [--max-use 90] [--port 8787] [--bind 0.0.0.0] [--dir …] [--pre 10] | web-pass | telegram --chat <id> | telegram-test | cleanup | install');   {noi18n}
   WriteLn('  tCamKit-cli --gateway mqtt --host <broker> [--port 1883] [--user U] [--topic tcamkit] [--no-discovery] | mqtt off | mqtt-test');   {noi18n}
+  WriteLn('  tCamKit-cli --gateway rec-check [--date yyyy-mm-dd] [--json]  ·  set --rec-check on|off [--rec-check-at 03:30] [--rec-check-gap 5]');   {noi18n}
   WriteLn('  tCamKit-cli --storage [--res 0..6] [--codec h264|h264+|h265|h265+] [--fps 25] [--cams 4] [--hours 24] [--days 30] [--motion 100] [--hdd TB]');   {noi18n}
   WriteLn('  tCamKit-cli --detect <file…>  ·  --capabilities  ·  --find-app <khoá>  ·  --version');   {noi18n}
   WriteLn('  tCamKit-cli --explorer-menu on|off   (Windows: menu chuột phải t C a m K i t ▸)');   {noi18n}
@@ -884,6 +885,10 @@ begin
       IfThen(G.MqttUser <> '', G.MqttUser, '-'), IfThen(G.MqttDiscovery, _('bật'), _('tắt'))]))
   else
     WriteLn(_('MQTT: tắt'));
+  if G.RecCheck then
+    WriteLn(Format(_('Tự kiểm tra bản ghi: mỗi ngày lúc %s (báo mất đoạn dài hơn %d phút)'), [G.RecCheckAt, G.RecCheckGap]))
+  else
+    WriteLn(_('Tự kiểm tra bản ghi: tắt'));
   for i := 0 to High(G.Channels) do
   begin
     k := CamIndexOf(cams, G.Channels[i].CamId);
@@ -908,6 +913,8 @@ var
   m: TGwRecMode;
   sl: TStringList;
   fz: Int64;
+  day: TDateTime;
+  rc: TRecCheck;
 begin
   sub := LowerCase(Pos1(1));
   g := LoadGwConfig;
@@ -1011,6 +1018,24 @@ begin
     g.WebUser := Opt('--user', g.WebUser);
     g.Cooldown := Max(10, StrToIntDef(Opt('--cooldown', IntToStr(g.Cooldown)), g.Cooldown));
     g.PreSec := EnsureRange(StrToIntDef(Opt('--pre', IntToStr(g.PreSec)), g.PreSec), 0, 120);
+    v := LowerCase(Opt('--rec-check', ''));
+    if v <> '' then
+    begin
+      if (v <> 'on') and (v <> 'off') then
+      begin
+        WriteLn(StdErr, _('--rec-check: on | off'));
+        Exit(2);
+      end;
+      g.RecCheck := v = 'on';
+    end;
+    v := Opt('--rec-check-at', g.RecCheckAt);
+    if not RecCheckAtOk(v) then
+    begin
+      WriteLn(StdErr, _('Sai --rec-check-at (giờ dạng HH:MM, VD 03:30).'));
+      Exit(2);
+    end;
+    g.RecCheckAt := v;
+    g.RecCheckGap := EnsureRange(StrToIntDef(Opt('--rec-check-gap', IntToStr(g.RecCheckGap)), g.RecCheckGap), 1, 720);
     SaveGwConfig(g);
     Exit(GwStatus(g));
   end;
@@ -1113,6 +1138,29 @@ begin
     end;
     WriteLn(StdErr, err);
     Exit(1);
+  end;
+  if sub = 'rec-check' then
+  begin
+    // kiểm tra ngay (đồng bộ) bản ghi một ngày – mặc định hôm qua; mã thoát 3 = có vấn đề (như --health)
+    day := Date - 1;
+    v := Opt('--date', '');
+    if (v <> '') and not ((Length(v) = 10) and TryEncodeDate(StrToIntDef(Copy(v, 1, 4), 0), StrToIntDef(Copy(v, 6, 2), 0),
+      StrToIntDef(Copy(v, 9, 2), 0), day)) then
+    begin
+      WriteLn(StdErr, _('Sai --date (dạng yyyy-mm-dd).'));
+      Exit(2);
+    end;
+    fn := IfThen(g.OutDir <> '', g.OutDir, DefaultOutputDir);
+    rc := RecCheckRun(RecCheckInputs(g, LoadCamsCli, fn), day, fn, g, False, nil);
+    if Length(rc.Chans) = 0 then
+      WriteLn(StdErr, _('Chưa có kênh nào đặt ghi (tCamKit-cli --gateway channel <camera> --record always).'));
+    if Flag('--json') then
+      WriteLn(RecCheckJson(rc))
+    else
+      WriteLn(RecCheckText(rc));
+    if rc.Problems > 0 then
+      Exit(3);
+    Exit(0);
   end;
   if sub = 'cleanup' then
   begin
