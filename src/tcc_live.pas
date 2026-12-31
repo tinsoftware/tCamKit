@@ -64,13 +64,24 @@ type
 
   TLiveView = class(TModeView)
   private
-    FCams: TCameras;
-    FSlots: array of TSlot;    // kênh của chế độ xem hiện tại (đã bỏ kênh ẩn)
-    FTiles: array of TTile;
+    { ===== khối trường giao diện (đổi ngôn ngữ / cỡ chữ – Relive huỷ rồi dựng lại): CHỈ kiểu lớp TComponent. Luồng xem (FTiles),
+      ghi hình (FRecs), nghe sự kiện (FListeners), dọn bản ghi (FCleaner)… là trạng thái – để ngoài khối, chạy tiếp khi dựng lại ===== }
+    FLvUiFirst: Pointer;
     FGrid: TLiveGrid;
     FTree: TTreeView;
     FLeft: TPanel;
     FIcons: TImageList;
+    FSplit: TSplitter;
+    FGridMenu, FTileMenu, FTreeMenu: TTccPopup;
+    BtnRec, BtnPrev, BtnNext, BtnGrid, BtnEvents: TTccButton;
+    FLvUiLast: Pointer;
+    // ===== hết khối =====
+    FKeepNode: PtrInt;         // nút cây đang chọn (NodeCode) trước khi dựng lại
+    FKeepLeftW: Integer;       // bề rộng cây thiết bị (người dùng kéo) trước khi dựng lại
+    FKeepEvWarn: Boolean;      // nút Sự kiện đang báo có cảnh báo mới
+    FCams: TCameras;
+    FSlots: array of TSlot;    // kênh của chế độ xem hiện tại (đã bỏ kênh ẩn)
+    FTiles: array of TTile;
     FViewCam: Integer;         // -1 = tất cả thiết bị / cả địa điểm
     FViewSite: string;         // địa điểm đang xem (khi FViewSiteOn)
     FViewSiteOn: Boolean;
@@ -86,7 +97,6 @@ type
     FSolo: Integer;            // slot đang phóng to trong lưới, -1 = không
     FMainOn: TStringList;      // "camId#ch" ô được bật luồng chính
     FZoom: TStringList;        // "camId#ch" = "z;cx;cy" phóng to số (z 1–8, tâm 0..1 theo ảnh) – lăn chuột trên ô, kéo để dời
-    FSplit: TSplitter;
     FKiosk: Boolean;
     FPaused: Boolean;          // tLive bị ẩn / cửa sổ thu nhỏ → đã ngắt luồng xem (LivePauseHidden), ghi hình vẫn chạy
     FListeners: array of TEventListener;   // nghe cảnh báo của từng thiết bị (tcc_events)
@@ -105,7 +115,6 @@ type
     FCleaner: TThread;
     FDiskWarned: Boolean;
     FTimer: TTimer;
-    FGridMenu, FTileMenu, FTreeMenu: TTccPopup;
     FMenuSlot: Integer;
     FMenuCam, FMenuCh: Integer;
     FMenuSite: string;
@@ -118,7 +127,6 @@ type
     FDetNames: TStrArr;
     FDetSrc: string;
     FDetCancel, FLoading: Boolean;
-    BtnRec, BtnPrev, BtnNext, BtnGrid, BtnEvents: TTccButton;
     // kiểm tra hệ thống (tcc_audit) – việc nền chỉ ghi các trường FAud*, AuditDone đọc trên luồng giao diện
     FAudCams: TCameras;
     FAudRoot, FAudFile, FAudErr: string;
@@ -232,9 +240,17 @@ type
     procedure CutDone(Ok: Boolean; const Err: string);
     procedure StartLive(Sender: TObject);
     procedure UpdateButtons;
+    procedure ViewStatus;
     function TileStreamW(Cap, Cell: Integer): Integer;
     procedure ImportFile(const FN: string);
     procedure RestoreBackup(const FN: string);
+  protected
+    procedure BuildUi; override;
+    function KeepOnRelive(C: TComponent): Boolean; override;
+    procedure BeforeRelive; override;
+    procedure AfterRelive; override;
+    procedure ClearUiRefs(Freed: TFPList); override;
+    function CheckUiRefs(Live: TFPList): string; override;
   public
     constructor Create(AOwner: TComponent; AMode: TMode); override;
     destructor Destroy; override;
@@ -262,7 +278,7 @@ type
 implementation
 
 uses
-  StrUtils, DateUtils, Clipbrd, CheckLst, tcc_onvif, tcc_ptz, tcc_overview, tcc_brand, tcc_i18n, tcc_sys, tcc_tools, tcc_camdlg, tcc_recent, tcc_media, tcc_evdlg, tcc_healthdlg, tcc_mapdlg, tcc_timeline, tcc_nativehost, fpjson, jsonparser, tcc_lock, tcc_lockdlg, tcc_quick, tcc_license, tcc_forensic;
+  StrUtils, DateUtils, Clipbrd, CheckLst, tcc_onvif, tcc_ptz, tcc_overview, tcc_brand, tcc_i18n, tcc_sys, tcc_tools, tcc_camdlg, tcc_recent, tcc_media, tcc_evdlg, tcc_healthdlg, tcc_mapdlg, tcc_timeline, tcc_nativehost, fpjson, jsonparser, tcc_lock, tcc_lockdlg, tcc_quick, tcc_license, tcc_forensic, tcc_uistate;
 
 procedure LoadViews(out Last: TSavedView; out List: TSavedViews; out HasLast: Boolean); forward;
 procedure SaveViews(const Last: TSavedView; const List: TSavedViews); forward;
@@ -704,15 +720,49 @@ end;
 
 constructor TLiveView.Create(AOwner: TComponent; AMode: TMode);
 var
-  hd: TPanel;
-  lbl: TLabel;
-  sp: TSplitter;
-  x: Integer;
   lastV: TSavedView;
   views: TSavedViews;
   hasLast: Boolean;
 begin
   inherited Create(AOwner, AMode);
+  FAlertKeys := TStringList.Create;
+
+  FMainOn := TStringList.Create;
+  FMainOn.Sorted := True;
+  FZoom := TStringList.Create;
+  FRecWarned := TStringList.Create;
+  FRecWarned.Sorted := True;
+  FEvRec := TStringList.Create;
+  FCleanAt := GetTickCount64 + 60000;
+  FRecs := TStringList.Create;
+  FRecs.Sorted := True;
+  FRecs.OwnsObjects := True;
+
+  FKeepNode := -1;
+  BuildUi;
+
+  FViewCam := -1;
+  FColsSet := 0;
+  FCols := 1;
+  FSel := 0;
+  FSolo := -1;
+  FTimer := TTimer.Create(Self);
+  FTimer.Interval := 120;
+  FTimer.OnTimer := @Tick;
+  LoadList;
+  LoadViews(lastV, views, hasLast);
+  if hasLast then
+    ApplyView(lastV);
+  NeedFF(@StartLive);
+end;
+
+procedure TLiveView.BuildUi;
+var
+  hd: TPanel;
+  lbl: TLabel;
+  sp: TSplitter;
+  x: Integer;
+begin
   BtnGrid := AddBtn(_('Lưới'), 'grid-2x2', bkLight, @GridClick);
   BtnGrid.Hint := _('Bố cục lưới: tự động, 1, 4, 6, 8, 9, 13, 16, 25, 36 ô (phím 1–9) · tự xoay trang');
   BtnPrev := AddBtn(_('Trang trước'), 'chevron-left', bkLight, @PrevClick, True);
@@ -733,18 +783,6 @@ begin
   AddBtn(_('Kiểm tra hệ thống'), 'list-checks', bkLight, @AuditClick).Hint :=
     _('Kiểm tra cấu hình toàn hệ thống: sức khoẻ, luồng phụ, tài khoản / mật khẩu, xem từ xa, dung lượng ghi – chấm điểm và gợi ý sửa (chỉ đọc)');
   BtnEvents.Hint := _('Cảnh báo do camera / đầu ghi phát hiện: chuyển động, vượt hàng rào, xâm nhập, người / xe, che camera, mất tín hiệu');
-  FAlertKeys := TStringList.Create;
-
-  FMainOn := TStringList.Create;
-  FMainOn.Sorted := True;
-  FZoom := TStringList.Create;
-  FRecWarned := TStringList.Create;
-  FRecWarned.Sorted := True;
-  FEvRec := TStringList.Create;
-  FCleanAt := GetTickCount64 + 60000;
-  FRecs := TStringList.Create;
-  FRecs.Sorted := True;
-  FRecs.OwnsObjects := True;
 
   // ── trái: cây thiết bị
   FLeft := TPanel.Create(Self);
@@ -818,20 +856,74 @@ begin
   FGrid.Align := alClient;
   FGrid.DoubleBuffered := True;
   FGrid.TabStop := True;
+end;
 
-  FViewCam := -1;
-  FColsSet := 0;
-  FCols := 1;
-  FSel := 0;
-  FSolo := -1;
-  FTimer := TTimer.Create(Self);
-  FTimer.Interval := 120;
-  FTimer.OnTimer := @Tick;
-  LoadList;
-  LoadViews(lastV, views, hasLast);
-  if hasLast then
-    ApplyView(lastV);
-  NeedFF(@StartLive);
+function TLiveView.KeepOnRelive(C: TComponent): Boolean;
+begin
+  Result := (C = FTimer) or inherited KeepOnRelive(C);
+end;
+
+{ đổi ngôn ngữ / cỡ chữ: chỉ dựng lại nút, cây, lưới. Luồng xem + ảnh mới nhất (FTiles), ghi hình (FRecs – ffmpeg KHÔNG bị dừng),
+  nghe sự kiện (FListeners), dọn bản ghi, việc nền (dò kênh, kiểm tra hệ thống…) là trường của chế độ nên chạy tiếp – ô không chớp }
+procedure TLiveView.BeforeRelive;
+begin
+  FKeepNode := -1;
+  if (FTree.Selected <> nil) and (FTree.Selected.Data <> nil) then
+    FKeepNode := PtrInt(FTree.Selected.Data);
+  FKeepLeftW := FLeft.Width;
+  FKeepEvWarn := BtnEvents.Kind = bkWarn;
+end;
+
+procedure TLiveView.AfterRelive;
+var
+  i: Integer;
+begin
+  if (FKeepLeftW > 0) and (GReliveZoomFrom > 0) then
+  begin
+    FLeft.Width := Max(S(160), MulDiv(FKeepLeftW, UiZoom, GReliveZoomFrom));
+    FSplit.Left := FLeft.Width + 1;
+  end;
+  FillTree;
+  if FKeepNode >= 0 then
+  begin
+    FLoading := True;
+    try
+      for i := 0 to FTree.Items.Count - 1 do
+        if PtrInt(FTree.Items[i].Data) = FKeepNode then
+        begin
+          FTree.Selected := FTree.Items[i];
+          FTree.Items[i].MakeVisible;
+          Break;
+        end;
+    finally
+      FLoading := False;
+    end;
+  end;
+  if FKeepEvWarn then
+    BtnEvents.Kind := bkWarn;
+  if FKiosk then
+  begin
+    FLeft.Visible := False;
+    FSplit.Visible := False;
+    SetChromeVisible(False);
+  end;
+  UpdateButtons;
+  if not Busy then
+    ViewStatus;   // chữ trạng thái theo ngôn ngữ mới (đang có việc nền thì Tick hiện chữ của việc đó)
+  FGrid.Invalidate;
+end;
+
+procedure TLiveView.ClearUiRefs(Freed: TFPList);
+begin
+  inherited ClearUiRefs(Freed);
+  UiBlockClear(@FLvUiFirst, @FLvUiLast, Freed);
+end;
+
+function TLiveView.CheckUiRefs(Live: TFPList): string;
+begin
+  Result := inherited CheckUiRefs(Live);
+  if Result = '' then
+    Result := UiBlockCheck(@FLvUiFirst, @FLvUiLast, Live, 'TLiveView');  {noi18n}
 end;
 
 destructor TLiveView.Destroy;
@@ -2025,6 +2117,12 @@ begin
   UpdateButtons;
   FGrid.Invalidate;
   FTree.Invalidate;
+  ViewStatus;
+end;
+
+{ dòng trạng thái: đang xem gì · số kênh · trang · lưới }
+procedure TLiveView.ViewStatus;
+begin
   if FViewCam >= 0 then
     SetStatus(Format(_('%s · %d kênh · trang %d/%d · lưới %d ô'), [FCams[FViewCam].Name, Length(FSlots), FPage + 1, PageCount, PerPage]))
   else if FViewSiteOn then
@@ -2431,6 +2529,8 @@ var
   jp: TJPEGImage;
   dirty, hidden: Boolean;
 begin
+  if FReliving or (FGrid = nil) then
+    Exit;   // đang dựng lại giao diện (đổi ngôn ngữ / cỡ chữ) – lượt sau làm tiếp
   if FAuditing and Busy and (FAudState.Total > 0) then
     SetJobMsg(Format(_('Đang kiểm tra hệ thống %d / %d'), [FAudState.Done, FAudState.Total]));
   // cảnh báo từ camera: vẫn nghe khi tLive ẩn (nhật ký, tRec, MCP dùng) – nhẹ, mỗi thiết bị một kết nối

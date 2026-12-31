@@ -35,8 +35,8 @@ type
 
   TModeView = class(TPanel)
   private
-    FStatus: TPanel;
     FStatusText: string;
+    FStatusDefault: Boolean;   // dòng trạng thái còn chữ mặc định "tLive · Xem trực tiếp" – dựng lại thì dịch lại
     FJob: TThread;
     FJobMsg: string;
     FJobCancel: TWorkProc;
@@ -52,10 +52,29 @@ type
     procedure ToolsDone(Ok: Boolean; const Err: string);
     procedure BarResize(Sender: TObject);
   protected
-    FMode: TMode;
+    { ===== khối trường giao diện của khung chung (đổi ngôn ngữ / cỡ chữ: Relive huỷ rồi dựng lại) – chỉ kiểu lớp TComponent ===== }
+    FVwUiFirst: Pointer;
     Bar: TPanel;
     Work: TPanel;              // vùng làm việc (alClient) – chế độ tự dựng bên trong
+    FStatus: TPanel;
+    FVwUiLast: Pointer;
+    // ===== hết khối =====
+    FMode: TMode;
     FDirty: Boolean;
+    FReliving: Boolean;        // đang dựng lại giao diện (Relive) – đồng hồ bỏ qua lượt này
+    { dựng thanh nút (nút Trang chính), dòng trạng thái, vùng làm việc – constructor và Relive gọi }
+    procedure BuildBase;
+    { phần giao diện riêng của chế độ (nút, bảng, cây…) – constructor của lớp con gọi sau khi khởi tạo trạng thái; Relive gọi lại }
+    procedure BuildUi; virtual;
+    { component KHÔNG huỷ khi dựng lại (đồng hồ của chế độ…) – mặc định: đồng hồ của khung chung }
+    function KeepOnRelive(C: TComponent): Boolean; virtual;
+    { chụp trạng thái riêng trước khi huỷ giao diện cũ / khôi phục sau khi dựng lại (trạng thái nằm ở trường của chế độ thì không cần) }
+    procedure BeforeRelive; virtual;
+    procedure AfterRelive; virtual;
+    { gán nil trường giao diện của lớp còn trỏ vào component đã huỷ (UiBlockClear trên khối của lớp) – lớp con gọi inherited }
+    procedure ClearUiRefs(Freed: TFPList); virtual;
+    { chạy thử: '' nếu khối trường giao diện của lớp ổn (UiBlockCheck) – lớp con gọi inherited }
+    function CheckUiRefs(Live: TFPList): string; virtual;
     function AddBtn(const Cap, AIcon: string; K: TBtnKind; Ev: TNotifyEvent; IconOnly: Boolean = False): TTccButton;
     procedure AddGap;
     procedure SetStatus(const S: string);
@@ -89,6 +108,13 @@ type
     function HandleKey(Key: Word; Shift: TShiftState): Boolean; virtual;
     { rời chế độ / đóng app: hỏi lưu nếu có thay đổi }
     function CanLeave: Boolean; virtual;
+    { đổi ngôn ngữ / cỡ chữ áp dụng ngay: dựng lại giao diện của chế độ trong CÙNG đối tượng – việc nền (FJob), luồng xem / ghi
+      hình, nghe sự kiện, kết quả dò… nằm ở trường của chế độ nên chạy tiếp, không gián đoạn }
+    procedure Relive;
+    { chạy thử (TCC_RELIVE_LOG): '' nếu mọi khối trường giao diện của chế độ ổn }
+    function CheckUi: string;
+    { đang có việc nền (RunFF / RunWork) }
+    function IsBusy: Boolean;
     property Mode: TMode read FMode;
     property OnHome: TNotifyEvent read FOnHome write FOnHome;
   end;
@@ -102,13 +128,15 @@ function AskText(const Caption, Prompt: string; var Value: string): Boolean;
 procedure FitButtonBar(ABar: TPanel; X0: Integer);
 
 var
+  { cỡ chữ & giao diện (%) trước lần dựng lại đang chạy – chế độ quy đổi bề rộng người dùng đã kéo (cây thiết bị…) }
+  GReliveZoomFrom: Integer = 100;
   { mở tRec tại thư mục ghi của kênh + thời điểm (cửa sổ chính gán) – hộp thoại Sự kiện › Xem lại bản ghi }
   GOpenRecAt: procedure(const Folder: string; T: TDateTime) of object = nil;
 
 implementation
 
 uses
-  tcc_brand, tcc_i18n, tcc_tools;
+  tcc_brand, tcc_i18n, tcc_tools, tcc_uistate;
 
 function AskText(const Caption, Prompt: string; var Value: string): Boolean;
 begin
@@ -138,8 +166,6 @@ end;
 { TModeView }
 
 constructor TModeView.Create(AOwner: TComponent; AMode: TMode);
-var
-  b: TTccButton;
 begin
   inherited Create(AOwner);
   FMode := AMode;
@@ -149,7 +175,20 @@ begin
     Parent := TWinControl(AOwner);
   BevelOuter := bvNone;
   Color := ClrBg;
+  BuildBase;
 
+  FTimer := TTimer.Create(Self);
+  FTimer.Interval := 150;
+  FTimer.OnTimer := @Tick;
+  FTimer.Enabled := True;
+  FStatusText := MODE_NAMES[AMode] + ' · ' + ModeTitle(AMode);
+  FStatusDefault := True;
+end;
+
+procedure TModeView.BuildBase;
+var
+  b: TTccButton;
+begin
   Bar := TPanel.Create(Self);
   Bar.Parent := Self;
   Bar.Align := alTop;
@@ -173,18 +212,113 @@ begin
   FStatus.Color := ClrSoft;
   FStatus.OnPaint := @StatusPaint;
   FStatus.OnClick := @StatusClick;
+  if FJob <> nil then   // dựng lại khi đang có việc nền: vẫn bấm được để dừng
+    FStatus.Cursor := crHandPoint;
 
   Work := TPanel.Create(Self);
   Work.Parent := Self;
   Work.Align := alClient;
   Work.BevelOuter := bvNone;
   Work.Color := ClrBg;
+end;
 
-  FTimer := TTimer.Create(Self);
-  FTimer.Interval := 150;
-  FTimer.OnTimer := @Tick;
-  FTimer.Enabled := True;
-  FStatusText := MODE_NAMES[AMode] + ' · ' + ModeTitle(AMode);
+procedure TModeView.BuildUi;
+begin
+end;
+
+function TModeView.KeepOnRelive(C: TComponent): Boolean;
+begin
+  Result := C = FTimer;
+end;
+
+procedure TModeView.BeforeRelive;
+begin
+end;
+
+procedure TModeView.AfterRelive;
+begin
+end;
+
+procedure TModeView.ClearUiRefs(Freed: TFPList);
+begin
+  UiBlockClear(@FVwUiFirst, @FVwUiLast, Freed);
+end;
+
+function TModeView.CheckUiRefs(Live: TFPList): string;
+begin
+  Result := UiBlockCheck(@FVwUiFirst, @FVwUiLast, Live, 'TModeView');  {noi18n}
+end;
+
+{ huỷ mọi component của chế độ trừ cái KeepOnRelive (đồng hồ), xoá con trỏ cũ trong các khối trường giao diện, dựng lại
+  (BuildBase + BuildUi) rồi khôi phục chọn / gõ (TUiSnap) và trạng thái riêng (AfterRelive). Đối tượng chế độ giữ nguyên –
+  cửa sổ chính chỉ gọi khi không có hộp thoại modal (không có control nào của chế độ đang ở giữa một sự kiện). }
+procedure TModeView.Relive;
+var
+  snap: TUiSnap;
+  freed, keep: TFPList;
+  i: Integer;
+  c: TComponent;
+begin
+  snap := TUiSnap.Create;
+  freed := TFPList.Create;
+  keep := TFPList.Create;
+  FReliving := True;
+  DisableAutoSizing;
+  try
+    snap.Capture(Self);
+    BeforeRelive;
+    for i := 0 to ComponentCount - 1 do
+      if KeepOnRelive(Components[i]) then
+        keep.Add(Components[i]);
+    for i := 0 to ComponentCount - 1 do
+      UiCollect(Components[i], freed, keep);
+    // huỷ từ cuối – huỷ một component có thể kéo theo component khác nên tìm lại mỗi lượt
+    repeat
+      c := nil;
+      for i := ComponentCount - 1 downto 0 do
+        if keep.IndexOf(Components[i]) < 0 then
+        begin
+          c := Components[i];
+          Break;
+        end;
+      if c <> nil then
+        c.Free;
+    until c = nil;
+    for i := ControlCount - 1 downto 0 do   // control con không thuộc chế độ (hiếm)
+      if keep.IndexOf(Controls[i]) < 0 then
+        Controls[i].Free;
+    ClearUiRefs(freed);
+    BuildBase;
+    BuildUi;
+  finally
+    EnableAutoSizing;
+    keep.Free;
+    freed.Free;
+  end;
+  try
+    if FStatusDefault then
+      FStatusText := MODE_NAMES[FMode] + ' · ' + ModeTitle(FMode);
+    snap.Restore(Self);
+    AfterRelive;
+    if FStatus <> nil then
+      FStatus.Invalidate;
+  finally
+    FReliving := False;
+    snap.Free;
+  end;
+end;
+
+function TModeView.CheckUi: string;
+var
+  live: TFPList;
+begin
+  live := TFPList.Create;
+  try
+    UiCollect(Self, live, nil);
+    Result := CheckUiRefs(live);
+  finally
+    live.Free;
+  end;
 end;
 
 destructor TModeView.Destroy;
@@ -328,7 +462,9 @@ end;
 procedure TModeView.SetStatus(const S: string);
 begin
   FStatusText := S;
-  FStatus.Invalidate;
+  FStatusDefault := False;
+  if FStatus <> nil then   // nil trong lúc dựng lại giao diện (Relive)
+    FStatus.Invalidate;
 end;
 
 procedure TModeView.HomeClick(Sender: TObject);
@@ -338,6 +474,11 @@ begin
 end;
 
 function TModeView.Busy: Boolean;
+begin
+  Result := FJob <> nil;
+end;
+
+function TModeView.IsBusy: Boolean;
 begin
   Result := FJob <> nil;
 end;
@@ -380,6 +521,8 @@ end;
 
 procedure TModeView.SetChromeVisible(V: Boolean);
 begin
+  if (Bar = nil) or (FStatus = nil) then
+    Exit;
   Bar.Visible := V;
   FStatus.Visible := V;
 end;
@@ -423,7 +566,7 @@ var
   err: string;
   d: TJobDone;
 begin
-  if FJob = nil then
+  if (FJob = nil) or FReliving or (FStatus = nil) then
     Exit;
   if FJob is TFFTask then
   begin

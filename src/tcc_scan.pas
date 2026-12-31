@@ -16,9 +16,14 @@ type
 
   TScanView = class(TModeView)
   private
+    // khối trường giao diện (đổi ngôn ngữ / cỡ chữ – Relive): chỉ kiểu lớp TComponent
+    FScUiFirst: Pointer;
     FList: TListView;
     EPrefix: TEdit;
     LHint: TLabel;
+    FScUiLast: Pointer;
+    FSelIp: string;            // dòng đang chọn trước khi dựng lại
+    FScanned: Boolean;         // đã dò xong ít nhất một lần
     FFound: TFoundDevices;
     FCancel: Boolean;
     FProg: Integer;
@@ -37,6 +42,14 @@ type
     procedure ProgTick(Sender: TObject);
     procedure Fill;
     function SelDev: Integer;
+    procedure ResultStatus;
+  protected
+    procedure BuildUi; override;
+    function KeepOnRelive(C: TComponent): Boolean; override;
+    procedure BeforeRelive; override;
+    procedure AfterRelive; override;
+    procedure ClearUiRefs(Freed: TFPList); override;
+    function CheckUiRefs(Live: TFPList): string; override;
   public
     constructor Create(AOwner: TComponent; AMode: TMode); override;
     destructor Destroy; override;
@@ -47,7 +60,7 @@ type
 implementation
 
 uses
-  StrUtils, tcc_brand, tcc_i18n, tcc_sys, tcc_settings;
+  StrUtils, tcc_brand, tcc_i18n, tcc_sys, tcc_settings, tcc_uistate;
 
 { cần hướng dẫn tường lửa trước khi dò: Windows (Defender hỏi lần đầu app nghe trả lời UDP / TCP); TCC_FW_HINT=1 để thử nơi khác }
 function FwHintApplies: Boolean;
@@ -222,13 +235,23 @@ end;
 
 
 constructor TScanView.Create(AOwner: TComponent; AMode: TMode);
+begin
+  inherited Create(AOwner, AMode);
+  FTimer := TTimer.Create(Self);
+  FTimer.Interval := 300;
+  FTimer.Enabled := False;
+  FTimer.OnTimer := @ProgTick;
+  BuildUi;
+  SetStatus(_('Bấm Dò camera để tìm camera và đầu ghi trong mạng nội bộ.'));
+end;
+
+procedure TScanView.BuildUi;
 var
   pnlTop: TPanel;
   lbl: TLabel;
   col: TListColumn;
   ip: string;
 begin
-  inherited Create(AOwner, AMode);
   AddBtn(_('Dò camera'), 'radar', bkPrimary, @ScanClick);
   AddBtn(_('Dừng'), 'square', bkLight, @StopClick);
   AddGap;
@@ -287,12 +310,57 @@ begin
   col := FList.Columns.Add; col.Caption := _('Tìm thấy qua'); col.Width := S(130);
   col := FList.Columns.Add; col.Caption := 'ONVIF'; col.Width := S(300);   {noi18n}
   WrapBox(FList);
+end;
 
-  FTimer := TTimer.Create(Self);
-  FTimer.Interval := 300;
-  FTimer.Enabled := False;
-  FTimer.OnTimer := @ProgTick;
-  SetStatus(_('Bấm Dò camera để tìm camera và đầu ghi trong mạng nội bộ.'));
+function TScanView.KeepOnRelive(C: TComponent): Boolean;
+begin
+  Result := (C = FTimer) or inherited KeepOnRelive(C);
+end;
+
+procedure TScanView.BeforeRelive;
+var
+  i: Integer;
+begin
+  FSelIp := '';
+  i := SelDev;
+  if i >= 0 then
+    FSelIp := FFound[i].Ip;
+end;
+
+{ dò đang chạy: luồng nền ghi FFound / FProg của chính đối tượng này → chạy tiếp; xong thì ScanDone điền bảng mới }
+procedure TScanView.AfterRelive;
+var
+  i: Integer;
+begin
+  if Busy then
+    Exit;
+  Fill;
+  // chữ trạng thái theo ngôn ngữ mới
+  if not FScanned then
+    SetStatus(_('Bấm Dò camera để tìm camera và đầu ghi trong mạng nội bộ.'))
+  else
+    ResultStatus;
+  if FSelIp <> '' then
+    for i := 0 to FList.Items.Count - 1 do
+      if FList.Items[i].Caption = FSelIp then
+      begin
+        FList.Items[i].Selected := True;
+        FList.Items[i].MakeVisible(False);
+        Break;
+      end;
+end;
+
+procedure TScanView.ClearUiRefs(Freed: TFPList);
+begin
+  inherited ClearUiRefs(Freed);
+  UiBlockClear(@FScUiFirst, @FScUiLast, Freed);
+end;
+
+function TScanView.CheckUiRefs(Live: TFPList): string;
+begin
+  Result := inherited CheckUiRefs(Live);
+  if Result = '' then
+    Result := UiBlockCheck(@FScUiFirst, @FScUiLast, Live, 'TScanView');  {noi18n}
 end;
 
 { đóng app giữa lúc dò: báo dừng trước khi TModeView.Destroy chờ luồng (không thì giao diện treo tới khi quét hết mọi dải mạng) }
@@ -342,6 +410,8 @@ end;
 
 procedure TScanView.ProgTick(Sender: TObject);
 begin
+  if FReliving then
+    Exit;
   if Busy then
     SetStatus(Format(_('Đang dò camera… %d%%'), [FProg]))
   else
@@ -349,16 +419,23 @@ begin
 end;
 
 procedure TScanView.ScanDone(Ok: Boolean; const Err: string);
-var
-  i: Integer;
 begin
   FTimer.Enabled := False;
+  FScanned := Ok;
   if not Ok then
   begin
     Fail(Err);
     Exit;
   end;
   Fill;
+  ResultStatus;
+end;
+
+{ dòng trạng thái theo kết quả dò (ScanDone và sau khi dựng lại giao diện – ngôn ngữ mới) }
+procedure TScanView.ResultStatus;
+var
+  i: Integer;
+begin
   if Length(FFound) = 0 then
   begin
     if FPublicNet then

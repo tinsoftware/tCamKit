@@ -16,12 +16,15 @@ uses
 type
   TToolView = class(TModeView)
   private
+    // khối trường giao diện (đổi ngôn ngữ / cỡ chữ – Relive): chỉ kiểu lớp TComponent
+    FTlUiFirst: Pointer;
     PL, PR: TPanel;
     CBrand, CRes, CCodec: TTccCombo;
     EHost, EUser, EPass, EUrl: TEdit;
     SPort, SCh, SFps, SCams, SHours, SDays, SMotion, SHdd: TTccSpin;
     XSub: TCheckBox;
     LNote, LProbe, LCalc, LDays: TLabel;
+    FTlUiLast: Pointer;
     FProbeUrl: string;
     FProbe: TStreamInfo;
     FOnAdd: TAddCamEvent;
@@ -36,6 +39,11 @@ type
     procedure WorkProbe;
     procedure ProbeDone(Ok: Boolean; const Err: string);
     procedure WorkResize(Sender: TObject);
+  protected
+    procedure BuildUi; override;
+    procedure AfterRelive; override;
+    procedure ClearUiRefs(Freed: TFPList); override;
+    function CheckUiRefs(Live: TFPList): string; override;
   public
     constructor Create(AOwner: TComponent; AMode: TMode); override;
     procedure OpenFile(const FN: string); override;
@@ -46,7 +54,7 @@ type
 implementation
 
 uses
-  StrUtils, tcc_brand, tcc_i18n, tcc_sys, tcc_tools;
+  StrUtils, tcc_brand, tcc_i18n, tcc_sys, tcc_tools, tcc_uistate;
 
 function TToolView.Lbl(P: TWinControl; const T: string; X, Y, W: Integer; Clr: TColor): TLabel;
 begin
@@ -85,10 +93,15 @@ begin
 end;
 
 constructor TToolView.Create(AOwner: TComponent; AMode: TMode);
+begin
+  inherited Create(AOwner, AMode);
+  BuildUi;
+end;
+
+procedure TToolView.BuildUi;
 var
   i, w, half, y: Integer;
 begin
-  inherited Create(AOwner, AMode);
   AddBtn(_('Sao chép đường dẫn'), 'copy', bkLight, @CopyClick);
   AddBtn(_('Kiểm tra luồng'), 'play', bkPrimary, @ProbeClick);
   AddBtn(_('Xem'), 'maximize', bkLight, @ViewClick);
@@ -210,6 +223,30 @@ begin
   SHdd.OnChange := @CalcChanged;
   UrlChanged(nil);
   CalcChanged(nil);
+end;
+
+{ ô nhập / chọn đã được TUiSnap khôi phục (đường dẫn dán tay giữ nguyên vì ô Đường dẫn khôi phục sau cùng); kết quả kiểm tra luồng
+  dựng lại theo ngôn ngữ mới, kiểm tra đang chạy thì ProbeDone điền khi xong }
+procedure TToolView.AfterRelive;
+begin
+  CalcChanged(nil);
+  if Busy then
+    LProbe.Caption := _('Đang kết nối camera…')
+  else if FProbe.Ok or (FProbe.Err <> '') then
+    ProbeDone(FProbe.Ok, FProbe.Err);
+end;
+
+procedure TToolView.ClearUiRefs(Freed: TFPList);
+begin
+  inherited ClearUiRefs(Freed);
+  UiBlockClear(@FTlUiFirst, @FTlUiLast, Freed);
+end;
+
+function TToolView.CheckUiRefs(Live: TFPList): string;
+begin
+  Result := inherited CheckUiRefs(Live);
+  if Result = '' then
+    Result := UiBlockCheck(@FTlUiFirst, @FTlUiLast, Live, 'TToolView');  {noi18n}
 end;
 
 procedure TToolView.WorkResize(Sender: TObject);
